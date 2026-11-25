@@ -90,6 +90,11 @@ export interface DiagramAdditionalMetadata {
     nbVoltageLevels: number;
     scalingFactor: number;
     voltageLevels: VoltageLevel[];
+    // The filter the diagram is drawn with, from the request or from its NAD config
+    filterUuid?: UUID;
+    // When the filter is the one of the NAD config, what the config adds to it
+    nadConfigVoltageLevelIds?: string[];
+    nadConfigVoltageLevelToOmitIds?: string[];
 }
 
 export interface DiagramSvg {

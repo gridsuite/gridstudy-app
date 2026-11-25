@@ -19,8 +19,8 @@ import { AppState } from '../../../../redux/reducer.type';
 import { DiagramType, type DiagramSvg, NetworkAreaDiagram } from '../../../grid-layout/cards/diagrams/diagram.type';
 import { fetchSvg, getNetworkAreaDiagramUrl } from '../../../../services/study';
 import { getPanels, saveNadConfig } from '../../../../services/study/workspace';
-import { mergePositions } from '../../../grid-layout/cards/diagrams/diagram-utils';
-import type { DiagramConfigPosition } from '../../../../services/explore';
+import { buildPositionsFromNadMetadata, mergePositions } from '../../../grid-layout/cards/diagrams/diagram-utils';
+import type { DiagramConfig, DiagramConfigPosition } from '../../../../services/explore';
 import { useDiagramNotifications } from '../common/use-diagram-notifications';
 import { isNodeBuilt } from '../../../graph/util/model-functions';
 import {
@@ -36,6 +36,7 @@ import { changedPositions, isLayoutOnlyChange, useNadEditHistory } from './nad-e
 import { applyEdit, type NadEdit, NadEditType } from './nad-edits';
 import {
     getActiveFilterUuid,
+    getNadConfigFilter,
     getShownVoltageLevelIds,
     getSvgVoltageLevelIds,
     isFilterDeleted,
@@ -106,6 +107,9 @@ export const useNadDiagram = ({
 
     const diagramRef = useRef(diagram);
 
+    // The filter of the NAD config is taken once: removed by the user, it does not come back
+    const configFilterAdoptedRef = useRef(false);
+
     const updateDiagram = useCallback((updates: Partial<NetworkAreaDiagram>) => {
         diagramRef.current = { ...diagramRef.current, ...updates };
         setDiagram(diagramRef.current);
@@ -145,6 +149,13 @@ export const useNadDiagram = ({
 
             console.info(`Number of voltage levels for NAD panel '${panelId}' : '${vlIdsFromSvg.length}'`);
 
+            // A NAD config saved from GridExplore with a filter: the panel shows that filter, as one from the workspace
+            const configFilter = getNadConfigFilter(diagramRef.current, svgData, configFilterAdoptedRef.current);
+            if (configFilter) {
+                configFilterAdoptedRef.current = true;
+                updateDiagram(configFilter);
+            }
+
             const current = diagramRef.current;
             const { voltageLevelIds, voltageLevelToOmitIds, positions } = current;
             updateDiagram({
@@ -158,8 +169,14 @@ export const useNadDiagram = ({
                 voltageLevelToOmitIds: voltageLevelToOmitIds.filter((id) => !vlIdsFromSvg.includes(id)),
                 positions: mergePositions(positions, svgData.metadata ?? undefined),
             });
+
+            // The panel keeps its own config at once: drawn again from the GridExplore one, the diagram would get
+            // back its filter and its hidden voltage levels, whatever the user changed since
+            if (configFilter) {
+                saveNadAndLogError();
+            }
         },
-        [panelId, updateDiagram]
+        [panelId, updateDiagram, saveNadAndLogError]
     );
 
     const handleFetchError = useCallback((error: any) => {
@@ -318,6 +335,7 @@ export const useNadDiagram = ({
             debounceSaveNad.clear();
             // A new history: going back would undo another client's change
             clearHistory();
+            configFilterAdoptedRef.current = false;
             updateDiagram({ ...BASE_RESET_STATE, ...definition });
             const { title, nadConfigUuid, filterUuid, filterName, currentNadConfigUuid, voltageLevelToOmitIds } =
                 diagramRef.current;
@@ -434,6 +452,20 @@ export const useNadDiagram = ({
         onDelete: handleFilterDeleted,
     });
 
+    // What GridExplore keeps of the NAD: like the workspace, an active filter is kept as a filter, and the voltage
+    // levels it matches are not frozen into the list
+    const getDiagramConfig = useCallback((): DiagramConfig => {
+        const current = diagramRef.current;
+        const activeFilterUuid = getActiveFilterUuid(current);
+        return {
+            scalingFactor: current.svg?.additionalMetadata?.scalingFactor,
+            voltageLevelIds: activeFilterUuid ? current.voltageLevelIds : getShownVoltageLevelIds(current),
+            positions: current.svg?.metadata ? buildPositionsFromNadMetadata(current.svg.metadata) : [],
+            filterUuid: activeFilterUuid,
+            voltageLevelToOmitIds: current.voltageLevelToOmitIds,
+        };
+    }, []);
+
     const { svg, voltageLevelIds, filterUuid, deletedFilterUuid } = diagram;
     const shownVoltageLevelIds = useMemo(
         () => getShownVoltageLevelIds({ svg, voltageLevelIds, filterUuid, deletedFilterUuid }),
@@ -451,5 +483,6 @@ export const useNadDiagram = ({
         replaceNadConfig,
         editHistory: history,
         restoreHistoryState,
+        getDiagramConfig,
     };
 };

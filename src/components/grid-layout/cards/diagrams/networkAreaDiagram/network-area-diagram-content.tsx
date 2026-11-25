@@ -45,7 +45,12 @@ import {
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import DiagramControls from './diagram-controls';
-import { createDiagramConfig, type DiagramConfigPosition, updateDiagramConfig } from 'services/explore';
+import {
+    createDiagramConfig,
+    type DiagramConfig,
+    type DiagramConfigPosition,
+    updateDiagramConfig,
+} from 'services/explore';
 import NodeContextMenu from './node-context-menu';
 import useEquipmentMenu from 'hooks/use-equipment-menu';
 import { MapEquipment } from 'components/menus/base-equipment-menu';
@@ -84,6 +89,7 @@ type NetworkAreaDiagramContentProps = {
     readonly onReplaceNad: (name: string, nadConfigUuid?: UUID, filterUuid?: UUID) => void;
     readonly editHistory: NadHistory;
     readonly restoreHistoryState: (target: number) => DiagramConfigPosition[];
+    readonly getDiagramConfig: () => DiagramConfig;
 };
 
 const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props: NetworkAreaDiagramContentProps) {
@@ -94,6 +100,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         onReplaceNad,
         editHistory,
         restoreHistoryState,
+        getDiagramConfig,
         nadPanelId,
         svg,
         svgMetadata,
@@ -198,16 +205,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     });
 
     const handleSaveNadConfig = (directoryData: IElementCreationDialog) => {
-        createDiagramConfig(
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
-            directoryData.name,
-            directoryData.description,
-            directoryData.folderId
-        )
+        createDiagramConfig(getDiagramConfig(), directoryData.name, directoryData.description, directoryData.folderId)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigCreationMsg',
@@ -220,16 +218,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     };
 
     const handleUpdateNadConfig = (data: IElementUpdateDialog) => {
-        updateDiagramConfig(
-            data.id,
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
-            data.name,
-            data.description
-        )
+        updateDiagramConfig(data.id, getDiagramConfig(), data.name, data.description)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigUpdateMsg',

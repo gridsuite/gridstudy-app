@@ -216,6 +216,9 @@ export interface DiagramConfig {
     scalingFactor?: number;
     voltageLevelIds: string[];
     positions: DiagramConfigPosition[];
+    // The dynamic filter of the NAD: its voltage levels are those it matches on the network the NAD is drawn from
+    filterUuid?: UUID;
+    voltageLevelToOmitIds?: string[];
 }
 
 export function createDiagramConfig(

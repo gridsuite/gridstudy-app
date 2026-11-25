@@ -51,6 +51,7 @@ export const NadPanelContent = memo(function NadPanelContent({
         replaceNadConfig,
         editHistory,
         restoreHistoryState,
+        getDiagramConfig,
     } = useNadDiagram({
         panelId,
         studyUuid,
@@ -110,6 +111,7 @@ export const NadPanelContent = memo(function NadPanelContent({
                         onReplaceNad={replaceNadConfig}
                         editHistory={editHistory}
                         restoreHistoryState={restoreHistoryState}
+                        getDiagramConfig={getDiagramConfig}
                         nadPanelId={panelId}
                     />
                 </DiagramWrapper>
