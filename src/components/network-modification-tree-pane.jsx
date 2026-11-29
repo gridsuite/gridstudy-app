@@ -18,7 +18,7 @@ import {
     useSnackMessage,
     BuildStatus,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { PASTE_FORBIDDEN_BY_SHARED_INPUTS, useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import { ExportNetworkDialog } from './dialogs/export-network/export-network-dialog';
 import {
     copySubtree,
@@ -211,7 +211,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
             if (CopyType.NODE_CUT === nodeSelectionForCopyRef.current.copyType) {
                 cutTreeNode(studyUuid, nodeSelectionForCopyRef.current.nodeId, referenceNodeId, insertMode).catch(
                     (error) => {
-                        snackForbiddenByShared(error, 'NodeCreateError');
+                        snackForbiddenByShared(error, 'NodeCreateError', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
                     }
                 );
                 //Do not wait for the response, after the first CUT / PASTE operation, we can't paste anymore
@@ -224,7 +224,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     referenceNodeId,
                     insertMode
                 ).catch((error) => {
-                    snackForbiddenByShared(error, 'NodeCreateError');
+                    snackForbiddenByShared(error, 'NodeCreateError', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
                 });
                 //In copy/paste, we can still paste the same node later
             }
@@ -363,7 +363,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
         (referenceNodeId) => {
             if (CopyType.SUBTREE_CUT === nodeSelectionForCopyRef.current.copyType) {
                 cutSubtree(studyUuid, nodeSelectionForCopyRef.current.nodeId, referenceNodeId).catch((error) => {
-                    snackForbiddenByShared(error, 'NodeCreateError');
+                    snackForbiddenByShared(error, 'NodeCreateError', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
                 });
                 //Do not wait for the response, after the first CUT / PASTE operation, we can't paste anymore
                 cleanClipboard(false);
@@ -374,7 +374,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     nodeSelectionForCopyRef.current.nodeId,
                     referenceNodeId
                 ).catch((error) => {
-                    snackForbiddenByShared(error, 'NodeCreateError');
+                    snackForbiddenByShared(error, 'NodeCreateError', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
                 });
                 //In copy/paste, we can still paste the same node later
             }

@@ -35,7 +35,7 @@ import {
     usePrevious,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { PASTE_FORBIDDEN_BY_SHARED_INPUTS, useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
@@ -1049,11 +1049,11 @@ const NetworkModificationNodeEditor = () => {
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
                 .then(() => cleanClipboard(false))
                 .catch((error) => {
-                    snackForbiddenByShared(error, 'errCutModificationMsg');
+                    snackForbiddenByShared(error, 'errCutModificationMsg', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
                 });
         } else {
             copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
-                snackForbiddenByShared(error, 'errDuplicateModificationMsg');
+                snackForbiddenByShared(error, 'errDuplicateModificationMsg', PASTE_FORBIDDEN_BY_SHARED_INPUTS);
             });
         }
     }, [copyInfos, studyUuid, currentNode?.id, networkModificationsToCopy, cleanClipboard, snackForbiddenByShared]);
