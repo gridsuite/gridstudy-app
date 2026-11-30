@@ -17,9 +17,13 @@ import {
     isReferenceModification,
     MAX_COMPOSITE_NESTING_DEPTH,
     MODIFICATION_TYPES,
+    MenuSection,
+    MenuDefinitionSubItem,
+    MenuDefinitionWithoutSubItem,
     ModificationMoveInfos,
     ModificationType,
     moveModifications,
+    NetworkModificationsMenu,
     NetworkModificationMetadata,
     NetworkModificationsTable,
     NotificationsUrlKeys,
@@ -75,7 +79,6 @@ import VoltageLevelCreationDialog from 'components/dialogs/network-modifications
 import VoltageLevelModificationDialog from 'components/dialogs/network-modifications/voltage-level/modification/voltage-level-modification-dialog';
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
-import NetworkModificationsMenu from 'components/graph/menus/network-modifications/network-modifications-menu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
@@ -104,14 +107,11 @@ import {
     stashModifications,
 } from '../../../../services/study/network-modifications';
 import {
-    MenuDefinitionSubItem,
-    MenuDefinitionWithoutSubItem,
-    MenuSection,
     ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
     NetworkModificationCopyType,
     NetworkModificationData,
-} from './network-modification-menu.type';
+} from './network-modification.type';
 import StaticVarCompensatorCreationDialog from '../../../dialogs/network-modifications/static-var-compensator/creation/static-var-compensator-creation-dialog';
 import StaticVarCompensatorModificationDialog from '../../../dialogs/network-modifications/static-var-compensator/modification/static-var-compensator-modification-dialog';
 import ModificationByAssignmentDialog from '../../../dialogs/network-modifications/by-filter/by-assignment/modification-by-assignment-dialog';

@@ -32,7 +32,7 @@ import {
 } from 'services/study/network-modifications';
 import { RootNetworkCaseSelection } from './root-network-case-selection';
 import { UniqueCheckNameInput } from 'components/graph/menus/unique-check-name-input';
-import { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification.type';
 import { getCaseImportParameters } from 'services/network-conversion';
 import { customizeCurrentParameters, formatCaseImportParameters } from 'components/graph/util/case-import-parameters';
 import { UUID } from 'node:crypto';

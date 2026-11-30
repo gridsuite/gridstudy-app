@@ -22,7 +22,7 @@ import { type CompositesToBeInserted, insertCompositeModifications } from '../..
 import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { AppState } from '../../../redux/reducer.type';
-import { CompositeModificationAction } from '../../graph/menus/network-modifications/network-modification-menu.type';
+import { CompositeModificationAction } from '../../graph/menus/network-modifications/network-modification.type';
 import {
     Box,
     Button,

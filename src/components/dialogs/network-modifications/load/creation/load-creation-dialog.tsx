@@ -42,7 +42,7 @@ import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modi
 
 import { createLoad } from '../../../../../services/study/network-modifications';
 import { FetchStatus } from '../../../../../services/utils.type';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import useVoltageLevelsListInfos from 'hooks/use-voltage-levels-list-infos';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';

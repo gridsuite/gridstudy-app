@@ -27,7 +27,7 @@ import { useOpenShortWaitFetching } from '../../../commons/handle-modification-f
 import { FORM_LOADING_DELAY } from '../../../../network/constants';
 import { modifyByFormula } from '../../../../../services/study/network-modifications';
 import { UUID } from 'node:crypto';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 
 export type ByFormulaDialogProps = NetworkModificationDialogProps & {
     editData: ModificationByFormulaDto & { uuid: UUID };

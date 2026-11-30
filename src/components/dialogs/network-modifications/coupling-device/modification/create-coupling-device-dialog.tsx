@@ -31,7 +31,7 @@ import {
 } from '@gridsuite/commons-ui';
 import { fetchBusesOrBusbarSectionsForVoltageLevel } from '../../../../../services/study/network';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import { useForm } from 'react-hook-form';
 
