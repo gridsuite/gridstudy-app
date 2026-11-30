@@ -875,6 +875,8 @@ const messages_fr = {
     deleteNodeConfirmation: '"{nodeName}" va être supprimé.',
     unshareStudyConfirmation: "Le départage de l'étude est irréversible, voulez vous continuer ?",
     unshareNodeConfirmation: 'Le départage du nœud "{nodeName}" est irréversible, voulez vous continuer ?',
+    deleteSharedModificationsWarning:
+        'La sélection contient au moins une modification partagée qui ne pourra pas être restaurée, il faudra la réimporter depuis GridExplore.',
     deleteSubTreeConfirmation:
         '"{nodeName}" {nodesNumber, plural, =0 {va être supprimé.} =1 {et son sous-arbre contenant un nœud vont être supprimés} other {et son sous-arbre contenant # nœuds vont être supprimés.}}',
 
@@ -1289,6 +1291,8 @@ const messages_fr = {
     reset: 'Réinitialiser',
     history: 'Historique',
     topology: 'Topologie',
+    discardChanges: 'Annuler les modifications',
+    fullTopology: 'Topologie complète',
     nadVoltageFilter: 'Tension',
     nadInfoFilter: 'Informations',
     nadInfoActivePowerValue: 'Valeurs P',
