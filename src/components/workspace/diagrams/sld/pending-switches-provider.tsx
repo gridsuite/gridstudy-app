@@ -8,11 +8,21 @@
 import { type PropsWithChildren, useCallback, useLayoutEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import type { UUID } from 'node:crypto';
-import { type MuiStyles, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
+import {
+    EquipmentType,
+    MODIFICATION_TYPES,
+    type MuiStyles,
+    snackWithFallback,
+    TopologyVoltageLevelModificationDto,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
-import { updateVoltageLevelSwitchStates } from '../../../../services/study/network-modifications';
+import {
+    createModificationsIntoNewComposite,
+    updateVoltageLevelSwitchStates,
+} from '../../../../services/study/network-modifications';
 import { fetchSwitchesOfVoltageLevel } from '../../../../services/study/network';
 import { useIsEditBlocked } from '../../../node-activity/hooks/use-node-activity';
 import { PanelFocusMode } from '../../core/panel-focus-mode';
@@ -23,6 +33,7 @@ import {
     type PendingSwitch,
     PendingSwitchesContext,
 } from './use-pending-switches';
+import { SwitchInfos } from '../../../../services/study/network-map.type';
 
 const styles = {
     container: { display: 'flex', flexDirection: 'column', height: '100%' },
@@ -48,8 +59,10 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
     const [pendingSwitches, setPendingSwitches] = useState(noPendingSwitches);
     const [isValidating, setIsValidating] = useState(false);
     const [withFullTopology, setWithFullTopology] = useState(false);
+    const [asComposite, setAsComposite] = useState(false);
     // The nodes drawn by each diagram of the panel
     const [drawnNodes, setDrawnNodes] = useState<DiagramNodes[]>([]);
+    const intl = useIntl();
 
     const togglePendingSwitch = useCallback((pendingSwitch: PendingSwitch) => {
         // The viewer computes the new state from the svg, so clicking a pending switch again cancels it
@@ -95,23 +108,49 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
 
     const validatePendingSwitches = async () => {
         setIsValidating(true);
-        // Sent one at a time because the server rejects concurrent edits of a node
+        const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
         for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
-            try {
-                const switchStates = await getSwitchStates(voltageLevelId, switches);
-                await updateVoltageLevelSwitchStates(studyUuid, currentNodeId, voltageLevelId, switchStates);
-            } catch (error) {
-                snackWithFallback(snackError, error, {
-                    headerId: 'updateSwitchStateError',
-                    headerValues: { diagramTitle: voltageLevelId },
-                });
-                break;
-            }
-            setPendingSwitches((prev) => {
-                const next = new Map(prev);
-                switches.forEach((pendingSwitch) => next.set(pendingSwitch.id, { ...pendingSwitch, applied: true }));
-                return next;
+            const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
+            topologyVoltageLevelModificationDtos.push({
+                type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+                equipmentId: voltageLevelId,
+                equipmentAttributeModificationList: switchStates.map(({ id, open }) => ({
+                    type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+                    equipmentType: EquipmentType.SWITCH,
+                    equipmentId: id,
+                    equipmentAttributeName: 'open',
+                    equipmentAttributeValue: open,
+                })),
             });
+        }
+        if (asComposite) {
+            await createModificationsIntoNewComposite(
+                topologyVoltageLevelModificationDtos,
+                intl.formatMessage({ id: 'defaultTopologicCompositeName' }),
+                studyUuid,
+                currentNodeId
+            );
+        } else {
+            // Sent one at a time because the server rejects concurrent edits of a node
+            for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
+                try {
+                    const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
+                    await updateVoltageLevelSwitchStates(studyUuid, currentNodeId, voltageLevelId, switchStates);
+                } catch (error) {
+                    snackWithFallback(snackError, error, {
+                        headerId: 'updateSwitchStateError',
+                        headerValues: { diagramTitle: voltageLevelId },
+                    });
+                    break;
+                }
+                setPendingSwitches((prev) => {
+                    const next = new Map(prev);
+                    switches.forEach((pendingSwitch) =>
+                        next.set(pendingSwitch.id, { ...pendingSwitch, applied: true })
+                    );
+                    return next;
+                });
+            }
         }
         setIsValidating(false);
     };
@@ -164,6 +203,17 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                                 />
                             }
                             label={<FormattedMessage id="fullTopology" />}
+                        />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    size="small"
+                                    checked={asComposite}
+                                    disabled={isValidating}
+                                    onChange={(event) => setAsComposite(event.target.checked)}
+                                />
+                            }
+                            label={<FormattedMessage id="asComposite" />}
                         />
                     </PanelFocusMode>
                 )}

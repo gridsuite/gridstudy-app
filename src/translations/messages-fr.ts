@@ -1293,6 +1293,8 @@ const messages_fr = {
     topology: 'Topologie',
     discardChanges: 'Annuler les modifications',
     fullTopology: 'Topologie complète',
+    asComposite: 'Composite',
+    defaultTopologicCompositeName: 'Composite topologique',
     nadVoltageFilter: 'Tension',
     nadInfoFilter: 'Informations',
     nadInfoActivePowerValue: 'Valeurs P',

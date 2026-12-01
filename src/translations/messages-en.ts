@@ -1280,6 +1280,8 @@ const messages_en = {
     topology: 'Topology',
     discardChanges: 'Discard changes',
     fullTopology: 'Full topology',
+    asComposite: 'Composite',
+    defaultTopologicCompositeName: 'Topologic composite',
     nadVoltageFilter: 'Voltage',
     nadInfoFilter: 'Information',
     nadInfoActivePowerValue: 'P values',

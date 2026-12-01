@@ -866,6 +866,34 @@ export function modifyVoltageLevel({
     });
 }
 
+/**
+ * TODO : doit servir à créer plusieurs modifications d'un coup
+ * ? : de n'importe quel type ou juste topologie ?
+ * ? : avec option facultative de les mettre dans une composite ou systématique ?
+ */
+export function createModificationsIntoNewComposite(
+    topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
+    newCompositeName: string,
+    studyUuid: UUID,
+    nodeUuid?: UUID
+) {
+    console.info('Creating network modifications into a new composite');
+    const params = new URLSearchParams();
+    params.set('name', newCompositeName);
+    let modificationUrl =
+        getNetworkModificationUrl(studyUuid, nodeUuid) +
+        '/composite-modification' +
+        (params.toString() ? '?' + params.toString() : '');
+    return backendFetchText(modificationUrl, {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(topologyVoltageLevelModificationDtos),
+    });
+}
+
 export function modifyVoltageLevelTopology(
     topologyVoltageLevelModificationDto: TopologyVoltageLevelModificationDto,
     modificationUuid: string | null | undefined,
