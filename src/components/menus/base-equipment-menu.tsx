@@ -23,6 +23,7 @@ import {
     type MuiStyles,
 } from '@gridsuite/commons-ui';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
+import { EquipmentMenuHeader } from './equipment-menu-header';
 
 const styles = {
     menuItem: {
@@ -205,6 +206,7 @@ const BaseEquipmentMenu = ({
 
     return (
         <>
+            {equipmentType && <EquipmentMenuHeader equipmentId={equipment?.id} equipmentType={equipmentType} />}
             {/* menus for equipment other than substation and voltage level */}
             {equipment &&
                 equipmentType &&
