@@ -19,10 +19,7 @@ import {
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
-import {
-    createModificationsIntoNewComposite,
-    updateVoltageLevelSwitchStates,
-} from '../../../../services/study/network-modifications';
+import { createVoltageLevelsModifications } from '../../../../services/study/network-modifications';
 import { fetchSwitchesOfVoltageLevel } from '../../../../services/study/network';
 import { useIsEditBlocked } from '../../../node-activity/hooks/use-node-activity';
 import { PanelFocusMode } from '../../core/panel-focus-mode';
@@ -108,34 +105,23 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
 
     const validatePendingSwitches = async () => {
         setIsValidating(true);
-        const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
-        for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
-            const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
-            topologyVoltageLevelModificationDtos.push({
-                type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-                equipmentId: voltageLevelId,
-                equipmentAttributeModificationList: switchStates.map(({ id, open }) => ({
-                    type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
-                    equipmentType: EquipmentType.SWITCH,
-                    equipmentId: id,
-                    equipmentAttributeName: 'open',
-                    equipmentAttributeValue: open,
-                })),
-            });
-        }
-        if (asComposite) {
-            await createModificationsIntoNewComposite(
-                topologyVoltageLevelModificationDtos,
-                intl.formatMessage({ id: 'defaultTopologicCompositeName' }),
-                studyUuid,
-                currentNodeId
-            );
-        } else {
-            // Sent one at a time because the server rejects concurrent edits of a node
+        // converts the switch data to network modification dtos
+        try {
+            const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
             for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
                 try {
                     const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
-                    await updateVoltageLevelSwitchStates(studyUuid, currentNodeId, voltageLevelId, switchStates);
+                    topologyVoltageLevelModificationDtos.push({
+                        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+                        equipmentId: voltageLevelId,
+                        equipmentAttributeModificationList: switchStates.map(({ id, open }) => ({
+                            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+                            equipmentType: EquipmentType.SWITCH,
+                            equipmentId: id,
+                            equipmentAttributeName: 'open',
+                            equipmentAttributeValue: open,
+                        })),
+                    });
                 } catch (error) {
                     snackWithFallback(snackError, error, {
                         headerId: 'updateSwitchStateError',
@@ -143,6 +129,17 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                     });
                     break;
                 }
+            }
+            await createVoltageLevelsModifications(
+                topologyVoltageLevelModificationDtos,
+                studyUuid,
+                asComposite,
+                intl.formatMessage({ id: 'defaultTopologicCompositeName' }),
+                currentNodeId
+            );
+
+            // TODO : À QUOI ÇA SERT ? LAISSER ICI ?
+            for (const [, switches] of groupByVoltageLevel(pendingSwitches)) {
                 setPendingSwitches((prev) => {
                     const next = new Map(prev);
                     switches.forEach((pendingSwitch) =>
@@ -151,8 +148,13 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                     return next;
                 });
             }
+        } catch (error) {
+            snackWithFallback(snackError, error, {
+                headerId: 'errCreateModificationsMsg',
+            });
+        } finally {
+            setIsValidating(false);
         }
-        setIsValidating(false);
     };
 
     useLayoutEffect(() => {

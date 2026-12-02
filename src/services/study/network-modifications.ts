@@ -869,20 +869,23 @@ export function modifyVoltageLevel({
 /**
  * TODO : doit servir à créer plusieurs modifications d'un coup
  * ? : de n'importe quel type ou juste topologie ?
- * ? : avec option facultative de les mettre dans une composite ou systématique ?
  */
-export function createModificationsIntoNewComposite(
+export function createVoltageLevelsModifications(
     topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
-    newCompositeName: string,
     studyUuid: UUID,
+    asComposite: boolean,
+    newCompositeName?: string,
     nodeUuid?: UUID
 ) {
     console.info('Creating network modifications into a new composite');
     const params = new URLSearchParams();
-    params.set('name', newCompositeName);
+    if (asComposite && newCompositeName) {
+        params.set('name', newCompositeName);
+    }
+    params.set('asComposite', asComposite.toString());
     let modificationUrl =
         getNetworkModificationUrl(studyUuid, nodeUuid) +
-        '/composite-modification' +
+        '/multiple' +
         (params.toString() ? '?' + params.toString() : '');
     return backendFetchText(modificationUrl, {
         method: 'POST',
