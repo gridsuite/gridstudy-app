@@ -309,7 +309,7 @@ export default function MoveVoltageLevelFeederBaysDialog({
                 fullWidth
                 onSave={onSubmit}
                 maxWidth={'lg'}
-                titleId="MOVE_VOLTAGE_LEVEL_FEEDER_BAYS"
+                titleId="MoveVoltageLevelFeederBays"
                 open={open}
                 keepMounted={true}
                 slotProps={{

@@ -300,7 +300,7 @@ const NetworkModificationNodeEditor = () => {
             // We have a single deletion modification type, but we have a deletion menu item ID per equipment type
             // (because we want to preset the equipment type in creation case)
             id: equipmentType + '_DELETION_MENU_ITEM',
-            label: 'DeleteFromMenu',
+            label: 'menu.delete',
             action: () => equipmentDeletionDialogWithDefaultParams(equipmentType),
         };
     };
@@ -337,7 +337,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_MODIFICATION.type,
-                            label: 'ModifyCharacteristics',
+                            label: 'menu.modify.vl.characteristics',
                             action: () => withDefaultParams(VoltageLevelModificationDialog),
                         },
                         {
@@ -352,17 +352,17 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.CREATE_COUPLING_DEVICE.type,
-                            label: 'CREATE_COUPLING_DEVICE',
+                            label: 'CreateCouplingDevice',
                             action: () => withDefaultParams(CreateCouplingDeviceDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-                            label: 'VOLTAGE_LEVEL_TOPOLOGY',
+                            label: 'menu.modify.vl.topology',
                             action: () => withDefaultParams(VoltageLevelTopologyModificationDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.MOVE_VOLTAGE_LEVEL_FEEDER_BAYS.type,
-                            label: 'MOVE_VOLTAGE_LEVEL_FEEDER_BAYS',
+                            label: 'MoveVoltageLevelFeederBays',
                             action: () => withDefaultParams(MoveVoltageLevelFeederBaysDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.VOLTAGE_LEVEL),
@@ -392,7 +392,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'ATTACHING_LINES',
-                    label: 'AttachingLines',
+                    label: 'menu.lines.attaching',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_ATTACH_TO_VOLTAGE_LEVEL.type,
@@ -413,7 +413,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'SPLITTING_LINES',
-                    label: 'SplittingLines',
+                    label: 'menu.lines.splitting',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_SPLIT_WITH_VOLTAGE_LEVEL.type,
@@ -451,7 +451,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'VSC',
-                    label: 'VSC',
+                    label: 'menu.VSC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.VSC_CREATION.type,
@@ -468,7 +468,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'LCC',
-                    label: 'LCC',
+                    label: 'menu.LCC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LCC_CREATION.type,
@@ -580,7 +580,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'GENERATION_AND_LOAD',
-                    label: 'GenerationAndLoad',
+                    label: 'menu.generationAndLoad',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.GENERATOR_SCALING.type,
@@ -617,7 +617,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'MULTIPLE',
-                    label: 'MultipleEquipment',
+                    label: 'menu.multiple.equipment',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.TABULAR_CREATION.type,
@@ -627,18 +627,18 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.TABULAR_MODIFICATION.type,
-                            label: 'BY_TABLE',
+                            label: 'menu.modifyByTable',
                             action: () =>
                                 tabularDialogWithDefaultParams(TabularDialog, TabularModificationType.MODIFICATION),
                         },
                         {
                             id: MODIFICATION_TYPES.MODIFICATION_BY_ASSIGNMENT.type,
-                            label: 'BY_FILTER',
+                            label: 'menu.modifyByFilter',
                             action: () => withDefaultParams(ModificationByAssignmentDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.BY_FORMULA_MODIFICATION.type,
-                            label: 'BY_FORMULA',
+                            label: 'menu.modifyByFormula',
                             action: () => withDefaultParams(ModificationByFormulaDialog),
                         },
                         {

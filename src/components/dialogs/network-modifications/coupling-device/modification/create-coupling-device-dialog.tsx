@@ -170,7 +170,7 @@ export default function CreateCouplingDeviceDialog({
                 onSave={onSubmit}
                 maxWidth={'md'}
                 open={open}
-                titleId={'CREATE_COUPLING_DEVICE'}
+                titleId={'CreateCouplingDevice'}
                 keepMounted={true}
                 isDataFetching={
                     isUpdate && (editDataFetchStatus === FetchStatus.RUNNING || dataFetchStatus === FetchStatus.RUNNING)
