@@ -9,7 +9,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import {
     CustomFormProvider,
     DeepNullable,
-    emptyModificationFormData,
+    emptyModificationByFormulaFormData,
     ModificationByFormulaDto,
     ModificationByFormulaFormData,
     ModificationByFormulaForm,
@@ -46,7 +46,7 @@ const ModificationByFormulaDialog = ({
     const { snackError } = useSnackMessage();
 
     const formMethods = useForm<DeepNullable<ModificationByFormulaFormData>>({
-        defaultValues: emptyModificationFormData,
+        defaultValues: emptyModificationByFormulaFormData,
         resolver: yupResolver<DeepNullable<ModificationByFormulaFormData>>(modificationByFormulaFormSchema),
     });
 
@@ -65,7 +65,7 @@ const ModificationByFormulaDialog = ({
     }, [editData, reset]);
 
     const clear = useCallback(() => {
-        reset(emptyModificationFormData);
+        reset(emptyModificationByFormulaFormData);
     }, [reset]);
 
     const onSubmit = useCallback(
