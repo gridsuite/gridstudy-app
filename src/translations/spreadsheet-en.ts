@@ -174,6 +174,7 @@ const spreadsheetEn = {
     'spreadsheet/formula/function-reference/disabled':
         'Function references are disabled. Functions must be called with parameters',
     'spreadsheet/column/invalid-without-loadflow': 'A loadflow is required',
+    'spreadsheet/column/missing-optional-data': 'Additional data required: {data}',
 
     //save dialog
     'spreadsheet/save-dialog/include': 'Include',

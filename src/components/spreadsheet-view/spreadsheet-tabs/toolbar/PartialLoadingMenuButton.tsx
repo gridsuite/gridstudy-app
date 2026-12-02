@@ -5,169 +5,79 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Badge, Button, ListSubheader, Menu, Tooltip } from '@mui/material';
+import { Badge, Button, Menu, Tooltip } from '@mui/material';
 import { Dataset as DatasetIcon } from '@mui/icons-material';
 import { type TooltipIconButtonProps } from '../../../common/tooltip-icon-button';
-import { useSelector } from 'react-redux';
-import { type MuiStyles } from '@gridsuite/commons-ui';
+import { shallowEqual, useSelector } from 'react-redux';
+import { snackWithFallback, useDebounce, useSnackMessage } from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
-import { SpreadsheetEquipmentType } from '../../types/spreadsheet.type';
 import PartialLoadingMenuItem from './PartialLoadingMenuItem';
 import { updateSpreadsheetParameters } from '../../../../services/study/spreadsheet';
 import { spreadsheetStyles } from '../../spreadsheet.style';
-import { useSpreadsheetOptionalLoadingParameters } from '../../hooks/use-spreadsheet-optional-loading-parameters';
+import {
+    type OptionalLoadingEquipmentType,
+    type OptionValues,
+    OPTIONAL_LOADING_OPTIONS,
+} from '../../utils/optional-loading-options';
 
-const styles = {
-    headers: () => ({
-        backgroundColor: 'transparent',
-    }),
-} as const satisfies MuiStyles;
-
-type PartialLoadingMenuButtonProps = {
-    disabled?: boolean;
+export type PartialLoadingMenuButtonProps = {
+    equipmentType: OptionalLoadingEquipmentType;
 };
 
-export default function PartialLoadingMenuButton({ disabled }: Readonly<PartialLoadingMenuButtonProps>) {
+export default function PartialLoadingMenuButton({ equipmentType }: Readonly<PartialLoadingMenuButtonProps>) {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
+    const { snackError } = useSnackMessage();
     const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>(undefined);
 
-    const {
-        remoteBranchOlg,
-        remoteLineOlg,
-        remoteLineBus: lineBus,
-        remoteTwtOlg,
-        remoteGeneratorRegTerm,
-        remoteGeneratorBus: generatorBus,
-        remoteBatteryRegTerm,
-        remoteBusNetworkComponents,
-    } = useSpreadsheetOptionalLoadingParameters();
-    const remoteLineBus = lineBus ?? false;
-    const remoteGeneratorBus = generatorBus ?? false;
-    const [localBranchOlg, setLocalBranchOlg] = useState<boolean>(remoteBranchOlg);
-    const [localLineOlg, setLocalLineOlg] = useState<boolean>(remoteLineOlg);
-    const [localLineBus, setLocalLineBus] = useState<boolean>(remoteLineBus);
-    const [localTwtOlg, setLocalTwtOlg] = useState<boolean>(remoteTwtOlg);
-    const [localGeneratorRegTerm, setLocalGeneratorRegTerm] = useState<boolean>(remoteGeneratorRegTerm);
-    const [localGeneratorBus, setLocalGeneratorBus] = useState<boolean>(remoteGeneratorBus);
-    const [localBatteryRegTerm, setLocalBatteryRegTerm] = useState<boolean>(remoteBatteryRegTerm);
-    const [localBusNetworkComponents, setLocalBusNetworkComponents] = useState<boolean>(remoteBusNetworkComponents);
-
-    const handleClick = useCallback<NonNullable<TooltipIconButtonProps['onClick']>>(
-        (event) => {
-            setAnchorEl(event.currentTarget);
-            setLocalBranchOlg(remoteBranchOlg);
-            setLocalLineOlg(remoteLineOlg);
-            setLocalLineBus(remoteLineBus);
-            setLocalTwtOlg(remoteTwtOlg);
-            setLocalGeneratorRegTerm(remoteGeneratorRegTerm);
-            setLocalGeneratorBus(remoteGeneratorBus);
-            setLocalBatteryRegTerm(remoteBatteryRegTerm);
-            setLocalBusNetworkComponents(remoteBusNetworkComponents);
-        },
-        [
-            remoteBatteryRegTerm,
-            remoteBranchOlg,
-            remoteBusNetworkComponents,
-            remoteGeneratorRegTerm,
-            remoteGeneratorBus,
-            remoteLineOlg,
-            remoteLineBus,
-            remoteTwtOlg,
-        ]
+    // only this type's options, so that saves on other types don't reset the local values
+    const remoteValues: OptionValues = useSelector(
+        (state: AppState) => state.spreadsheetOptionalLoadingParameters[equipmentType],
+        shallowEqual
     );
+    const [localValues, setLocalValues] = useState<OptionValues>(remoteValues);
+    useEffect(() => {
+        setLocalValues(remoteValues);
+    }, [remoteValues]);
+
+    const handleClick = useCallback<NonNullable<TooltipIconButtonProps['onClick']>>((event) => {
+        setAnchorEl(event.currentTarget);
+    }, []);
 
     const handleClose = useCallback(() => {
         setAnchorEl(undefined);
-        if (
-            localBranchOlg !== remoteBranchOlg ||
-            localLineOlg !== remoteLineOlg ||
-            localLineBus !== remoteLineBus ||
-            localTwtOlg !== remoteTwtOlg ||
-            localGeneratorRegTerm !== remoteGeneratorRegTerm ||
-            localGeneratorBus !== remoteGeneratorBus ||
-            localBatteryRegTerm !== remoteBatteryRegTerm ||
-            localBusNetworkComponents !== remoteBusNetworkComponents
-        ) {
+    }, []);
+
+    const saveParameters = useCallback(
+        (values: OptionValues) => {
             if (studyUuid) {
-                updateSpreadsheetParameters(studyUuid, {
-                    [SpreadsheetEquipmentType.BRANCH]: { operationalLimitsGroups: localBranchOlg },
-                    [SpreadsheetEquipmentType.LINE]: { operationalLimitsGroups: localLineOlg, bus: localLineBus },
-                    [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: {
-                        operationalLimitsGroups: localTwtOlg,
-                    },
-                    [SpreadsheetEquipmentType.GENERATOR]: {
-                        regulatingTerminal: localGeneratorRegTerm,
-                        bus: localGeneratorBus,
-                    },
-                    [SpreadsheetEquipmentType.BUS]: {
-                        networkComponents: localBusNetworkComponents,
-                    },
-                    [SpreadsheetEquipmentType.BATTERY]: {
-                        regulatingTerminal: localBatteryRegTerm,
-                    },
-                });
+                updateSpreadsheetParameters(studyUuid, { [equipmentType]: values }).catch((error) =>
+                    snackWithFallback(snackError, error, { headerId: 'paramsChangingError' })
+                );
             }
-        }
-    }, [
-        localBranchOlg,
-        remoteBranchOlg,
-        localLineOlg,
-        remoteLineOlg,
-        localLineBus,
-        remoteLineBus,
-        localTwtOlg,
-        remoteTwtOlg,
-        localGeneratorRegTerm,
-        remoteGeneratorRegTerm,
-        localGeneratorBus,
-        remoteGeneratorBus,
-        localBatteryRegTerm,
-        remoteBatteryRegTerm,
-        localBusNetworkComponents,
-        remoteBusNetworkComponents,
-        studyUuid,
-    ]);
+        },
+        [studyUuid, equipmentType, snackError]
+    );
+    const debouncedSaveParameters = useDebounce(saveParameters, 500);
+
+    const handleOptionChange = (key: keyof OptionValues, value: boolean) => {
+        const newValues = { ...localValues, [key]: value };
+        setLocalValues(newValues);
+        debouncedSaveParameters(newValues);
+    };
 
     const open = anchorEl !== undefined;
 
-    const isOptionalData = useMemo(
-        () =>
-            remoteBranchOlg ||
-            remoteLineOlg ||
-            remoteLineBus ||
-            remoteTwtOlg ||
-            remoteGeneratorRegTerm ||
-            remoteGeneratorBus ||
-            remoteBatteryRegTerm ||
-            remoteBusNetworkComponents,
-        [
-            remoteBatteryRegTerm,
-            remoteBranchOlg,
-            remoteBusNetworkComponents,
-            remoteGeneratorRegTerm,
-            remoteGeneratorBus,
-            remoteLineOlg,
-            remoteLineBus,
-            remoteTwtOlg,
-        ]
-    );
+    const isOptionalData = Object.values(remoteValues).some(Boolean);
 
     return (
         <>
-            <Badge variant="dot" color="secondary" invisible={!isOptionalData}>
+            <Badge variant="dot" color="secondary" invisible={!isOptionalData} sx={{ mx: 'auto' }}>
                 <Tooltip title={<FormattedMessage id="spreadsheet/tabs/lazy_loading/toolbar_button_tooltip" />}>
-                    <span>
-                        <Button
-                            sx={spreadsheetStyles.toolbarButton}
-                            size={'small'}
-                            onClick={handleClick}
-                            disabled={disabled}
-                        >
-                            <DatasetIcon />
-                        </Button>
-                    </span>
+                    <Button sx={spreadsheetStyles.toolbarButton} size={'small'} onClick={handleClick}>
+                        <DatasetIcon />
+                    </Button>
                 </Tooltip>
             </Badge>
             <Menu
@@ -183,69 +93,14 @@ export default function PartialLoadingMenuButton({ disabled }: Readonly<PartialL
                     },
                 }}
             >
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="BRANCH" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localBranchOlg}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/operationalLimitsGroups"
-                    onChange={setLocalBranchOlg}
-                />
-
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="LINE" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localLineOlg}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/operationalLimitsGroups"
-                    onChange={setLocalLineOlg}
-                />
-                <PartialLoadingMenuItem
-                    value={localLineBus}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/bus"
-                    onChange={setLocalLineBus}
-                />
-
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="TWO_WINDINGS_TRANSFORMER" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localTwtOlg}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/operationalLimitsGroups"
-                    onChange={setLocalTwtOlg}
-                />
-
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="GENERATOR" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localGeneratorRegTerm}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/regulatingTerminal"
-                    onChange={setLocalGeneratorRegTerm}
-                />
-                <PartialLoadingMenuItem
-                    value={localGeneratorBus}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/bus"
-                    onChange={setLocalGeneratorBus}
-                />
-
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="BATTERY" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localBatteryRegTerm}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/regulatingTerminal"
-                    onChange={setLocalBatteryRegTerm}
-                />
-
-                <ListSubheader sx={styles.headers}>
-                    <FormattedMessage id="BUS" />
-                </ListSubheader>
-                <PartialLoadingMenuItem
-                    value={localBusNetworkComponents}
-                    labelId="spreadsheet/tabs/lazy_loading/labels/networkComponentsInformation"
-                    onChange={setLocalBusNetworkComponents}
-                />
+                {OPTIONAL_LOADING_OPTIONS[equipmentType].map(({ key, labelId }) => (
+                    <PartialLoadingMenuItem
+                        key={key}
+                        value={!!localValues[key]}
+                        labelId={labelId}
+                        onChange={(value) => handleOptionChange(key, value)}
+                    />
+                ))}
             </Menu>
         </>
     );
