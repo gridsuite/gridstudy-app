@@ -187,11 +187,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const handleNodeLeftClick: OnSelectNodeCallbackType = useEffectEvent((equipmentId, nodeId, mousePosition) => {
         if (mousePosition && !latestRef.current.loadingState) {
-            if (latestRef.current.isEditNadMode) {
-                setSelectedVoltageLevelId(equipmentId);
-                setShouldDisplayMenu(true);
-                setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
-            } else {
+            if (!latestRef.current.isEditNadMode) {
                 latestRef.current.onVoltageLevelClick(equipmentId);
             }
         }
@@ -272,9 +268,21 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         onOpenDynamicSimulationEventDialog: handleOpenDynamicSimulationEventDialog,
     });
 
+    const handleRightClick = useEffectEvent(
+        (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
+            if (latestRef.current.isEditNadMode) {
+                setSelectedVoltageLevelId(equipmentId);
+                setShouldDisplayMenu(true);
+                setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
+            } else {
+                showEquipmentMenu(svgId, equipmentId, equipmentType, mousePosition);
+            }
+        }
+    );
+
     const showEquipmentMenu = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
-            if (latestRef.current.isEditNadMode || !equipmentsWithContextualMenu.includes(equipmentType)) {
+            if (!equipmentsWithContextualMenu.includes(equipmentType)) {
                 return;
             }
 
@@ -433,7 +441,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 onMoveTextNodeCallback: handleMoveTextnode,
                 onSelectNodeCallback: handleNodeLeftClick,
                 onToggleHoverCallback: handleToggleHover,
-                onRightClickCallback: showEquipmentMenu,
+                onRightClickCallback: handleRightClick,
                 initialViewBox:
                     diagramViewerRef.current?.getViewBox() ?? initialLocalStorageViewBox.current ?? undefined,
                 adaptiveTextZoom: {
