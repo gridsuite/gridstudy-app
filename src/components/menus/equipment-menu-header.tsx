@@ -19,13 +19,6 @@ const styles = {
     },
 } as const satisfies MuiStyles;
 
-const equipmentIconStyles = (theme: Theme) => ({
-    '& [fill="black"], & [fill="#1F1F1F"]': { fill: 'currentColor' },
-    '& [stroke="black"], & [stroke="#1F1F1F"]': { stroke: 'currentColor' },
-    '& [fill="white"]': { fill: theme.palette.background.paper },
-    '& [stroke="white"]': { stroke: theme.palette.background.paper },
-});
-
 export const EquipmentMenuHeader = ({
     equipmentId,
     equipmentType,
@@ -37,7 +30,7 @@ export const EquipmentMenuHeader = ({
     return (
         <>
             <Box sx={styles.header}>
-                {Icon && <Icon fontSize="small" sx={equipmentIconStyles} />}
+                {Icon && <Icon fontSize="small" />}
                 <Typography variant="subtitle2" noWrap>
                     {equipmentId}
                 </Typography>
