@@ -127,7 +127,7 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                         headerId: 'updateSwitchStateError',
                         headerValues: { diagramTitle: voltageLevelId },
                     });
-                    break;
+                    return;
                 }
             }
             await createVoltageLevelsModifications(
@@ -138,16 +138,11 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                 currentNodeId
             );
 
-            // TODO : À QUOI ÇA SERT ? LAISSER ICI ?
-            for (const [, switches] of groupByVoltageLevel(pendingSwitches)) {
-                setPendingSwitches((prev) => {
-                    const next = new Map(prev);
-                    switches.forEach((pendingSwitch) =>
-                        next.set(pendingSwitch.id, { ...pendingSwitch, applied: true })
-                    );
-                    return next;
-                });
-            }
+            // Flags the sent switches as applied
+            const sentIds = new Set(pendingSwitches.keys());
+            setPendingSwitches(
+                (prev) => new Map([...prev].map(([id, s]) => [id, sentIds.has(id) ? { ...s, applied: true } : s]))
+            );
         } catch (error) {
             snackWithFallback(snackError, error, {
                 headerId: 'errCreateModificationsMsg',
