@@ -511,7 +511,6 @@ const messages_en = {
     errRestoreModificationMsg: 'Network modifications restore error',
     Type: 'Type',
     BRANCH: 'Branch',
-    Hvdc: 'HVDC',
     substationName: 'Substation name',
     activePower: 'p (MW)',
     maxActivePower: 'Max P (MW)',
