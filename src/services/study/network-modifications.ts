@@ -870,14 +870,10 @@ export function createVoltageLevelsModifications(
     topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
     studyUuid: UUID,
     asComposite: boolean,
-    newCompositeName?: string,
     nodeUuid?: UUID
 ) {
     const params = new URLSearchParams();
-    if (asComposite && newCompositeName) {
-        params.set('name', newCompositeName);
-    }
-    params.set('asComposite', asComposite.toString());
+    params.set('composite', asComposite.toString());
     let modificationUrl =
         getNetworkModificationUrl(studyUuid, nodeUuid) +
         '/multiple' +

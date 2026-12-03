@@ -134,7 +134,6 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                 topologyVoltageLevelModificationDtos,
                 studyUuid,
                 asComposite,
-                intl.formatMessage({ id: 'defaultTopologicCompositeName' }),
                 currentNodeId
             );
 
