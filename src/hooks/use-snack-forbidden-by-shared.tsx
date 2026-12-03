@@ -22,6 +22,11 @@ export type ForbiddenBySharedInputs = {
     messageId: string;
 };
 
+const PASTE_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
+    headerId: 'pasteForbiddenBySharedTitle',
+    messageId: 'pasteForbiddenBySharedMessage',
+};
+
 /**
  * Warns when refused by unwritable shared modifications (bold title + details), reports an error otherwise.
  */
@@ -55,7 +60,15 @@ export const useSnackForbiddenByShared = () => {
     );
 };
 
-export const PASTE_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
-    headerId: 'pasteForbiddenBySharedTitle',
-    messageId: 'pasteForbiddenBySharedMessage',
+/**
+ * Same as useSnackForbiddenByShared, with the title and the message dedicated to the paste actions.
+ */
+export const useSnackPasteForbiddenByShared = () => {
+    const snackForbiddenByShared = useSnackForbiddenByShared();
+    return useCallback(
+        (error: unknown, headerId: string) => {
+            snackForbiddenByShared(error, headerId, PASTE_FORBIDDEN_BY_SHARED_INPUTS);
+        },
+        [snackForbiddenByShared]
+    );
 };
