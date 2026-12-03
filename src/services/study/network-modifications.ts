@@ -59,7 +59,6 @@ import { getStudyUrl, getStudyUrlWithNodeUuid } from './index';
 import { BRANCH_SIDE, OPERATING_STATUS_ACTION } from '../../components/network/constants';
 import type { UUID } from 'node:crypto';
 import { DivideLineInfo, VoltageLevelCreationInfo } from '../network-modification-types';
-import type { SwitchInfos } from './network-map.type';
 
 function getNetworkModificationUrl(studyUuid: string | null | undefined, nodeUuid: string | undefined) {
     return getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/network-modifications';
@@ -866,6 +865,28 @@ export function modifyVoltageLevel({
     });
 }
 
+export function createVoltageLevelsModifications(
+    topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
+    studyUuid: UUID,
+    asComposite: boolean,
+    nodeUuid?: UUID
+) {
+    const params = new URLSearchParams();
+    params.set('composite', asComposite.toString());
+    let modificationUrl =
+        getNetworkModificationUrl(studyUuid, nodeUuid) +
+        '/multiple' +
+        (params.toString() ? '?' + params.toString() : '');
+    return backendFetchText(modificationUrl, {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(topologyVoltageLevelModificationDtos),
+    });
+}
+
 export function modifyVoltageLevelTopology(
     topologyVoltageLevelModificationDto: TopologyVoltageLevelModificationDto,
     modificationUuid: string | null | undefined,
@@ -1198,30 +1219,6 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
             equipmentAttributeValue: open,
         }),
     });
-}
-
-export function updateVoltageLevelSwitchStates(
-    studyUuid: UUID,
-    nodeUuid: UUID | undefined,
-    voltageLevelId: string,
-    switches: SwitchInfos[]
-) {
-    return modifyVoltageLevelTopology(
-        {
-            type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-            equipmentId: voltageLevelId,
-            equipmentAttributeModificationList: switches.map(({ id, open }) => ({
-                type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
-                equipmentType: EquipmentType.SWITCH,
-                equipmentId: id,
-                equipmentAttributeName: 'open',
-                equipmentAttributeValue: open,
-            })),
-        },
-        null,
-        studyUuid,
-        nodeUuid
-    );
 }
 
 export function createLcc(

@@ -10,9 +10,16 @@ import { useSelector } from 'react-redux';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
 import { FormattedMessage } from 'react-intl';
 import type { UUID } from 'node:crypto';
-import { type MuiStyles, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
+import {
+    EquipmentType,
+    MODIFICATION_TYPES,
+    type MuiStyles,
+    snackWithFallback,
+    TopologyVoltageLevelModificationDto,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
-import { updateVoltageLevelSwitchStates } from '../../../../services/study/network-modifications';
+import { createVoltageLevelsModifications } from '../../../../services/study/network-modifications';
 import { fetchSwitchesOfVoltageLevel } from '../../../../services/study/network';
 import { useIsEditBlocked } from '../../../node-activity/hooks/use-node-activity';
 import { PanelFocusMode } from '../../core/panel-focus-mode';
@@ -23,6 +30,7 @@ import {
     type PendingSwitch,
     PendingSwitchesContext,
 } from './use-pending-switches';
+import { SwitchInfos } from '../../../../services/study/network-map.type';
 
 const styles = {
     container: { display: 'flex', flexDirection: 'column', height: '100%' },
@@ -48,6 +56,7 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
     const [pendingSwitches, setPendingSwitches] = useState(noPendingSwitches);
     const [isValidating, setIsValidating] = useState(false);
     const [withFullTopology, setWithFullTopology] = useState(false);
+    const [asComposite, setAsComposite] = useState(false);
     // The nodes drawn by each diagram of the panel
     const [drawnNodes, setDrawnNodes] = useState<DiagramNodes[]>([]);
 
@@ -95,25 +104,50 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
 
     const validatePendingSwitches = async () => {
         setIsValidating(true);
-        // Sent one at a time because the server rejects concurrent edits of a node
-        for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
-            try {
-                const switchStates = await getSwitchStates(voltageLevelId, switches);
-                await updateVoltageLevelSwitchStates(studyUuid, currentNodeId, voltageLevelId, switchStates);
-            } catch (error) {
-                snackWithFallback(snackError, error, {
-                    headerId: 'updateSwitchStateError',
-                    headerValues: { diagramTitle: voltageLevelId },
-                });
-                break;
+        try {
+            // converts the switch data to network modification dtos
+            const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
+            for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
+                try {
+                    const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
+                    topologyVoltageLevelModificationDtos.push({
+                        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+                        equipmentId: voltageLevelId,
+                        equipmentAttributeModificationList: switchStates.map(({ id, open }) => ({
+                            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+                            equipmentType: EquipmentType.SWITCH,
+                            equipmentId: id,
+                            equipmentAttributeName: 'open',
+                            equipmentAttributeValue: open,
+                        })),
+                    });
+                } catch (error) {
+                    snackWithFallback(snackError, error, {
+                        headerId: 'updateSwitchStateError',
+                        headerValues: { diagramTitle: voltageLevelId },
+                    });
+                    return;
+                }
             }
-            setPendingSwitches((prev) => {
-                const next = new Map(prev);
-                switches.forEach((pendingSwitch) => next.set(pendingSwitch.id, { ...pendingSwitch, applied: true }));
-                return next;
+            await createVoltageLevelsModifications(
+                topologyVoltageLevelModificationDtos,
+                studyUuid,
+                asComposite,
+                currentNodeId
+            );
+
+            // Flags the sent switches as applied
+            const sentIds = new Set(pendingSwitches.keys());
+            setPendingSwitches(
+                (prev) => new Map([...prev].map(([id, s]) => [id, sentIds.has(id) ? { ...s, applied: true } : s]))
+            );
+        } catch (error) {
+            snackWithFallback(snackError, error, {
+                headerId: 'errCreateModificationsMsg',
             });
+        } finally {
+            setIsValidating(false);
         }
-        setIsValidating(false);
     };
 
     useLayoutEffect(() => {
@@ -164,6 +198,17 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
                                 />
                             }
                             label={<FormattedMessage id="fullTopology" />}
+                        />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    size="small"
+                                    checked={asComposite}
+                                    disabled={isValidating}
+                                    onChange={(event) => setAsComposite(event.target.checked)}
+                                />
+                            }
+                            label={<FormattedMessage id="asComposite" />}
                         />
                     </PanelFocusMode>
                 )}
