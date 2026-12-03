@@ -105,8 +105,8 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
 
     const validatePendingSwitches = async () => {
         setIsValidating(true);
-        // converts the switch data to network modification dtos
         try {
+            // converts the switch data to network modification dtos
             const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
             for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
                 try {

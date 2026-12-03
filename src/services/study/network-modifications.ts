@@ -866,10 +866,6 @@ export function modifyVoltageLevel({
     });
 }
 
-/**
- * TODO : doit servir à créer plusieurs modifications d'un coup
- * ? : de n'importe quel type ou juste topologie ?
- */
 export function createVoltageLevelsModifications(
     topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
     studyUuid: UUID,
@@ -877,7 +873,6 @@ export function createVoltageLevelsModifications(
     newCompositeName?: string,
     nodeUuid?: UUID
 ) {
-    console.info('Creating network modifications into a new composite');
     const params = new URLSearchParams();
     if (asComposite && newCompositeName) {
         params.set('name', newCompositeName);
