@@ -507,6 +507,9 @@ const messages_en = {
     errReorderModificationMsg: 'Reorder network modification error:',
     errDuplicateModificationMsg: 'Network modifications copy error',
     errCutModificationMsg: 'Network modifications cut error',
+    pasteForbiddenBySharedTitle: 'Paste forbidden without the required rights',
+    pasteForbiddenBySharedMessage:
+        'The study does not contain the root networks defined for the shared modification. {allowedTagsCount, plural, =0 {No tag is allowed.} one {The allowed tag is {allowedTags}.} other {The allowed tags are {allowedTags}.}}',
     warnDuplicateModificationMsg: 'Number of modifications not copied :',
     errDeleteModificationMsg: 'Network modifications deletion error',
     errRestoreModificationMsg: 'Network modifications restore error',
