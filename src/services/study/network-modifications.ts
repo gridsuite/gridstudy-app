@@ -1222,30 +1222,6 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
     });
 }
 
-export function updateVoltageLevelSwitchStates(
-    studyUuid: UUID,
-    nodeUuid: UUID | undefined,
-    voltageLevelId: string,
-    switches: SwitchInfos[]
-) {
-    return modifyVoltageLevelTopology(
-        {
-            type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-            equipmentId: voltageLevelId,
-            equipmentAttributeModificationList: switches.map(({ id, open }) => ({
-                type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
-                equipmentType: EquipmentType.SWITCH,
-                equipmentId: id,
-                equipmentAttributeName: 'open',
-                equipmentAttributeValue: open,
-            })),
-        },
-        null,
-        studyUuid,
-        nodeUuid
-    );
-}
-
 export function createLcc(
     studyUuid: UUID,
     nodeUuid: UUID,
