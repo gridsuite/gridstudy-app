@@ -8,7 +8,7 @@
 import { type PropsWithChildren, useCallback, useLayoutEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage } from 'react-intl';
 import type { UUID } from 'node:crypto';
 import {
     EquipmentType,
@@ -59,7 +59,6 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
     const [asComposite, setAsComposite] = useState(false);
     // The nodes drawn by each diagram of the panel
     const [drawnNodes, setDrawnNodes] = useState<DiagramNodes[]>([]);
-    const intl = useIntl();
 
     const togglePendingSwitch = useCallback((pendingSwitch: PendingSwitch) => {
         // The viewer computes the new state from the svg, so clicking a pending switch again cancels it
