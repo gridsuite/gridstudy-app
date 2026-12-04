@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Box, Divider, Typography, type Theme } from '@mui/material';
+import { Box, Divider, Typography } from '@mui/material';
 import { EQUIPMENT_TYPE_ICONS, EquipmentType, type MuiStyles } from '@gridsuite/commons-ui';
 
 const styles = {
