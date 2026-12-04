@@ -5,17 +5,18 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Box, Divider, Typography } from '@mui/material';
+import { Divider, ListItemIcon, ListSubheader, Typography } from '@mui/material';
 import { EQUIPMENT_TYPE_ICONS, EquipmentType, type MuiStyles } from '@gridsuite/commons-ui';
 
 const styles = {
     header: {
         display: 'flex',
         alignItems: 'center',
-        gap: 1,
         paddingX: '12px',
-        paddingY: 0.5,
-        color: 'text.secondary',
+        backgroundColor: 'transparent',
+        lineHeight: 'inherit',
+        py: 1,
+        mt: -1,
     },
 } as const satisfies MuiStyles;
 
@@ -29,12 +30,16 @@ export const EquipmentMenuHeader = ({
     const Icon = EQUIPMENT_TYPE_ICONS[equipmentType];
     return (
         <>
-            <Box sx={styles.header}>
-                {Icon && <Icon fontSize="small" />}
-                <Typography variant="subtitle2" noWrap>
+            <ListSubheader sx={styles.header}>
+                {Icon && (
+                    <ListItemIcon>
+                        <Icon />
+                    </ListItemIcon>
+                )}
+                <Typography variant="inherit" noWrap>
                     {equipmentId}
                 </Typography>
-            </Box>
+            </ListSubheader>
             <Divider />
         </>
     );

@@ -83,7 +83,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const canModifyEquipment = useCanModifyEquipment();
-
+    const { getNameOrId } = useNameOrId();
     useEffect(() => {
         fetchNetworkElementInfos(
             studyUuid,
@@ -150,7 +150,10 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             }}
             onClose={onClose}
         >
-            <EquipmentMenuHeader equipmentId={busId} equipmentType={EquipmentType.BUSBAR_SECTION} />
+            <EquipmentMenuHeader
+                label={getNameOrId(equipmentInfos ?? { id: busId })}
+                equipmentType={EquipmentType.BUSBAR_SECTION}
+            />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
                     sx={styles.menuItem}
