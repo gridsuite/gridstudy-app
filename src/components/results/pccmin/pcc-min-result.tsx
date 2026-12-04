@@ -5,32 +5,29 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { FunctionComponent, useCallback, useEffect, useState } from 'react';
+import { FunctionComponent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, MouseEvent } from 'react';
 import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
-import type { DisplayedColumnsChangedEvent, GridReadyEvent } from 'ag-grid-community';
-import { Box } from '@mui/material';
+import type { DisplayedColumnsChangedEvent, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
+import { Box, Button } from '@mui/material';
 import {
+    buildValidGlobalFilters,
     ComputingType,
     ManagedExportCsvButton,
     MuiStyles,
+    OverflowableText,
     PccMinResultView,
     RunningStatus,
     snackWithFallback,
-    useSnackMessage,
-    buildValidGlobalFilters,
     TableType,
+    useSnackMessage,
+    FROM_COLUMN_TO_FIELD_PCC_MIN,
 } from '@gridsuite/commons-ui';
 import { downloadZipFile } from '../../../services/utils';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
 import { exportPccMinResultsAsCsv, fetchPccMinPagedResults } from '../../../services/study/pcc-min';
-import {
-    FROM_COLUMN_TO_FIELD_PCC_MIN,
-    PagedPccMinResults,
-    PccMinResultTabProps,
-    SinglePccMinResultInfos,
-} from './pcc-min-result.type';
+import { PagedPccMinResults, PccMinResultTabProps, SinglePccMinResultInfos } from './pcc-min-result.type';
 import { usePaginationSelector } from '../../../hooks/use-pagination-selector';
 import { mapFieldsToColumnsFilter } from '../../../utils/aggrid-headers-utils';
 import { PaginationType } from '../../../types/custom-aggrid-types';
@@ -42,10 +39,18 @@ import { useWorkspacePanelActions } from '../../workspace/hooks/use-workspace-pa
 import { getColumnHeaderDisplayNames } from '../../utils/column-constant';
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import type { AppState } from '../../../redux/reducer.type';
+import { getPccMinResultColumns } from './pcc-min-result-util';
 
 interface PccMinResultProps extends PccMinResultTabProps {
     customTablePaginationProps?: Record<string, unknown>;
 }
+
+const resultsStyles = {
+    sldLink: {
+        color: 'node.background',
+        maxWidth: '100%',
+    },
+} as const satisfies MuiStyles;
 
 const styles = {
     gridContainer: {
@@ -95,6 +100,35 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
     const { page, rowsPerPage } = pagination;
 
     const resetKey = `${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}-${page}-${rowsPerPage}`;
+
+    const handleVoltageLevelClick = useCallback(
+        (voltageLevelId: string) => {
+            openSLD({
+                equipmentId: voltageLevelId,
+                panelType: PanelType.SLD_VOLTAGE_LEVEL,
+            });
+        },
+        [openSLD]
+    );
+
+    const voltageLevelIdRenderer = useCallback(
+        (props: ICellRendererParams) => {
+            const { value } = props;
+
+            if (!value) {
+                return null;
+            }
+
+            return (
+                <Button sx={resultsStyles.sldLink} onClick={() => handleVoltageLevelClick(String(value))}>
+                    <OverflowableText text={String(value)} />
+                </Button>
+            );
+        },
+        [handleVoltageLevelClick]
+    );
+
+    const columns = useMemo(() => getPccMinResultColumns(intl, voltageLevelIdRenderer), [intl, voltageLevelIdRenderer]);
 
     const exportCsv = useCallback(async () => {
         const filter = filters ? mapFieldsToColumnsFilter(filters, FROM_COLUMN_TO_FIELD_PCC_MIN) : null;
@@ -161,16 +195,6 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
             setCsvHeaders(getColumnHeaderDisplayNames(event.api));
         }
     }, []);
-
-    const handleVoltageLevelClick = useCallback(
-        (voltageLevelId: string) => {
-            openSLD({
-                equipmentId: voltageLevelId,
-                panelType: PanelType.SLD_VOLTAGE_LEVEL,
-            });
-        },
-        [openSLD]
-    );
 
     useEffect(() => {
         if (pccMinStatus !== RunningStatus.SUCCEED || !currentRootNetworkUuid) {
@@ -242,6 +266,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
 
             <PccMinResultView
                 result={result}
+                columnDefs={columns}
                 isFetching={isFetching}
                 computationStatus={pccMinStatus ?? RunningStatus.IDLE}
                 hasColumnFilters={Boolean(filters?.length)}
@@ -252,7 +277,6 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
                     onPageChange: handleChangePage,
                     onRowsPerPageChange: handleChangeRowsPerPage,
                 }}
-                onVoltageLevelClick={handleVoltageLevelClick}
                 onCsvHeadersChange={setCsvHeaders}
                 onCsvButtonDisabledChange={setIsCsvButtonDisabled}
                 onGridReady={handleGridReady}

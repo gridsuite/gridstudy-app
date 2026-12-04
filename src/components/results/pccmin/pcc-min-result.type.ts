@@ -30,13 +30,3 @@ interface PccMinResults {
 export interface PccMinPagedResults extends PccMinResults {
     selector: Partial<Selector>;
 }
-
-export const FROM_COLUMN_TO_FIELD_PCC_MIN: Record<string, string> = {
-    busId: 'busId',
-    limitingEquipment: 'limitingEquipment',
-    voltageLevelId: 'voltageLevelId',
-    pccMinTri: 'pccMinTri',
-    iccMinTri: 'iccMinTri',
-    r: 'r',
-    x: 'x',
-};
