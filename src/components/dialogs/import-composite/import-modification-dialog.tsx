@@ -122,6 +122,7 @@ type FormSchemaType = yup.InferType<typeof formSchema>;
 
 const STEP_SELECTION = 0;
 const STEP_ORGANIZATION = 1;
+const MODIFICATION_TYPES = [ElementType.MODIFICATION];
 
 const ImportModificationDialog = ({ open, onClose }: Readonly<ImportModificationDialogProps>): JSX.Element => {
     const intl = useIntl();
@@ -310,7 +311,7 @@ const ImportModificationDialog = ({ open, onClose }: Readonly<ImportModification
                         <DirectoryItemSelector
                             open={isSelectorOpen}
                             onClose={() => setIsSelectorOpen(false)}
-                            types={[ElementType.MODIFICATION]}
+                            types={MODIFICATION_TYPES}
                             multiSelect
                             inline
                             onSelectionChange={handleInlineSelectionChange}

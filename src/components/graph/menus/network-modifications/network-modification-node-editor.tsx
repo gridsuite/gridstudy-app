@@ -9,6 +9,7 @@ import {
     ArrowsInputIcon,
     ComposedModificationMetadata,
     createRootNetworksColumns,
+    ElementType,
     EquipmentType,
     ErrorMessage,
     fetchNetworkModification,
@@ -39,7 +40,7 @@ import {
     usePrevious,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { useSnackPasteForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
@@ -169,7 +170,7 @@ const NetworkModificationNodeEditor = () => {
     const createdRootNetworksLength = createdRootNetworks.length;
     const createdRootNetworksPreviousLength = usePrevious(createdRootNetworks.length);
     const { snackInfo, snackError } = useSnackMessage();
-    const snackForbiddenByShared = useSnackForbiddenByShared();
+    const snackPasteForbiddenByShared = useSnackPasteForbiddenByShared();
     const [modifications, setModifications] = useState<NetworkModificationMetadata[]>([]);
     const [saveInProgress, setSaveInProgress] = useState(false);
     const [modificationsToRestore, setModificationsToRestore] = useState<NetworkModificationMetadata[]>([]);
@@ -762,15 +763,23 @@ const NetworkModificationNodeEditor = () => {
     const handleNameChange = useCallback(
         (modification: ComposedModificationMetadata, newName: string) => {
             if (isReferenceModification(modification)) {
-                return updateElement(modification.referencedId, {
-                    elementUuid: modification.referencedId,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.referencedId,
+                    {
+                        elementUuid: modification.referencedId,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else if (modification.parentSharedUuid) {
-                return updateElement(modification.parentSharedUuid, {
-                    elementUuid: modification.uuid,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.parentSharedUuid,
+                    {
+                        elementUuid: modification.uuid,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else {
                 return setModificationNameAndDescription(studyUuid, currentNode?.id, modification.uuid, {
                     name: newName,
@@ -1049,14 +1058,21 @@ const NetworkModificationNodeEditor = () => {
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
                 .then(() => cleanClipboard(false))
                 .catch((error) => {
-                    snackForbiddenByShared(error, 'errCutModificationMsg');
+                    snackPasteForbiddenByShared(error, 'errCutModificationMsg');
                 });
         } else {
             copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
-                snackForbiddenByShared(error, 'errDuplicateModificationMsg');
+                snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
             });
         }
-    }, [copyInfos, studyUuid, currentNode?.id, networkModificationsToCopy, cleanClipboard, snackForbiddenByShared]);
+    }, [
+        copyInfos,
+        studyUuid,
+        currentNode?.id,
+        networkModificationsToCopy,
+        cleanClipboard,
+        snackPasteForbiddenByShared,
+    ]);
 
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
