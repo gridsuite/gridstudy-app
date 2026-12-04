@@ -9,6 +9,7 @@ import {
     ArrowsInputIcon,
     ComposedModificationMetadata,
     createRootNetworksColumns,
+    ElementType,
     EquipmentType,
     ErrorMessage,
     fetchNetworkModification,
@@ -762,15 +763,23 @@ const NetworkModificationNodeEditor = () => {
     const handleNameChange = useCallback(
         (modification: ComposedModificationMetadata, newName: string) => {
             if (isReferenceModification(modification)) {
-                return updateElement(modification.referencedId, {
-                    elementUuid: modification.referencedId,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.referencedId,
+                    {
+                        elementUuid: modification.referencedId,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else if (modification.parentSharedUuid) {
-                return updateElement(modification.parentSharedUuid, {
-                    elementUuid: modification.uuid,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.parentSharedUuid,
+                    {
+                        elementUuid: modification.uuid,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else {
                 return setModificationNameAndDescription(studyUuid, currentNode?.id, modification.uuid, {
                     name: newName,
