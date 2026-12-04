@@ -52,7 +52,7 @@ import type {
 import type {
     NetworkModificationCopyInfos,
     RootNetworkMetadata,
-} from '../components/graph/menus/network-modifications/network-modification-menu.type';
+} from '../components/graph/menus/network-modifications/network-modification.type';
 import type { CalculationType } from '../components/spreadsheet-view/types/calculation.type';
 import type { RootNetworkIndexationStatus } from '../types/notification-types';
 import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
