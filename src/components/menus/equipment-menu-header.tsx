@@ -20,13 +20,7 @@ const styles = {
     },
 } as const satisfies MuiStyles;
 
-export const EquipmentMenuHeader = ({
-    equipmentId,
-    equipmentType,
-}: {
-    equipmentId: string;
-    equipmentType: EquipmentType;
-}) => {
+export const EquipmentMenuHeader = ({ label, equipmentType }: { label: string; equipmentType: EquipmentType }) => {
     const Icon = EQUIPMENT_TYPE_ICONS[equipmentType];
     return (
         <>
@@ -37,7 +31,7 @@ export const EquipmentMenuHeader = ({
                     </ListItemIcon>
                 )}
                 <Typography variant="inherit" noWrap>
-                    {equipmentId}
+                    {label}
                 </Typography>
             </ListSubheader>
             <Divider />

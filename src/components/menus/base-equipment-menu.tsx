@@ -206,9 +206,7 @@ const BaseEquipmentMenu = ({
 
     return (
         <>
-            {equipmentType && (
-                <EquipmentMenuHeader label={getNameOrId(equipment)} equipmentType={equipmentType} />
-            )}
+            {equipmentType && <EquipmentMenuHeader label={getNameOrId(equipment)} equipmentType={equipmentType} />}
             {/* menus for equipment other than substation and voltage level */}
             {equipment &&
                 equipmentType &&

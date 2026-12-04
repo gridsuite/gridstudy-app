@@ -32,6 +32,7 @@ import {
 import { fetchNetworkElementInfos } from '../../services/study/network';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
 import { EquipmentMenuHeader } from './equipment-menu-header';
+import { useNameOrId } from '../utils/equipmentInfosHandler';
 
 interface BusMenuProps {
     busId: string;
