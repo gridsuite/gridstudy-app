@@ -5,43 +5,52 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+import { FunctionComponent, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ChangeEvent, MouseEvent } from 'react';
 import { useSelector } from 'react-redux';
-import { AppState } from 'redux/reducer.type';
-import { FunctionComponent, useCallback, useEffect, useState } from 'react';
+import { useIntl } from 'react-intl';
+import type { DisplayedColumnsChangedEvent, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
+import { Box, Button } from '@mui/material';
 import {
+    buildValidGlobalFilters,
     ComputingType,
-    CustomTablePagination,
     ManagedExportCsvButton,
     MuiStyles,
+    OverflowableText,
+    PccMinResultView,
     RunningStatus,
     snackWithFallback,
-    useSnackMessage,
-    buildValidGlobalFilters,
-    RESULT_PAGE_OPTIONS,
     TableType,
+    useSnackMessage,
+    FROM_COLUMN_TO_FIELD_PCC_MIN,
 } from '@gridsuite/commons-ui';
 import { downloadZipFile } from '../../../services/utils';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
-import { exportPccMinResultsAsCsv } from 'services/study/pcc-min';
-import { FROM_COLUMN_TO_FIELD_PCC_MIN, PagedPccMinResults, SinglePccMinResultInfos } from './pcc-min-result.type';
-import { useIntl } from 'react-intl';
-import { usePaginationSelector } from 'hooks/use-pagination-selector';
-import { mapFieldsToColumnsFilter } from 'utils/aggrid-headers-utils';
-import { Box } from '@mui/material';
-import PccMinResultTable from './pcc-min-result-table';
-import { PaginationType } from 'types/custom-aggrid-types';
-import { PCCMIN_ANALYSIS_RESULT_SORT_STORE, PCCMIN_RESULT } from 'utils/store-sort-filter-fields';
-import { fetchPccMinPagedResults } from 'services/study/pcc-min';
-import { UUID } from 'node:crypto';
+import { exportPccMinResultsAsCsv, fetchPccMinPagedResults } from '../../../services/study/pcc-min';
+import { PagedPccMinResults, PccMinResultTabProps, SinglePccMinResultInfos } from './pcc-min-result.type';
+import { usePaginationSelector } from '../../../hooks/use-pagination-selector';
+import { mapFieldsToColumnsFilter } from '../../../utils/aggrid-headers-utils';
+import { PaginationType } from '../../../types/custom-aggrid-types';
+import { PCCMIN_ANALYSIS_RESULT_SORT_STORE, PCCMIN_RESULT } from '../../../utils/store-sort-filter-fields';
 import { useSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
 import { useComputationColumnFilters } from '../common/column-filter/use-computation-column-filters';
+import { PanelType } from '../../workspace/types/workspace.types';
+import { useWorkspacePanelActions } from '../../workspace/hooks/use-workspace-panel-actions';
+import { getColumnHeaderDisplayNames } from '../../utils/column-constant';
+import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
+import type { AppState } from '../../../redux/reducer.type';
+import { getPccMinResultColumns } from './pcc-min-result-util';
 
-interface PccMinResultProps {
-    studyUuid: UUID;
-    nodeUuid: UUID;
-    currentRootNetworkUuid: UUID;
-    customTablePaginationProps: any;
+interface PccMinResultProps extends PccMinResultTabProps {
+    customTablePaginationProps?: Record<string, unknown>;
 }
+
+const resultsStyles = {
+    sldLink: {
+        color: 'node.background',
+        maxWidth: '100%',
+    },
+} as const satisfies MuiStyles;
 
 const styles = {
     gridContainer: {
@@ -66,32 +75,61 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
     customTablePaginationProps,
 }) => {
     const pccMinStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.PCC_MIN]);
+    const sortConfig = useSelector(
+        (state: AppState) => state.tableSort[PCCMIN_ANALYSIS_RESULT_SORT_STORE][PCCMIN_RESULT]
+    );
+    const language = useSelector((state: AppState) => state[PARAM_COMPUTED_LANGUAGE]);
+
     const { snackError } = useSnackMessage();
     const intl = useIntl();
+    const { openSLD } = useWorkspacePanelActions();
 
     const [result, setResult] = useState<SinglePccMinResultInfos[] | undefined>(undefined);
+    const [count, setCount] = useState(0);
+    const [isFetching, setIsFetching] = useState(false);
+    const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
+    const [isCsvButtonDisabled, setIsCsvButtonDisabled] = useState(true);
 
     const updateResult = useCallback((results: SinglePccMinResultInfos[] | null) => {
         setResult(results ?? undefined);
     }, []);
 
-    const [count, setCount] = useState<number>(0);
-    const [isFetching, setIsFetching] = useState<boolean>(false);
-
-    const sortConfig = useSelector(
-        (state: AppState) => state.tableSort[PCCMIN_ANALYSIS_RESULT_SORT_STORE][PCCMIN_RESULT]
-    );
-
-    const language = useSelector((state: AppState) => state[PARAM_COMPUTED_LANGUAGE]);
-
     const { filters } = useComputationColumnFilters(TableType.PccMin, PCCMIN_RESULT);
     const globalFiltersFromState = useSelectedGlobalFilters(TableType.PccMin);
     const { pagination, dispatchPagination } = usePaginationSelector(PaginationType.PccMin, PCCMIN_RESULT);
     const { page, rowsPerPage } = pagination;
-    const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-    const [isCsvButtonDisabled, setIsCsvButtonDisabled] = useState(true);
 
     const resetKey = `${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}-${page}-${rowsPerPage}`;
+
+    const handleVoltageLevelClick = useCallback(
+        (voltageLevelId: string) => {
+            openSLD({
+                equipmentId: voltageLevelId,
+                panelType: PanelType.SLD_VOLTAGE_LEVEL,
+            });
+        },
+        [openSLD]
+    );
+
+    const voltageLevelIdRenderer = useCallback(
+        (props: ICellRendererParams) => {
+            const { value } = props;
+
+            if (!value) {
+                return null;
+            }
+
+            return (
+                <Button sx={resultsStyles.sldLink} onClick={() => handleVoltageLevelClick(String(value))}>
+                    <OverflowableText text={String(value)} />
+                </Button>
+            );
+        },
+        [handleVoltageLevelClick]
+    );
+
+    const columns = useMemo(() => getPccMinResultColumns(intl, voltageLevelIdRenderer), [intl, voltageLevelIdRenderer]);
+
     const exportCsv = useCallback(async () => {
         const filter = filters ? mapFieldsToColumnsFilter(filters, FROM_COLUMN_TO_FIELD_PCC_MIN) : null;
         const globalFilters = buildValidGlobalFilters(globalFiltersFromState);
@@ -128,28 +166,42 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
     );
 
     const handleChangePage = useCallback(
-        (_: any, newPage: number) => {
+        (_event: MouseEvent<HTMLButtonElement> | null, newPage: number) => {
             dispatchPagination({ ...pagination, page: newPage });
         },
         [pagination, dispatchPagination]
     );
 
     const handleChangeRowsPerPage = useCallback(
-        (event: any) => {
+        (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             const newRowsPerPage = Number.parseInt(event.target.value, 10);
             dispatchPagination({ page: 0, rowsPerPage: newRowsPerPage });
         },
         [dispatchPagination]
     );
 
+    const onGridReady = useAgGridInitialColumnFilters(TableType.PccMin, PCCMIN_RESULT);
+
+    const handleGridReady = useCallback(
+        (event: GridReadyEvent) => {
+            onGridReady(event);
+            setCsvHeaders(getColumnHeaderDisplayNames(event.api));
+        },
+        [onGridReady]
+    );
+
+    const handleDisplayedColumnsChanged = useCallback((event: DisplayedColumnsChangedEvent) => {
+        if (event.api) {
+            setCsvHeaders(getColumnHeaderDisplayNames(event.api));
+        }
+    }, []);
+
     useEffect(() => {
-        if (pccMinStatus !== RunningStatus.SUCCEED) {
+        if (pccMinStatus !== RunningStatus.SUCCEED || !currentRootNetworkUuid) {
             return;
         }
-        if (!currentRootNetworkUuid) {
-            return;
-        }
-        let isMounted = true; // prevents state updates if the component has unmounted
+
+        let isMounted = true;
         setIsFetching(true);
         updateResult(null);
 
@@ -160,6 +212,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
             sort: sortConfig,
         };
         const globalFilters = buildValidGlobalFilters(globalFiltersFromState);
+
         fetchPccMinPagedResults({
             studyUuid,
             currentNodeUuid: nodeUuid,
@@ -167,9 +220,9 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
             selector,
             globalFilters,
         })
-            .then((result: PagedPccMinResults | null) => {
+            .then((pagedResult: PagedPccMinResults | null) => {
                 if (isMounted) {
-                    const { content = [], totalElements = 0 } = result || {};
+                    const { content = [], totalElements = 0 } = pagedResult || {};
                     updateResult(content);
                     setCount(totalElements);
                 }
@@ -202,7 +255,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
     return (
         <Box sx={styles.gridContainer}>
             <Box sx={styles.csvExport}>
-                <Box style={styles.grid}></Box>
+                <Box style={styles.grid} />
                 <ManagedExportCsvButton
                     exportCsv={exportCsv}
                     resetKey={resetKey}
@@ -211,20 +264,24 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
                 />
             </Box>
 
-            <PccMinResultTable
+            <PccMinResultView
                 result={result}
+                columnDefs={columns}
                 isFetching={isFetching}
-                setCsvHeaders={setCsvHeaders}
-                setIsCsvButtonDisabled={setIsCsvButtonDisabled}
-            />
-            <CustomTablePagination
-                rowsPerPageOptions={RESULT_PAGE_OPTIONS}
-                count={count}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                {...customTablePaginationProps}
+                computationStatus={pccMinStatus ?? RunningStatus.IDLE}
+                hasColumnFilters={Boolean(filters?.length)}
+                pagination={{
+                    count,
+                    page,
+                    rowsPerPage: rowsPerPage as number,
+                    onPageChange: handleChangePage,
+                    onRowsPerPageChange: handleChangeRowsPerPage,
+                }}
+                onCsvHeadersChange={setCsvHeaders}
+                onCsvButtonDisabledChange={setIsCsvButtonDisabled}
+                onGridReady={handleGridReady}
+                onDisplayedColumnsChanged={handleDisplayedColumnsChanged}
+                customTablePaginationProps={customTablePaginationProps}
             />
         </Box>
     );
