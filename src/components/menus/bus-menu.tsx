@@ -31,6 +31,7 @@ import {
 } from '@gridsuite/commons-ui';
 import { fetchNetworkElementInfos } from '../../services/study/network';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
+import { EquipmentMenuHeader } from './equipment-menu-header';
 
 interface BusMenuProps {
     busId: string;
@@ -149,6 +150,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             }}
             onClose={onClose}
         >
+            <EquipmentMenuHeader equipmentId={busId} equipmentType={EquipmentType.BUSBAR_SECTION} />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
                     sx={styles.menuItem}
