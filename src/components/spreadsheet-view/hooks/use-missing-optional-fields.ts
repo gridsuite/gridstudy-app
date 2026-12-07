@@ -12,13 +12,14 @@ import type { SpreadsheetEquipmentType } from '../types/spreadsheet.type';
 import { getMissingOptionalFields, isOptionalLoadingEquipmentType } from '../utils/optional-loading-options';
 
 export function useMissingOptionalFields(equipmentType: SpreadsheetEquipmentType) {
+    const optionalType = isOptionalLoadingEquipmentType(equipmentType) ? equipmentType : undefined;
     // only this type's options, so that changes on other types don't rebuild the columns
     const values = useSelector(
-        (state: AppState) =>
-            isOptionalLoadingEquipmentType(equipmentType)
-                ? state.spreadsheetOptionalLoadingParameters[equipmentType]
-                : undefined,
+        (state: AppState) => (optionalType ? state.spreadsheetOptionalLoadingParameters[optionalType] : undefined),
         shallowEqual
     );
-    return useMemo(() => getMissingOptionalFields(equipmentType, values), [equipmentType, values]);
+    return useMemo(
+        () => (optionalType ? getMissingOptionalFields(optionalType, values) : new Map<string, string>()),
+        [optionalType, values]
+    );
 }

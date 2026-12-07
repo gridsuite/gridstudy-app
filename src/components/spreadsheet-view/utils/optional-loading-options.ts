@@ -71,12 +71,9 @@ export function isOptionalLoadingEquipmentType(type: SpreadsheetEquipmentType): 
 
 // Fields not loaded for this equipment type, mapped to the label of the option loading them
 export function getMissingOptionalFields(
-    equipmentType: SpreadsheetEquipmentType,
+    equipmentType: OptionalLoadingEquipmentType,
     values: OptionValues | undefined
 ): Map<string, string> {
-    if (!isOptionalLoadingEquipmentType(equipmentType)) {
-        return new Map();
-    }
     return new Map(
         OPTIONAL_LOADING_OPTIONS[equipmentType]
             .filter(({ key }) => !values?.[key])
