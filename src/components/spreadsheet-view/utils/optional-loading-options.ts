@@ -32,7 +32,13 @@ const OLG_OPTION: PartialLoadingOption = {
         'operationalLimitsGroup2Names',
     ],
 };
-const BUS_LABEL_ID = 'spreadsheet/tabs/lazy_loading/labels/bus';
+
+const BUS_OPTION_BASE: Omit<PartialLoadingOption, 'fields'> = {
+    key: 'bus',
+    labelId: 'spreadsheet/tabs/lazy_loading/labels/bus',
+};
+const INJECTION_BUS_OPTION: PartialLoadingOption = { ...BUS_OPTION_BASE, fields: ['bus'] };
+const BRANCH_BUS_OPTION: PartialLoadingOption = { ...BUS_OPTION_BASE, fields: ['bus1', 'bus2'] };
 const REGULATING_TERMINAL_OPTION: PartialLoadingOption = {
     key: 'regulatingTerminal',
     labelId: 'spreadsheet/tabs/lazy_loading/labels/regulatingTerminal',
@@ -44,23 +50,19 @@ const REGULATING_TERMINAL_OPTION: PartialLoadingOption = {
         'regulatingTerminalVlId',
     ],
 };
+const NETWORK_COMPONENTS_OPTION: PartialLoadingOption = {
+    key: 'networkComponents',
+    labelId: 'spreadsheet/tabs/lazy_loading/labels/networkComponentsInformation',
+    fields: ['synchronousComponentNum', 'connectedComponentNum'],
+};
 
 export const OPTIONAL_LOADING_OPTIONS: Record<OptionalLoadingEquipmentType, PartialLoadingOption[]> = {
     [SpreadsheetEquipmentType.BRANCH]: [OLG_OPTION],
-    [SpreadsheetEquipmentType.LINE]: [OLG_OPTION, { key: 'bus', labelId: BUS_LABEL_ID, fields: ['bus1', 'bus2'] }],
+    [SpreadsheetEquipmentType.LINE]: [OLG_OPTION, BRANCH_BUS_OPTION],
     [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: [OLG_OPTION],
-    [SpreadsheetEquipmentType.GENERATOR]: [
-        REGULATING_TERMINAL_OPTION,
-        { key: 'bus', labelId: BUS_LABEL_ID, fields: ['bus'] },
-    ],
+    [SpreadsheetEquipmentType.GENERATOR]: [REGULATING_TERMINAL_OPTION, INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.BATTERY]: [REGULATING_TERMINAL_OPTION],
-    [SpreadsheetEquipmentType.BUS]: [
-        {
-            key: 'networkComponents',
-            labelId: 'spreadsheet/tabs/lazy_loading/labels/networkComponentsInformation',
-            fields: ['synchronousComponentNum', 'connectedComponentNum'],
-        },
-    ],
+    [SpreadsheetEquipmentType.BUS]: [NETWORK_COMPONENTS_OPTION],
 };
 
 export function isOptionalLoadingEquipmentType(type: SpreadsheetEquipmentType): type is OptionalLoadingEquipmentType {
