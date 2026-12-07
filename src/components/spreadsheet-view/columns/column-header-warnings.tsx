@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 import { FormattedList, FormattedMessage } from 'react-intl';
 import { Tooltip } from '@mui/material';
-import { ReportGmailerrorred, WarningAmber } from '@mui/icons-material';
+import { ReportOutlined, WarningAmber } from '@mui/icons-material';
 
 export function getColumnHeaderWarnings(
     isInvalid: boolean,
@@ -42,7 +42,7 @@ export function getColumnHeaderWarnings(
                         />
                     }
                 >
-                    <ReportGmailerrorred fontSize="small" color="warning" />
+                    <ReportOutlined fontSize="small" color="warning" />
                 </Tooltip>
             )}
         </>
