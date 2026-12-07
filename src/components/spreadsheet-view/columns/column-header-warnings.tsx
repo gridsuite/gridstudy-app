@@ -6,8 +6,8 @@
  */
 
 import type { ReactNode } from 'react';
-import { FormattedList, FormattedMessage } from 'react-intl';
-import { Tooltip } from '@mui/material';
+import { FormattedMessage } from 'react-intl';
+import { Box, Tooltip } from '@mui/material';
 import { ReportOutlined, WarningAmber } from '@mui/icons-material';
 
 export function getColumnHeaderWarnings(
@@ -27,19 +27,16 @@ export function getColumnHeaderWarnings(
             {!!missingOptionalData?.size && (
                 <Tooltip
                     title={
-                        <FormattedMessage
-                            id="spreadsheet/column/missing-optional-data"
-                            values={{
-                                data: (
-                                    <FormattedList
-                                        type="conjunction"
-                                        value={[...missingOptionalData].map((id) => (
-                                            <FormattedMessage key={id} id={id} />
-                                        ))}
-                                    />
-                                ),
-                            }}
-                        />
+                        <Box>
+                            <Box>
+                                <FormattedMessage id="spreadsheet/column/missing-optional-data" />
+                            </Box>
+                            {[...missingOptionalData].map((id) => (
+                                <Box key={id}>
+                                    <FormattedMessage id={id} />
+                                </Box>
+                            ))}
+                        </Box>
                     }
                 >
                     <ReportOutlined fontSize="small" color="warning" />
