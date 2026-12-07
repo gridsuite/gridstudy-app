@@ -58,7 +58,6 @@ const draggableTabStyles = {
     },
     tab: {
         minWidth: 'auto',
-        minHeight: 'auto',
         px: 1,
     },
 } as const satisfies MuiStyles;
