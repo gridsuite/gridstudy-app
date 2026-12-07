@@ -10,7 +10,7 @@ import { FormattedMessage } from 'react-intl';
 import { Badge, Button, Menu, Tooltip } from '@mui/material';
 import { Dataset as DatasetIcon } from '@mui/icons-material';
 import { type TooltipIconButtonProps } from '../../../common/tooltip-icon-button';
-import { shallowEqual, useSelector } from 'react-redux';
+import { shallowEqual, useSelector, useStore } from 'react-redux';
 import { snackWithFallback, useDebounce, useSnackMessage } from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
 import PartialLoadingMenuItem from './PartialLoadingMenuItem';
@@ -28,6 +28,7 @@ export type PartialLoadingMenuButtonProps = {
 
 export default function PartialLoadingMenuButton({ equipmentType }: Readonly<PartialLoadingMenuButtonProps>) {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
+    const store = useStore<AppState>();
     const { snackError } = useSnackMessage();
     const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>(undefined);
 
@@ -52,12 +53,14 @@ export default function PartialLoadingMenuButton({ equipmentType }: Readonly<Par
     const saveParameters = useCallback(
         (values: OptionValues) => {
             if (studyUuid) {
-                updateSpreadsheetParameters(studyUuid, { [equipmentType]: values }).catch((error) =>
-                    snackWithFallback(snackError, error, { headerId: 'paramsChangingError' })
-                );
+                updateSpreadsheetParameters(studyUuid, { [equipmentType]: values }).catch((error) => {
+                    snackWithFallback(snackError, error, { headerId: 'paramsChangingError' });
+                    // back to the saved values, read from the store as they may have changed since the edit
+                    setLocalValues(store.getState().spreadsheetOptionalLoadingParameters[equipmentType]);
+                });
             }
         },
-        [studyUuid, equipmentType, snackError]
+        [studyUuid, equipmentType, snackError, store]
     );
     const debouncedSaveParameters = useDebounce(saveParameters, 500);
 

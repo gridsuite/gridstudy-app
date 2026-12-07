@@ -5,7 +5,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Checkbox, MenuItem } from '@mui/material';
+import { useCallback } from 'react';
+import { Checkbox, type CheckboxProps, MenuItem } from '@mui/material';
 import { FormattedMessage } from 'react-intl';
 
 export type PartialLoadingMenuItemProps = {
@@ -15,11 +16,21 @@ export type PartialLoadingMenuItemProps = {
 };
 
 export default function PartialLoadingMenuItem({ value, labelId, onChange }: Readonly<PartialLoadingMenuItemProps>) {
+    const handleChange = useCallback<NonNullable<CheckboxProps['onChange']>>(
+        (event) => {
+            onChange(event.target.checked);
+        },
+        [onChange]
+    );
+    const handleToggle = useCallback(() => {
+        onChange(!value);
+    }, [onChange, value]);
+
     return (
-        <MenuItem onClick={() => onChange(!value)}>
+        <MenuItem onClick={handleToggle}>
             <Checkbox
                 checked={value}
-                onChange={(event) => onChange(event.target.checked)}
+                onChange={handleChange}
                 onClick={(e) => e.stopPropagation()} // avoid double toggle when clicking the checkbox itself
             />
             <FormattedMessage id={labelId} />
