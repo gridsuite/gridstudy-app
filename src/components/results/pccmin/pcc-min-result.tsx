@@ -40,17 +40,11 @@ import { getColumnHeaderDisplayNames } from '../../utils/column-constant';
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import type { AppState } from '../../../redux/reducer.type';
 import { getPccMinResultColumns } from './pcc-min-result-util';
+import { resultsStyles } from '../common/utils';
 
 interface PccMinResultProps extends PccMinResultTabProps {
     customTablePaginationProps?: Record<string, unknown>;
 }
-
-const resultsStyles = {
-    sldLink: {
-        color: 'node.background',
-        maxWidth: '100%',
-    },
-} as const satisfies MuiStyles;
 
 const styles = {
     gridContainer: {
