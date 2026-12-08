@@ -512,7 +512,7 @@ const messages_en = {
     errCutModificationMsg: 'Network modifications cut error',
     pasteForbiddenBySharedTitle: 'Paste forbidden without the required rights',
     pasteForbiddenBySharedMessage:
-        'The study does not contain the root networks defined for the shared modification. {missingTagsCount, plural, one {The following tag is not defined on the pasted modification: {missingTags}.} other {The following tags are not defined on the pasted modification: {missingTags}.}}',
+        'The pasted composite is not compatible with the study. {missingTagsCount, plural, one {The following tag is not defined on the pasted modification: {missingTags}.} other {The following tags are not defined on the pasted modification: {missingTags}.}}',
     warnDuplicateModificationMsg: 'Number of modifications not copied :',
     errDeleteModificationMsg: 'Network modifications deletion error',
     errRestoreModificationMsg: 'Network modifications restore error',
