@@ -1297,6 +1297,7 @@ export type InitTableDefinitionsAction = {
     tablesFilters?: Record<string, FilterConfig[]>;
     globalFilters?: Record<UUID, GlobalFilter[]>;
     tablesSorts?: TableSortConfig;
+    activeTabUuid?: UUID | null;
 };
 
 export const initTableDefinitions = (
@@ -1304,7 +1305,8 @@ export const initTableDefinitions = (
     tableDefinitions: SpreadsheetTabDefinition[],
     tablesFilters: Record<string, FilterConfig[]> = {},
     globalFilters: Record<UUID, GlobalFilter[]> = {},
-    tablesSorts: TableSortConfig = {}
+    tablesSorts: TableSortConfig = {},
+    activeTabUuid?: UUID | null
 ): InitTableDefinitionsAction => ({
     type: INIT_TABLE_DEFINITIONS,
     collectionUuid,
@@ -1312,6 +1314,7 @@ export const initTableDefinitions = (
     tablesFilters,
     globalFilters,
     tablesSorts,
+    activeTabUuid,
 });
 
 export const REORDER_TABLE_DEFINITIONS = 'REORDER_TABLE_DEFINITIONS';
