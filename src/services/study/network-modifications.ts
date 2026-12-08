@@ -59,6 +59,7 @@ import { getStudyUrl, getStudyUrlWithNodeUuid } from './index';
 import { BRANCH_SIDE, OPERATING_STATUS_ACTION } from '../../components/network/constants';
 import type { UUID } from 'node:crypto';
 import { DivideLineInfo, VoltageLevelCreationInfo } from '../network-modification-types';
+import type { SwitchInfos } from './network-map.type';
 
 function getNetworkModificationUrl(studyUuid: string | null | undefined, nodeUuid: string | undefined) {
     return getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/network-modifications';
@@ -865,28 +866,6 @@ export function modifyVoltageLevel({
     });
 }
 
-export function createVoltageLevelsModifications(
-    topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[],
-    studyUuid: UUID,
-    asComposite: boolean,
-    nodeUuid?: UUID
-) {
-    const params = new URLSearchParams();
-    params.set('composite', asComposite.toString());
-    let modificationUrl =
-        getNetworkModificationUrl(studyUuid, nodeUuid) +
-        '/multiple' +
-        (params.toString() ? '?' + params.toString() : '');
-    return backendFetchText(modificationUrl, {
-        method: 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(topologyVoltageLevelModificationDtos),
-    });
-}
-
 export function modifyVoltageLevelTopology(
     topologyVoltageLevelModificationDto: TopologyVoltageLevelModificationDto,
     modificationUuid: string | null | undefined,
@@ -1217,6 +1196,44 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
             equipmentId: switchId,
             equipmentAttributeName: 'open',
             equipmentAttributeValue: open,
+        }),
+    });
+}
+
+export function getVoltageLevelSwitchStatesModification(
+    voltageLevelId: string,
+    switches: SwitchInfos[]
+): TopologyVoltageLevelModificationDto {
+    return {
+        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+        equipmentId: voltageLevelId,
+        equipmentAttributeModificationList: switches.map(({ id, open }) => ({
+            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+            equipmentType: EquipmentType.SWITCH,
+            equipmentId: id,
+            equipmentAttributeName: 'open',
+            equipmentAttributeValue: open,
+        })),
+    };
+}
+
+export function createCompositeModification(
+    studyUuid: UUID,
+    nodeUuid: UUID | undefined,
+    name: string,
+    modificationsInfos: { type: ModificationType }[]
+) {
+    console.info('Creating composite modification');
+    return backendFetchText(getNetworkModificationUrl(studyUuid, nodeUuid), {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: MODIFICATION_TYPES.COMPOSITE_MODIFICATION.type,
+            name,
+            modificationsInfos,
         }),
     });
 }

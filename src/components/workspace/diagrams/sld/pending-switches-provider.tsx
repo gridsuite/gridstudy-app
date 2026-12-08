@@ -8,18 +8,15 @@
 import { type PropsWithChildren, useCallback, useLayoutEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import type { UUID } from 'node:crypto';
-import {
-    EquipmentType,
-    MODIFICATION_TYPES,
-    type MuiStyles,
-    snackWithFallback,
-    TopologyVoltageLevelModificationDto,
-    useSnackMessage,
-} from '@gridsuite/commons-ui';
+import { type MuiStyles, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import type { AppState } from '../../../../redux/reducer.type';
-import { createVoltageLevelsModifications } from '../../../../services/study/network-modifications';
+import {
+    createCompositeModification,
+    getVoltageLevelSwitchStatesModification,
+    modifyVoltageLevelTopology,
+} from '../../../../services/study/network-modifications';
 import { fetchSwitchesOfVoltageLevel } from '../../../../services/study/network';
 import { useIsEditBlocked } from '../../../node-activity/hooks/use-node-activity';
 import { PanelFocusMode } from '../../core/panel-focus-mode';
@@ -30,7 +27,6 @@ import {
     type PendingSwitch,
     PendingSwitchesContext,
 } from './use-pending-switches';
-import { SwitchInfos } from '../../../../services/study/network-map.type';
 
 const styles = {
     container: { display: 'flex', flexDirection: 'column', height: '100%' },
@@ -46,9 +42,11 @@ type PendingSwitchesProviderProps = PropsWithChildren<{
  * Keeps the switches changed on the diagrams of a panel until their validation, the panel being in focus mode.
  * Validating them creates one voltage level topology modification per voltage level,
  * containing only the changed switches, or all the switches of the voltage level with the full topology option.
+ * With the composite option, these modifications are created together inside a single composite modification.
  */
 export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: PendingSwitchesProviderProps) => {
     const { snackError } = useSnackMessage();
+    const intl = useIntl();
     const currentNodeId = useSelector((state: AppState) => state.currentTreeNode?.id);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const computationStarting = useSelector((state: AppState) => state.computationStarting);
@@ -102,49 +100,38 @@ export const PendingSwitchesProvider = ({ panelId, studyUuid, children }: Pendin
         );
     };
 
+    const markAsApplied = (switches: PendingSwitch[]) =>
+        setPendingSwitches((prev) => {
+            const next = new Map(prev);
+            switches.forEach((pendingSwitch) => next.set(pendingSwitch.id, { ...pendingSwitch, applied: true }));
+            return next;
+        });
+
     const validatePendingSwitches = async () => {
         setIsValidating(true);
+        const switchesByVoltageLevel = groupByVoltageLevel(pendingSwitches);
         try {
-            // converts the switch data to network modification dtos
-            const topologyVoltageLevelModificationDtos: TopologyVoltageLevelModificationDto[] = [];
-            for (const [voltageLevelId, switches] of groupByVoltageLevel(pendingSwitches)) {
-                try {
-                    const switchStates: SwitchInfos[] = await getSwitchStates(voltageLevelId, switches);
-                    topologyVoltageLevelModificationDtos.push({
-                        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-                        equipmentId: voltageLevelId,
-                        equipmentAttributeModificationList: switchStates.map(({ id, open }) => ({
-                            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
-                            equipmentType: EquipmentType.SWITCH,
-                            equipmentId: id,
-                            equipmentAttributeName: 'open',
-                            equipmentAttributeValue: open,
-                        })),
-                    });
-                } catch (error) {
-                    snackWithFallback(snackError, error, {
-                        headerId: 'updateSwitchStateError',
-                        headerValues: { diagramTitle: voltageLevelId },
-                    });
-                    return;
+            const modifications = await Promise.all(
+                [...switchesByVoltageLevel].map(async ([voltageLevelId, switches]) =>
+                    getVoltageLevelSwitchStatesModification(
+                        voltageLevelId,
+                        await getSwitchStates(voltageLevelId, switches)
+                    )
+                )
+            );
+            if (asComposite) {
+                const compositeName = intl.formatMessage({ id: 'CompositeModification' });
+                await createCompositeModification(studyUuid, currentNodeId, compositeName, modifications);
+                markAsApplied([...pendingSwitches.values()]);
+            } else {
+                // Sent one at a time because the server rejects concurrent edits of a node
+                for (const modification of modifications) {
+                    await modifyVoltageLevelTopology(modification, null, studyUuid, currentNodeId);
+                    markAsApplied(switchesByVoltageLevel.get(modification.equipmentId) ?? []);
                 }
             }
-            await createVoltageLevelsModifications(
-                topologyVoltageLevelModificationDtos,
-                studyUuid,
-                asComposite,
-                currentNodeId
-            );
-
-            // Flags the sent switches as applied
-            const sentIds = new Set(pendingSwitches.keys());
-            setPendingSwitches(
-                (prev) => new Map([...prev].map(([id, s]) => [id, sentIds.has(id) ? { ...s, applied: true } : s]))
-            );
         } catch (error) {
-            snackWithFallback(snackError, error, {
-                headerId: 'errCreateModificationsMsg',
-            });
+            snackWithFallback(snackError, error, { headerId: 'errCreateModificationsMsg' });
         } finally {
             setIsValidating(false);
         }
