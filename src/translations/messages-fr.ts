@@ -1302,6 +1302,7 @@ const messages_fr = {
     topology: 'Topologie',
     discardChanges: 'Annuler les modifications',
     fullTopology: 'Topologie complète',
+    asComposite: 'Composite',
     nadVoltageFilter: 'Tension',
     nadInfoFilter: 'Informations',
     nadInfoActivePowerValue: 'Valeurs P',
