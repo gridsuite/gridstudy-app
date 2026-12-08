@@ -1285,6 +1285,7 @@ const messages_en = {
     topology: 'Topology',
     discardChanges: 'Discard changes',
     fullTopology: 'Full topology',
+    asComposite: 'Composite',
     nadVoltageFilter: 'Voltage',
     nadInfoFilter: 'Information',
     nadInfoActivePowerValue: 'P values',
