@@ -37,6 +37,7 @@ import { v4 as uuid4 } from 'uuid';
 import { COLUMN_DEPENDENCIES } from '../../columns/column-creation-form';
 import { addSpreadsheetConfigToCollection } from 'services/study/study-config';
 import { ResetNodeAliasCallback } from '../../hooks/use-node-aliases';
+import { saveActiveSpreadsheetTab } from '../../../../redux/session-storage/active-spreadsheet-tab';
 
 const createNewTableDefinition = (
     columns: ColumnDefinition[],
@@ -208,6 +209,7 @@ export const addNewSpreadsheet = ({
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
             dispatch(setAddedSpreadsheetTab(uuid));
+            saveActiveSpreadsheetTab(studyUuid, uuid);
             handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {

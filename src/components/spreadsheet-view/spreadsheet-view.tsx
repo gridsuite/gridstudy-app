@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { FunctionComponent, useCallback, useEffect, useState } from 'react';
+import { FunctionComponent, useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { Alert, Paper } from '@mui/material';
@@ -24,6 +24,7 @@ import { getSpreadsheetConfigCollection, setSpreadsheetConfigCollection } from '
 import { initTableDefinitions, setActiveSpreadsheetTab } from 'redux/actions';
 import { type MuiStyles, PopupConfirmationDialog, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { processSpreadsheetsCollectionData } from './add-spreadsheet/dialogs/add-spreadsheet-utils';
+import { getActiveSpreadsheetTab, saveActiveSpreadsheetTab } from '../../redux/session-storage/active-spreadsheet-tab';
 
 const styles = {
     invalidNode: {
@@ -56,29 +57,58 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
     const targetEquipmentType = targetEquipment?.targetEquipmentType;
 
     const [resetConfirmationDialogOpen, setResetConfirmationDialogOpen] = useState(false);
+    const restoredStudyUuidRef = useRef<UUID | null>(null);
 
     const handleSwitchTab = useCallback(
         (tabUuid: UUID) => {
             dispatch(setActiveSpreadsheetTab(tabUuid));
+            if (studyUuid) {
+                saveActiveSpreadsheetTab(studyUuid, tabUuid);
+            }
         },
-        [dispatch]
+        [dispatch, studyUuid]
     );
 
     // Handle tab switching when equipment target changes
     useEffect(() => {
-        if (!targetEquipmentId || !targetEquipmentType) {
-            return;
-        }
-
-        // Convert EquipmentType to SpreadsheetEquipmentType string for comparison
-        const targetType = targetEquipmentType as unknown as SpreadsheetEquipmentType;
-        const matchingTabs = tablesDefinitions.filter((def) => def.type === targetType);
         const activeTab = tablesDefinitions.find((def) => def.uuid === activeSpreadsheetTabUuid);
 
-        if (matchingTabs.length > 0 && (!activeTab || (activeTab.type as unknown) !== targetType)) {
-            handleSwitchTab(matchingTabs[0].uuid);
+        if (!studyUuid) {
+            restoredStudyUuidRef.current = null;
+        } else if (tablesDefinitions.length > 0 && restoredStudyUuidRef.current !== studyUuid) {
+            const savedTabUuid = getActiveSpreadsheetTab(studyUuid);
+            const savedTab = tablesDefinitions.find((def) => def.uuid === savedTabUuid);
+            // If the saved tab is not found, the definitions may still be those of the previous study: retry later
+            if (!savedTabUuid || savedTab) {
+                restoredStudyUuidRef.current = studyUuid;
+            }
+            const targetType = targetEquipmentType as unknown as SpreadsheetEquipmentType;
+            const savedTabMatchesTarget = !targetEquipmentId || !targetEquipmentType || savedTab?.type === targetType;
+            if (savedTab && activeTab?.uuid !== savedTab.uuid && savedTabMatchesTarget) {
+                handleSwitchTab(savedTab.uuid);
+                return;
+            }
         }
-    }, [targetEquipmentId, targetEquipmentType, tablesDefinitions, activeSpreadsheetTabUuid, handleSwitchTab]);
+
+        if (targetEquipmentId && targetEquipmentType) {
+            const targetType = targetEquipmentType as unknown as SpreadsheetEquipmentType;
+            const matchingTabs = tablesDefinitions.filter((def) => def.type === targetType);
+
+            if (matchingTabs.length > 0) {
+                if (!activeTab || activeTab.type !== targetType) {
+                    handleSwitchTab(matchingTabs[0].uuid);
+                }
+                return;
+            }
+        }
+    }, [
+        targetEquipmentId,
+        targetEquipmentType,
+        tablesDefinitions,
+        activeSpreadsheetTabUuid,
+        studyUuid,
+        handleSwitchTab,
+    ]);
 
     const getStudySpreadsheetConfigCollection = useCallback(() => {
         if (!studyUuid) {

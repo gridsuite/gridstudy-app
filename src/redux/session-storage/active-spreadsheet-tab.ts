@@ -1,0 +1,22 @@
+import { LOCAL_STORAGE_KEY_PREFIX } from '../../utils/config-params';
+import type { UUID } from 'node:crypto';
+
+const ACTIVE_SPREADSHEET_TAB_KEY = `${LOCAL_STORAGE_KEY_PREFIX}:active-spreadsheet-tab`;
+
+export function saveActiveSpreadsheetTab(studyUuid: UUID, spreadsheetTabUuid: UUID): void {
+    try {
+        localStorage.setItem(`${ACTIVE_SPREADSHEET_TAB_KEY}:${studyUuid}`, spreadsheetTabUuid);
+    } catch (err) {
+        console.warn('Failed to save current spreadsheet tab uuid:', err);
+    }
+}
+
+export function getActiveSpreadsheetTab(studyUuid: UUID): UUID | null {
+    try {
+        const stored = localStorage.getItem(`${ACTIVE_SPREADSHEET_TAB_KEY}:${studyUuid}`);
+        return stored ? (stored as UUID) : null;
+    } catch (err) {
+        console.warn('Failed to read current spreadsheet tab uuid:', err);
+        return null;
+    }
+}
