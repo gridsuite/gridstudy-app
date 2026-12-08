@@ -44,6 +44,8 @@ export type NodeValidity = {
 export type SpreadsheetValidity = {
     currentNode: NodeValidity;
     nodesByAlias: Record<string, NodeValidity>;
+    // fields that are not loaded, with the label of the option that loads them
+    missingOptionalFields: Map<string, string>;
 };
 
 type NodeRead = { node: NodeValidity; field: string };
@@ -55,45 +57,48 @@ const resolvePath = ([head, ...rest]: FormulaPath, validity: SpreadsheetValidity
         : { node: validity.currentNode, field: [head, ...rest].join('.') };
 };
 
-export const computeInvalidColumnIds = (
+// Field paths read by a column, directly or through the columns it depends on
+const getFieldPaths = (
+    col: ColumnDefinition,
+    columnsById: Map<string, ColumnDefinition>,
+    visited = new Set<string>() // guards against cyclic dependencies
+): FormulaPath[] => {
+    visited.add(col.id);
+    const dependencies = new Set(col.dependencies ?? []);
+    return extractFormulaPaths(col.formula).flatMap((path) => {
+        // a dependency name resolves to that column's value, not to the field of the same name
+        if (!dependencies.has(path[0])) {
+            return [path];
+        }
+        const dependency = columnsById.get(path[0]);
+        return dependency && !visited.has(dependency.id) ? getFieldPaths(dependency, columnsById, visited) : [];
+    });
+};
+
+export const computeColumnsValidity = (
     columns: ColumnDefinition[],
     equipmentType: SpreadsheetEquipmentType,
     validity: SpreadsheetValidity
-): Set<string> => {
+) => {
     const invalidOnSecurityNode = getInvalidFields(equipmentType, true);
     const invalidOnOtherNode = getInvalidFields(equipmentType, false);
     const readsUnreliableValue = ({ node, field }: NodeRead) =>
         node.loadFlowStatus !== RunningStatus.SUCCEED &&
         (node.isSecurityNode ? invalidOnSecurityNode : invalidOnOtherNode).has(field);
+    // 'operationalLimitsGroup1.id' needs the 'operationalLimitsGroup1' field
+    const getMissingOptionLabel = ({ field }: NodeRead) =>
+        validity.missingOptionalFields.get(field.split('.')[0]) ?? [];
 
-    const readersByColumnId = new Map<string, string[]>();
-    const invalidIdsToVisit: string[] = [];
-
-    for (const col of columns) {
-        const declaredDependencies = new Set(col.dependencies ?? []);
-        // a dependency name resolves to that column's value, not to the field of the same name
-        const readsColumn = (path: FormulaPath) => declaredDependencies.has(path[0]);
-        const paths = extractFormulaPaths(col.formula);
-
-        paths
-            .filter(readsColumn)
-            .forEach((path) => readersByColumnId.set(path[0], [...(readersByColumnId.get(path[0]) ?? []), col.id]));
-        const readsUnreliable = paths
-            .filter((path) => !readsColumn(path))
-            .map((path) => resolvePath(path, validity))
-            .some(readsUnreliableValue);
-        if (readsUnreliable) {
-            invalidIdsToVisit.push(col.id);
+    const columnsById = new Map(columns.map((col) => [col.id, col]));
+    const invalidColumnIds = new Set<string>();
+    // labels of the disabled optional loading options each column needs
+    const missingOptionalDataByColumnId = new Map<string, Set<string>>();
+    columns.forEach((col) => {
+        const fields = getFieldPaths(col, columnsById).map((path) => resolvePath(path, validity));
+        if (fields.some(readsUnreliableValue)) {
+            invalidColumnIds.add(col.id);
         }
-    }
-
-    const result = new Set<string>();
-    while (invalidIdsToVisit.length > 0) {
-        const id = invalidIdsToVisit.pop();
-        if (id === undefined || result.has(id)) continue;
-        result.add(id);
-        invalidIdsToVisit.push(...(readersByColumnId.get(id) ?? []));
-    }
-
-    return result;
+        missingOptionalDataByColumnId.set(col.id, new Set(fields.flatMap(getMissingOptionLabel)));
+    });
+    return { invalidColumnIds, missingOptionalDataByColumnId };
 };
