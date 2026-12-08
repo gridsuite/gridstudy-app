@@ -17,7 +17,7 @@ import {
     ElementType,
     TreeViewFinderNodeProps,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { useSnackImportForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import { type CompositesToBeInserted, insertCompositeModifications } from '../../../services/study';
 import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -126,7 +126,7 @@ const MODIFICATION_TYPES = [ElementType.MODIFICATION];
 
 const ImportModificationDialog = ({ open, onClose }: Readonly<ImportModificationDialogProps>): JSX.Element => {
     const intl = useIntl();
-    const snackForbiddenByShared = useSnackForbiddenByShared();
+    const snackImportForbiddenByShared = useSnackImportForbiddenByShared();
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
 
@@ -263,11 +263,11 @@ const ImportModificationDialog = ({ open, onClose }: Readonly<ImportModification
             description: m.description,
         }));
         insertCompositeModifications(studyUuid, currentNode.id, modificationsToInsert, action).catch((error) =>
-            snackForbiddenByShared(error, 'importComposites.error')
+            snackImportForbiddenByShared(error, 'importComposites.error')
         );
 
         handleClose();
-    }, [studyUuid, currentNode, isValid, selectedModifications, action, handleClose, snackForbiddenByShared]);
+    }, [studyUuid, currentNode, isValid, selectedModifications, action, handleClose, snackImportForbiddenByShared]);
 
     return (
         <CustomFormProvider validationSchema={formSchema} {...formMethods}>
