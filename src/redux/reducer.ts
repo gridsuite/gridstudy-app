@@ -814,13 +814,6 @@ export const reducer = createReducer(initialState, (builder) => {
             : false;
         if (isValidAddedTable) {
             state.tables.activeTabUuid = state.tables.addedTable;
-        } else if (action.activeTabUuid !== undefined) {
-            const isValidRestoredTab = action.activeTabUuid
-                ? action.tableDefinitions.some((tabDef) => tabDef.uuid === action.activeTabUuid)
-                : false;
-            state.tables.activeTabUuid = isValidRestoredTab
-                ? action.activeTabUuid
-                : (action.tableDefinitions[0]?.uuid ?? null);
         } else {
             const isValidActiveTab = state.tables.activeTabUuid
                 ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)

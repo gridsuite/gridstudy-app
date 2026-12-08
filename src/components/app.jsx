@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { useDispatch, useSelector, useStore } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { retrieveOptionalServices } from './utils/optional-services';
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router';
 import {
@@ -77,10 +77,6 @@ import { useBaseVoltages } from '../hooks/use-base-voltages.ts';
 import { useGlobalFilterOptions } from './results/common/global-filter/hooks/use-global-filter-options.ts';
 import { updateComputationColumnFilters, updateComputationGlobalFilters } from './results/common/utils.ts';
 import { cleanupStaleStudyData } from '../redux/session-storage/local-storage';
-import {
-    consumeActiveSpreadsheetTabFromSessionStorage,
-    saveActiveSpreadsheetTabToSessionStorage,
-} from '../redux/session-storage/active-spreadsheet-tab-session-storage';
 
 const noUserManager = { instance: null, error: null };
 
@@ -108,20 +104,8 @@ const App = () => {
     const navigate = useNavigate();
 
     const dispatch = useDispatch();
-    const appStore = useStore();
 
     const location = useLocation();
-
-    useEffect(() => {
-        const saveActiveTab = () => {
-            const state = appStore.getState();
-            if (state.studyUuid && state.tables.activeTabUuid) {
-                saveActiveSpreadsheetTabToSessionStorage(state.studyUuid, state.tables.activeTabUuid);
-            }
-        };
-        globalThis.addEventListener('pagehide', saveActiveTab);
-        return () => globalThis.removeEventListener('pagehide', saveActiveTab);
-    }, [appStore]);
 
     useOptionalLoadingParameters(studyUuid);
 
@@ -217,18 +201,11 @@ const App = () => {
     });
 
     const resetTableDefinitions = useCallback(
-        (collection, activeTabUuid) => {
+        (collection) => {
             const { tablesFilters, tableGlobalFilters, tableDefinitions, tablesSorts } =
                 processSpreadsheetsCollectionData(collection);
             dispatch(
-                initTableDefinitions(
-                    collection.id,
-                    tableDefinitions,
-                    tablesFilters,
-                    tableGlobalFilters,
-                    tablesSorts,
-                    activeTabUuid
-                )
+                initTableDefinitions(collection.id, tableDefinitions, tablesFilters, tableGlobalFilters, tablesSorts)
             );
         },
         [dispatch]
@@ -386,8 +363,7 @@ const App = () => {
             });
 
             const fetchSpreadsheetConfigPromise = getSpreadsheetConfigCollection(studyUuid).then((collection) => {
-                const activeTabUuid = consumeActiveSpreadsheetTabFromSessionStorage(studyUuid);
-                resetTableDefinitions(collection, activeTabUuid);
+                resetTableDefinitions(collection);
             });
 
             const fetchOptionalServices = getOptionalServices()
