@@ -1200,28 +1200,42 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
     });
 }
 
-export function updateVoltageLevelSwitchStates(
-    studyUuid: UUID,
-    nodeUuid: UUID | undefined,
+export function getVoltageLevelSwitchStatesModification(
     voltageLevelId: string,
     switches: SwitchInfos[]
+): TopologyVoltageLevelModificationDto {
+    return {
+        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+        equipmentId: voltageLevelId,
+        equipmentAttributeModificationList: switches.map(({ id, open }) => ({
+            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+            equipmentType: EquipmentType.SWITCH,
+            equipmentId: id,
+            equipmentAttributeName: 'open',
+            equipmentAttributeValue: open,
+        })),
+    };
+}
+
+export function createCompositeModification(
+    studyUuid: UUID,
+    nodeUuid: UUID | undefined,
+    name: string,
+    modificationsInfos: { type: ModificationType }[]
 ) {
-    return modifyVoltageLevelTopology(
-        {
-            type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-            equipmentId: voltageLevelId,
-            equipmentAttributeModificationList: switches.map(({ id, open }) => ({
-                type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
-                equipmentType: EquipmentType.SWITCH,
-                equipmentId: id,
-                equipmentAttributeName: 'open',
-                equipmentAttributeValue: open,
-            })),
+    console.info('Creating composite modification');
+    return backendFetchText(getNetworkModificationUrl(studyUuid, nodeUuid), {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
         },
-        null,
-        studyUuid,
-        nodeUuid
-    );
+        body: JSON.stringify({
+            type: MODIFICATION_TYPES.COMPOSITE_MODIFICATION.type,
+            name,
+            modificationsInfos,
+        }),
+    });
 }
 
 export function createLcc(
