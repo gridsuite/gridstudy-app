@@ -291,6 +291,10 @@ import {
     type SpreadsheetTabDefinition,
 } from '../components/spreadsheet-view/types/spreadsheet.type';
 import {
+    getMissingOptionalFields,
+    isOptionalLoadingEquipmentType,
+} from '../components/spreadsheet-view/utils/optional-loading-options';
+import {
     LogsPaginationConfig,
     PaginationConfig,
     PCCMIN_ANALYSIS_TABS,
@@ -1320,66 +1324,20 @@ export const reducer = createReducer(initialState, (builder) => {
     });
 
     builder.addCase(CLEAN_EQUIPMENTS, (state, action: CleanEquipmentsAction) => {
-        if (
-            action.equipmentType !== SpreadsheetEquipmentType.BRANCH &&
-            action.equipmentType !== SpreadsheetEquipmentType.LINE &&
-            action.equipmentType !== SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER &&
-            action.equipmentType !== SpreadsheetEquipmentType.GENERATOR &&
-            action.equipmentType !== SpreadsheetEquipmentType.BUS
-        ) {
+        if (!isOptionalLoadingEquipmentType(action.equipmentType)) {
             return;
         }
-        let propsToClean;
-        switch (action.equipmentType) {
-            case SpreadsheetEquipmentType.GENERATOR: {
-                const options = state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.GENERATOR];
-                propsToClean = {};
-                if (!options.regulatingTerminal) {
-                    propsToClean = {
-                        regulationType: undefined,
-                        regulatingTerminalVlName: undefined,
-                        regulatingTerminalConnectableId: undefined,
-                        regulatingTerminalConnectableType: undefined,
-                        regulatingTerminalVlId: undefined,
-                    };
-                }
-                if (!options.bus) {
-                    propsToClean = { ...propsToClean, bus: undefined };
-                }
-                break;
-            }
-            case SpreadsheetEquipmentType.LINE: {
-                const options = state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.LINE];
-                propsToClean = {};
-                if (!options.operationalLimitsGroups) {
-                    propsToClean = {
-                        operationalLimitsGroup1: undefined,
-                        operationalLimitsGroup1Names: undefined,
-                        operationalLimitsGroup2: undefined,
-                        operationalLimitsGroup2Names: undefined,
-                    };
-                }
-                if (!options.bus) {
-                    propsToClean = { ...propsToClean, bus1: undefined, bus2: undefined };
-                }
-                break;
-            }
-            case SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER:
-            case SpreadsheetEquipmentType.BRANCH:
-                propsToClean = {
-                    operationalLimitsGroup1: undefined,
-                    operationalLimitsGroup1Names: undefined,
-                    operationalLimitsGroup2: undefined,
-                    operationalLimitsGroup2Names: undefined,
-                };
-                break;
-            case SpreadsheetEquipmentType.BUS:
-                propsToClean = {
-                    synchronousComponentNum: undefined,
-                    connectedComponentNum: undefined,
-                };
-        }
+        // clear the fields of the optional data which is not loaded anymore
+        const missingFields = getMissingOptionalFields(
+            action.equipmentType,
+            state.spreadsheetOptionalLoadingParameters[action.equipmentType]
+        );
+        const propsToClean = Object.fromEntries([...missingFields.keys()].map((field) => [field, undefined]));
         state.spreadsheetNetwork.nodesIds.forEach((nodeId: UUID) => {
+            // nodes whose equipments are not loaded yet have nothing to clean
+            if (!state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId]) {
+                return;
+            }
             state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId] = Object.values(
                 state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId]
             ).reduce(
