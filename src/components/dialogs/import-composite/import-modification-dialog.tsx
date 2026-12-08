@@ -17,7 +17,7 @@ import {
     ElementType,
     TreeViewFinderNodeProps,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { IMPORT_FORBIDDEN_BY_SHARED_INPUTS, useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import { type CompositesToBeInserted, insertCompositeModifications } from '../../../services/study';
 import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -263,7 +263,7 @@ const ImportModificationDialog = ({ open, onClose }: Readonly<ImportModification
             description: m.description,
         }));
         insertCompositeModifications(studyUuid, currentNode.id, modificationsToInsert, action).catch((error) =>
-            snackForbiddenByShared(error, 'importComposites.error')
+            snackForbiddenByShared(error, 'importComposites.error', IMPORT_FORBIDDEN_BY_SHARED_INPUTS)
         );
 
         handleClose();

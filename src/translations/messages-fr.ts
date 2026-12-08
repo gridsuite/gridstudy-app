@@ -521,6 +521,9 @@ const messages_fr = {
     pasteForbiddenBySharedTitle: 'Collage interdit sans les droits nécessaires',
     pasteForbiddenBySharedMessage:
         "L'étude ne contient pas les réseaux racine définis pour la modification partagée. {allowedTagsCount, plural, =0 {Aucune balise n'est autorisée.} one {La balise autorisée est {allowedTags}.} other {Les balises autorisées sont {allowedTags}.}}",
+    importForbiddenBySharedTitle: 'Import interdit sans les droits nécessaires',
+    importForbiddenBySharedMessage:
+        "La composite importée n'est pas compatible avec l'étude. {allowedTagsCount, plural, =0 {Aucune balise n'est autorisée pour celle-ci.} one {La balise autorisée pour celle-ci est\u00a0: {allowedTags}.} other {Les balises autorisées pour celle-ci sont\u00a0: {allowedTags}.}}",
     warnDuplicateModificationMsg: 'Nombre de modifications non copiées :',
     errDeleteModificationMsg: 'Une erreur est survenue lors de la suppression des modifications',
     errRestoreModificationMsg: 'Une erreur est survenue lors de la restauration des modifications',

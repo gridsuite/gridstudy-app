@@ -27,6 +27,11 @@ const PASTE_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
     messageId: 'pasteForbiddenBySharedMessage',
 };
 
+export const IMPORT_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
+    headerId: 'importForbiddenBySharedTitle',
+    messageId: 'importForbiddenBySharedMessage',
+};
+
 /**
  * Warns when refused by unwritable shared modifications (bold title + details), reports an error otherwise.
  */
