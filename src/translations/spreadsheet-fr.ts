@@ -181,6 +181,7 @@ const spreadsheetFr = {
     'spreadsheet/formula/function-reference/disabled':
         'Les références de fonctions sont désactivées, elles doivent être appelées avec des paramètres',
     'spreadsheet/column/invalid-without-loadflow': 'Un calcul de répartition est nécessaire',
+    'spreadsheet/column/missing-optional-data': 'Données supplémentaires nécessaires :',
 
     // Save dialog
     'spreadsheet/save-dialog/spreadsheet': 'Tableur',

@@ -14,11 +14,12 @@ import {
     textColumnDefinition,
 } from '../common-column-definitions';
 import { isValidationError, validateFormulaResult } from './formula-validator';
-import { computeInvalidColumnIds, SpreadsheetValidity } from './column-validity';
+import { computeColumnsValidity, SpreadsheetValidity } from './column-validity';
 import { ColumnDefinition, SpreadsheetTabDefinition } from '../../types/spreadsheet.type';
 import { isCalculationRow } from '../../utils/calculation-utils';
 import { ErrorCellRenderer, SnackInputs } from '@gridsuite/commons-ui';
 import { COLUMN_TYPES, CustomAggridValue, CustomColDef } from '../../../../types/custom-aggrid-types';
+import { getColumnHeaderWarnings } from '../column-header-warnings';
 
 const createValueGetter =
     (colDef: ColumnDefinition) =>
@@ -56,7 +57,11 @@ export const mapColumns = (
     if (!tableDefinition) {
         return [];
     }
-    const invalidColumnIds = computeInvalidColumnIds(tableDefinition.columns, tableDefinition.type, validity);
+    const { invalidColumnIds, missingOptionalDataByColumnId } = computeColumnsValidity(
+        tableDefinition.columns,
+        tableDefinition.type,
+        validity
+    );
     return tableDefinition.columns.map((colDef): CustomColDef => {
         const isInvalid = invalidColumnIds.has(colDef.id);
         let baseDefinition: ColDef;
@@ -92,7 +97,7 @@ export const mapColumns = (
                         colUuid: colDef.uuid,
                     },
                 },
-                isInvalid,
+                titleAdornment: getColumnHeaderWarnings(isInvalid, missingOptionalDataByColumnId.get(colDef.id)),
             },
             // Unreliable values are not shown
             valueGetter: isInvalid ? () => null : createValueGetter(colDef),
