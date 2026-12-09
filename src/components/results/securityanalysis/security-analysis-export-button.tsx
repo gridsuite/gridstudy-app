@@ -5,9 +5,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { ExportCsvButton, GsLangUser, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
+import { GsLangUser, ManagedExportCsvButton, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
-import { FunctionComponent, useCallback, useEffect, useState } from 'react';
+import { FunctionComponent, useCallback } from 'react';
 import { downloadZipFile } from 'services/utils';
 import { RESULT_TYPE } from './security-analysis.type';
 import { useSelector } from 'react-redux';
@@ -35,52 +35,25 @@ export const SecurityAnalysisExportButton: FunctionComponent<SecurityAnalysisExp
         props;
     const { snackError } = useSnackMessage();
 
-    const [isCsvExportLoading, setIsCsvExportLoading] = useState(false);
-    const [isCsvExportSuccessful, setIsCsvExportSuccessful] = useState(false);
     const language = useSelector((state: AppState) => state[PARAM_COMPUTED_LANGUAGE]);
     const appTabIndex = useSelector((state: AppState) => state.appTabIndex);
 
-    useEffect(() => {
-        setIsCsvExportSuccessful(false);
-    }, [studyUuid, nodeUuid, rootNetworkUuid, resultType, appTabIndex]);
+    const exportResultCsv = useCallback(async () => {
+        const fileBlob = await downloadZipResult(studyUuid, nodeUuid, rootNetworkUuid, enumValueTranslations, language);
+        downloadZipFile(fileBlob, `${resultType}-results.zip`);
+    }, [studyUuid, nodeUuid, rootNetworkUuid, resultType, enumValueTranslations, language, downloadZipResult]);
 
-    useEffect(() => {
-        if (disabled) {
-            // reinit the success state when the button is disabled,
-            // for example when the calcul status change or results change
-            setIsCsvExportSuccessful(false);
-        }
-    }, [disabled]);
-
-    const exportResultCsv = useCallback(() => {
-        setIsCsvExportLoading(true);
-        setIsCsvExportSuccessful(false);
-        downloadZipResult(studyUuid, nodeUuid, rootNetworkUuid, enumValueTranslations, language)
-            .then((fileBlob) => {
-                downloadZipFile(fileBlob, `${resultType}-results.zip`);
-                setIsCsvExportSuccessful(true);
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error, { headerId: 'securityAnalysisCsvResultsError' });
-            })
-            .finally(() => setIsCsvExportLoading(false));
-    }, [
-        studyUuid,
-        nodeUuid,
-        rootNetworkUuid,
-        resultType,
-        enumValueTranslations,
-        snackError,
-        language,
-        downloadZipResult,
-    ]);
+    const handleError = useCallback(
+        (error: unknown) => snackWithFallback(snackError, error, { headerId: 'securityAnalysisCsvResultsError' }),
+        [snackError]
+    );
 
     return (
-        <ExportCsvButton
-            onClick={exportResultCsv}
+        <ManagedExportCsvButton
+            exportCsv={exportResultCsv}
+            onError={handleError}
             disabled={disabled}
-            isDownloadLoading={isCsvExportLoading}
-            isDownloadSuccessful={isCsvExportSuccessful}
+            resetKey={`${studyUuid}-${nodeUuid}-${rootNetworkUuid}-${resultType}-${appTabIndex}`}
         />
     );
 };
