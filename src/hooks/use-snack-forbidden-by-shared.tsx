@@ -27,6 +27,11 @@ const PASTE_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
     messageId: 'pasteForbiddenBySharedMessage',
 };
 
+const IMPORT_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
+    headerId: 'importForbiddenBySharedTitle',
+    messageId: 'importForbiddenBySharedMessage',
+};
+
 /**
  * Warns when refused by unwritable shared modifications (bold title + details), reports an error otherwise.
  */
@@ -68,6 +73,19 @@ export const useSnackPasteForbiddenByShared = () => {
     return useCallback(
         (error: unknown, headerId: string) => {
             snackForbiddenByShared(error, headerId, PASTE_FORBIDDEN_BY_SHARED_INPUTS);
+        },
+        [snackForbiddenByShared]
+    );
+};
+
+/**
+ * Same as useSnackForbiddenByShared, with the title and the message dedicated to the import of composites.
+ */
+export const useSnackImportForbiddenByShared = () => {
+    const snackForbiddenByShared = useSnackForbiddenByShared();
+    return useCallback(
+        (error: unknown, headerId: string) => {
+            snackForbiddenByShared(error, headerId, IMPORT_FORBIDDEN_BY_SHARED_INPUTS);
         },
         [snackForbiddenByShared]
     );

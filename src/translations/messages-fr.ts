@@ -457,6 +457,9 @@ const messages_fr = {
     'importComposites.select': 'Sélectionner les composites',
     'importComposites.selected': 'Composites sélectionnées : ',
     'importComposites.error': "Erreur à l'import de la modification composite.",
+    importForbiddenBySharedTitle: 'Import interdit sans les droits nécessaires',
+    importForbiddenBySharedMessage:
+        "La composite importée n'est pas compatible avec l'étude. {missingTagsCount, plural, one {La balise suivante n'est pas définie sur la modification importée : {missingTags}.} other {Les balises suivantes ne sont pas définies sur la modification importée : {missingTags}.}}",
     'importComposites.step.selection': 'Sélection',
     'importComposites.step.organization': 'Organisation & partage',
     'importComposites.shared': 'Partagé',
@@ -520,7 +523,7 @@ const messages_fr = {
     errCutModificationMsg: 'Une erreur est survenue lors du coupage des modifications',
     pasteForbiddenBySharedTitle: 'Collage interdit sans les droits nécessaires',
     pasteForbiddenBySharedMessage:
-        "L'étude ne contient pas les réseaux racine définis pour la modification partagée. {allowedTagsCount, plural, =0 {Aucune balise n'est autorisée.} one {La balise autorisée est {allowedTags}.} other {Les balises autorisées sont {allowedTags}.}}",
+        "La composite collée n'est pas compatible avec l'étude. {missingTagsCount, plural, one {La balise suivante n'est pas définie sur la modification collée : {missingTags}.} other {Les balises suivantes ne sont pas définies sur la modification collée : {missingTags}.}}",
     warnDuplicateModificationMsg: 'Nombre de modifications non copiées :',
     errDeleteModificationMsg: 'Une erreur est survenue lors de la suppression des modifications',
     errRestoreModificationMsg: 'Une erreur est survenue lors de la restauration des modifications',
