@@ -1098,9 +1098,18 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
     const initialLocalStorageViewPort = useRef(
         getMapPanelLocalState(studyUuid, workspaceId, panelId)?.viewport ?? null
     );
+    const isViewPortInitializedRef = useRef(Boolean(initialLocalStorageViewPort.current));
+
+    useEffect(() => {
+        if (isInitialized) {
+            isViewPortInitializedRef.current = true;
+        }
+    }, [isInitialized]);
 
     const saveViewPortToLocalStorage = useCallback(() => {
-        // null until the map instance is mounted and loaded: keep the previously saved viewport
+        if (!isViewPortInitializedRef.current) {
+            return;
+        }
         const viewState = networkMapRef.current?.getCurrentViewState();
         if (!viewState) {
             return;
