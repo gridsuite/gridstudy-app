@@ -191,7 +191,7 @@ export const usePrefilledModelGenerator = (props: UsePrefilledModelGeneratorProp
      * Generates the filename for the CSV
      */
     const generateFilename = useCallback((): string => {
-        return `${equipmentType}_modification_prefilled.csv`;
+        return `${equipmentType}_modification_prefilled`;
     }, [equipmentType]);
 
     /**
