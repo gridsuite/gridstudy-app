@@ -528,6 +528,8 @@ const messages_fr = {
     errRestoreModificationMsg: 'Une erreur est survenue lors de la restauration des modifications',
     Type: 'Type',
     BRANCH: 'Quadripôle',
+    VSC: 'HVDC (VSC)',
+    LCC: 'HVDC (LCC)',
     substationName: 'Nom du site',
     activePower: 'p (MW)',
     maxActivePower: 'P max (MW)',
