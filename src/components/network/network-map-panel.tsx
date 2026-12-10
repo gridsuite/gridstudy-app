@@ -92,6 +92,8 @@ import { mergeByIdKeepOrder } from 'components/utils/utils';
 import { setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import AlertCustomMessageNode from '../utils/alert-custom-message-node';
+import { cardStyles } from '../grid-layout/cards/card-styles';
 setWorkerUrl(workerUrl);
 
 const LABELS_ZOOM_THRESHOLD = 9;
@@ -1264,25 +1266,36 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
     return (
         <>
-            <Box sx={styles.divTemporaryGeoDataLoading}>{basicDataReady && mapDataLoading && <LinearProgress />}</Box>
-            {renderMap()}
-            {!isInDrawingMode.value && (
-                <>
-                    {renderEquipmentMenu()}
-                    {renderModificationDialog()}
-                    {renderDeletionDialog()}
-                    {renderDynamicSimulationEventDialog()}
-                    {choiceVoltageLevelsSubstationId && renderVoltageLevelChoice()}
-                </>
-            )}
-            {studyUuid && (
-                <TopBarEquipmentSearchDialog
-                    showVoltageLevelDiagram={showVoltageLevelDiagram}
-                    isDialogSearchOpen={isDialogSearchOpen}
-                    setIsDialogSearchOpen={setIsDialogSearchOpen}
-                    disableKeyboardShortcut={true}
+            {disabled ?  <AlertCustomMessageNode
+                message={{ descriptor: { id: 'InvalidNode' } }}
+                noMargin
+                style={cardStyles.alertMessage}
                 />
-            )}
+             :
+                <>
+                    <Box sx={styles.divTemporaryGeoDataLoading}>
+                        {basicDataReady && mapDataLoading && <LinearProgress />}
+                    </Box>
+                    {renderMap()}
+                    {!isInDrawingMode.value && (
+                        <>
+                            {renderEquipmentMenu()}
+                            {renderModificationDialog()}
+                            {renderDeletionDialog()}
+                            {renderDynamicSimulationEventDialog()}
+                            {choiceVoltageLevelsSubstationId && renderVoltageLevelChoice()}
+                        </>
+                    )}
+                    {studyUuid && (
+                        <TopBarEquipmentSearchDialog
+                            showVoltageLevelDiagram={showVoltageLevelDiagram}
+                            isDialogSearchOpen={isDialogSearchOpen}
+                            setIsDialogSearchOpen={setIsDialogSearchOpen}
+                            disableKeyboardShortcut={true}
+                        />
+                    )}
+                </>
+            }
         </>
     );
 });
