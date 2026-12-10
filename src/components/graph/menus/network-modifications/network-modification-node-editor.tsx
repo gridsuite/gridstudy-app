@@ -15,6 +15,7 @@ import {
     fetchNetworkModification,
     IElementCreationDialog,
     IElementUpdateDialog,
+    isCompositeModification,
     isReferenceModification,
     MAX_COMPOSITE_NESTING_DEPTH,
     MODIFICATION_TYPES,
@@ -162,6 +163,9 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
     return !nonEditableModificationTypes.has(modif.type);
 };
 
+const isCompositeOrSharedComposite = (modification: NetworkModificationMetadata) =>
+    isCompositeModification(modification) || isCompositeModification(modification.referencedInfos);
+
 const NetworkModificationNodeEditor = () => {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const rootNetworks = useSelector((state: AppState) => state.rootNetworks);
@@ -199,6 +203,7 @@ const NetworkModificationNodeEditor = () => {
     const [createCompositeModificationDialogOpen, setCreateCompositeModificationDialogOpen] = useState(false);
     const dispatch = useDispatch();
     const [isFetchingModifications, setIsFetchingModifications] = useState(false);
+    const [compositeToExpand, setCompositeToExpand] = useState<UUID | null>(null);
     const [modificationToEdit, setModificationToEdit] = useState<ComposedModificationMetadata | undefined>(undefined);
     const isUpdate = modificationToEdit !== undefined;
     const isReadOnly = modificationToEdit?.childFromReadOnlyShared ?? false;
@@ -707,30 +712,36 @@ const NetworkModificationNodeEditor = () => {
         setSelectedNetworkModifications((oldselectedItems) => oldselectedItems.filter((s) => toKeepIdsSet.has(s.uuid)));
     }, []);
 
-    const dofetchNetworkModifications = useCallback(() => {
-        // Do not fetch modifications on the root node
-        if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
-            return;
-        }
-        setIsFetchingModifications(true);
-        fetchNetworkModifications(studyUuid, currentNode.id, false)
-            .then((res: NetworkModificationMetadata[]) => {
-                // Check if during asynchronous request currentNode has already changed
-                // otherwise accept fetch results
-                if (currentNode.id === currentNodeIdRef.current) {
+    const dofetchNetworkModifications = useCallback(
+        (isNodeSelection = false) => {
+            // Do not fetch modifications on the root node
+            if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
+                return;
+            }
+            setIsFetchingModifications(true);
+            fetchNetworkModifications(studyUuid, currentNode.id, false)
+                .then((res: NetworkModificationMetadata[]) => {
+                    // Ignore the results if currentNode has changed during the asynchronous request
+                    if (currentNode.id !== currentNodeIdRef.current) {
+                        return;
+                    }
                     const liveModifications = res.filter((networkModification) => !networkModification.stashed);
+                    const isSingleComposite =
+                        liveModifications.length === 1 && isCompositeOrSharedComposite(liveModifications[0]);
+                    setCompositeToExpand(isNodeSelection && isSingleComposite ? liveModifications[0].uuid : null);
                     updateSelectedItems(liveModifications);
                     setModifications(liveModifications);
                     setModificationsToRestore(res.filter((networkModification) => networkModification.stashed));
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error);
-            })
-            .finally(() => {
-                setIsFetchingModifications(false);
-            });
-    }, [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError]);
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error);
+                })
+                .finally(() => {
+                    setIsFetchingModifications(false);
+                });
+        },
+        [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError]
+    );
 
     useEffect(() => {
         if (!currentNode) {
@@ -749,7 +760,7 @@ const NetworkModificationNodeEditor = () => {
             // Current node has changed then clear the modifications list
             setModifications([]);
             setModificationsToRestore([]);
-            dofetchNetworkModifications();
+            dofetchNetworkModifications(hasNodeChanged);
         }
     }, [
         createdRootNetworksLength,
@@ -1213,6 +1224,7 @@ const NetworkModificationNodeEditor = () => {
                 columns={columns}
                 highlightedModificationUuid={highlightedModificationUuid}
                 modificationUuidsToReset={modificationUuidsToReset}
+                modificationUuidToExpand={compositeToExpand}
                 modificationToEditLabel={modificationToEditLabel}
                 currentRootNetworkUuid={currentRootNetworkUuid ?? undefined}
                 rootNetworks={isMonoRootStudy ? undefined : rootNetworks}
