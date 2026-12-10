@@ -5,11 +5,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import {
-    downloadCsv,
     EquipmentType,
+    getCsvDelimiter,
     Identifiable,
     isFieldTypeOk,
     type PredefinedEquipmentProperties,
@@ -43,6 +43,8 @@ export const usePrefilledModelGenerator = (props: UsePrefilledModelGeneratorProp
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
+
+    const delimiter = useMemo(() => getCsvDelimiter(language), [language]);
 
     /**
      * Fetches all equipments of the given type from the network
@@ -139,16 +141,16 @@ export const usePrefilledModelGenerator = (props: UsePrefilledModelGeneratorProp
      * Generates CSV content from equipments data
      */
     const generateCsvContent = useCallback(
-        (equipments: Identifiable[], selectedColumnGroups: string[]): string[][] => {
-            const csvRows: string[][] = [];
+        (equipments: Identifiable[], selectedColumnGroups: string[]): string => {
+            const csvRows: string[] = [];
 
             // 1. Header row
-            csvRows.push(csvColumns);
+            csvRows.push(csvColumns.join(delimiter));
 
             // 2. Comment lines
             commentLines.forEach((commentLineArray) => {
                 if (Array.isArray(commentLineArray)) {
-                    csvRows.push(commentLineArray);
+                    csvRows.push(commentLineArray.join(delimiter));
                 }
             });
 
@@ -179,20 +181,40 @@ export const usePrefilledModelGenerator = (props: UsePrefilledModelGeneratorProp
 
                         return '';
                     });
-                    csvRows.push(row);
+                    csvRows.push(row.join(delimiter));
                 });
 
-            return csvRows;
+            return csvRows.join('\n');
         },
-        [csvColumns, commentLines, equipmentType, getNestedValue, getFieldDefinition, formatValueForCsv]
+        [csvColumns, commentLines, delimiter, equipmentType, getNestedValue, getFieldDefinition, formatValueForCsv]
     );
 
     /**
      * Generates the filename for the CSV
      */
     const generateFilename = useCallback((): string => {
-        return `${equipmentType}_modification_prefilled`;
+        return `${equipmentType}_modification_prefilled.csv`;
     }, [equipmentType]);
+
+    /**
+     * Downloads the CSV file
+     */
+    const downloadCsvFile = useCallback((content: string, filename: string): void => {
+        const bom = '\uFEFF';
+        const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = filename;
+        link.style.visibility = 'hidden';
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+    }, []);
 
     /**
      * Main handler for generating the prefilled model
@@ -215,12 +237,19 @@ export const usePrefilledModelGenerator = (props: UsePrefilledModelGeneratorProp
 
                 const csvContent = generateCsvContent(equipments, columnsToFill);
                 const filename = generateFilename();
-                downloadCsv({ data: csvContent, fileName: filename, language });
+                downloadCsvFile(csvContent, filename);
             } catch (error) {
                 snackWithFallback(snackError, error, { headerId: 'GeneratePrefilledModelError' });
             }
         },
-        [fetchEquipmentsFromFilters, fetchAllEquipments, generateCsvContent, generateFilename, language, snackError]
+        [
+            fetchEquipmentsFromFilters,
+            fetchAllEquipments,
+            generateCsvContent,
+            generateFilename,
+            downloadCsvFile,
+            snackError,
+        ]
     );
 
     return {

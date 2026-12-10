@@ -5,11 +5,20 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { FormattedMessage } from 'react-intl';
+import { useCallback } from 'react';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { Button, Grid } from '@mui/material';
-import { type TabularFormActionsContext, TabularModificationType, useStateBoolean } from '@gridsuite/commons-ui';
+import {
+    DirectoryItemSelector,
+    ElementType,
+    type TabularFormActionsContext,
+    TabularModificationType,
+    type TreeViewFinderNodeProps,
+    useStateBoolean,
+} from '@gridsuite/commons-ui';
 import GeneratePrefilledModelDialog from './generation/generate-prefilled-model-dialog';
 import { usePrefilledModelGenerator } from './generation/use-prefilled-model-generator';
+import { useFilterCsvGenerator } from './use-filter-csv-generator';
 
 /**
  * Tabular form actions that rely on study data (network content, filters evaluated on the current
@@ -22,6 +31,8 @@ export function TabularStudyActions({
     commentLines,
     predefinedEquipmentProperties,
 }: Readonly<TabularFormActionsContext>) {
+    const intl = useIntl();
+    const generateFromFilterOpen = useStateBoolean(false);
     const prefilledModelDialogOpen = useStateBoolean(false);
 
     const { handleGeneratePrefilledModel } = usePrefilledModelGenerator({
@@ -30,6 +41,23 @@ export function TabularStudyActions({
         commentLines,
         predefinedEquipmentProperties,
     });
+
+    const { handleGenerateFromFilter } = useFilterCsvGenerator({
+        dialogMode,
+        equipmentType,
+        csvColumns,
+        commentLines,
+    });
+
+    const handleFilterSelectorClose = useCallback(
+        (selected?: TreeViewFinderNodeProps[]) => {
+            generateFromFilterOpen.setFalse();
+            if (selected?.length) {
+                handleGenerateFromFilter(selected);
+            }
+        },
+        [handleGenerateFromFilter, generateFromFilterOpen]
+    );
 
     const isModification = dialogMode === TabularModificationType.MODIFICATION;
 
@@ -42,6 +70,14 @@ export function TabularStudyActions({
                     </Button>
                 </Grid>
             )}
+            <DirectoryItemSelector
+                open={generateFromFilterOpen.value}
+                onClose={handleFilterSelectorClose}
+                types={[ElementType.FILTER]}
+                equipmentTypes={[equipmentType]}
+                title={intl.formatMessage({ id: 'Filters' })}
+                multiSelect={false}
+            />
             {isModification && (
                 <GeneratePrefilledModelDialog
                     open={prefilledModelDialogOpen}
