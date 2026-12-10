@@ -654,8 +654,6 @@ const messages_fr = {
 
     DeleteRows: 'Supprimer',
 
-    GenerateTemplateFromFilter: 'Générer depuis un filtre',
-    GenerateFromFilterError: 'Erreur lors de la génération du modèle depuis le filtre',
     uploadMessage: ' Aucun fichier sélectionné',
 
     GeneratePrefilledModel: 'Générer un modèle pré-rempli',
