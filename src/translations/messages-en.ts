@@ -449,6 +449,9 @@ const messages_en = {
     'importComposites.select': 'Select composite modifications',
     'importComposites.selected': 'Selected composite modifications: ',
     'importComposites.error': 'Error during the composite modification import.',
+    importForbiddenBySharedTitle: 'Import forbidden without the required rights',
+    importForbiddenBySharedMessage:
+        'The imported composite is not compatible with the study. {missingTagsCount, plural, one {The following tag is not defined on the imported modification: {missingTags}.} other {The following tags are not defined on the imported modification: {missingTags}.}}',
     'importComposites.step.selection': 'Selection',
     'importComposites.step.organization': 'Organization & sharing',
     'importComposites.shared': 'Shared',
@@ -508,7 +511,7 @@ const messages_en = {
     errCutModificationMsg: 'Network modifications cut error',
     pasteForbiddenBySharedTitle: 'Paste forbidden without the required rights',
     pasteForbiddenBySharedMessage:
-        'The study does not contain the root networks defined for the shared modification. {allowedTagsCount, plural, =0 {No tag is allowed.} one {The allowed tag is {allowedTags}.} other {The allowed tags are {allowedTags}.}}',
+        'The pasted composite is not compatible with the study. {missingTagsCount, plural, one {The following tag is not defined on the pasted modification: {missingTags}.} other {The following tags are not defined on the pasted modification: {missingTags}.}}',
     warnDuplicateModificationMsg: 'Number of modifications not copied :',
     errDeleteModificationMsg: 'Network modifications deletion error',
     errRestoreModificationMsg: 'Network modifications restore error',
@@ -1265,6 +1268,7 @@ const messages_en = {
     topology: 'Topology',
     discardChanges: 'Discard changes',
     fullTopology: 'Full topology',
+    asComposite: 'Composite',
     nadVoltageFilter: 'Voltage',
     nadInfoFilter: 'Information',
     nadInfoActivePowerValue: 'P values',
