@@ -15,6 +15,7 @@ import {
     fetchSecurityAnalysisResult,
 } from '../../../services/study/security-analysis';
 import {
+    downloadFile,
     buildValidGlobalFilters,
     ComputingType,
     EquipmentType,
@@ -61,7 +62,6 @@ import { PERMANENT_LIMIT_NAME } from '../common/utils';
 import { setTableSort } from '../../../redux/actions';
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
-import { downloadZipFile } from 'services/utils';
 import { SecurityAnalysisCopyButton } from './security-analysis-copy-button';
 
 const styles = {
@@ -339,7 +339,7 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
             enumValueTranslations,
             language
         );
-        downloadZipFile(fileBlob, `${resultType}-results.zip`);
+        downloadFile(fileBlob, `${resultType}-results.zip`);
     }, [studyUuid, nodeUuid, currentRootNetworkUuid, resultType, enumValueTranslations, language, downloadZipResult]);
 
     const handleExportError = useCallback(
