@@ -41,12 +41,7 @@ interface SpreadsheetViewProps {
     disabled: boolean;
 }
 
-export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({
-    panelId,
-    studyUuid,
-    currentNode,
-    disabled,
-}) => {
+export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panelId, studyUuid, currentNode, disabled }) => {
     const dispatch = useDispatch();
     const intl = useIntl();
     const { snackError } = useSnackMessage();
