@@ -17,7 +17,7 @@ import { FormattedMessage } from 'react-intl';
 import { useSelector } from 'react-redux';
 import type { UUID } from 'node:crypto';
 import { AppState } from 'redux/reducer.type';
-import { RootNetworkInfos, RootNetworkMetadata } from '../network-modifications/network-modification-menu.type';
+import { RootNetworkInfos, RootNetworkMetadata } from '../network-modifications/network-modification.type';
 import { deleteRootNetworks, updateRootNetwork } from 'services/root-network';
 import { isChecked, isPartial } from '../network-modifications/network-modification-node-editor-utils';
 import RootNetworkDialog, { FormData } from 'components/dialogs/root-network/root-network-dialog';

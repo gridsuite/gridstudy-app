@@ -17,7 +17,7 @@ import {
 } from '@gridsuite/commons-ui';
 import { fetchRootNetworks } from 'services/root-network';
 import { setMonoRootStudy, setRootNetworks } from 'redux/actions';
-import { RootNetworkMetadata } from '../network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from '../network-modifications/network-modification.type';
 import {
     isRootNetworkDeletionStartedNotification,
     isRootNetworksUpdatedNotification,
