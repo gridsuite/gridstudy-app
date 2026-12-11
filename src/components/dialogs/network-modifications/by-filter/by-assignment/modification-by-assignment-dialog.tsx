@@ -26,7 +26,7 @@ import { ModificationDialog } from '../../../commons/modificationDialog';
 import { useOpenShortWaitFetching } from '../../../commons/handle-modification-form';
 import { FORM_LOADING_DELAY } from '../../../../network/constants';
 import { modifyByAssignment } from '../../../../../services/study/network-modifications';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { UUID } from 'node:crypto';
 
 type ModificationByAssignmentDialogProps = NetworkModificationDialogProps & {

@@ -24,7 +24,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useOpenShortWaitFetching } from '../../commons/handle-modification-form';
 import { FetchStatus } from 'services/utils.type';
 import { FORM_LOADING_DELAY } from '../../../network/constants';
-import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification.type';
 import { networkReduction } from 'services/study/network-modifications';
 
 export type NetworkReductionDialogProps = NetworkModificationDialogProps & {
