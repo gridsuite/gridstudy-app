@@ -43,7 +43,6 @@ export default function useExportNotification() {
                                       { id: 'export.message.succeeded' },
                                       { fileName: fileName }
                                   ),
-                                  persist: true,
                               })
                             : downloadExportNetworkFile(exportUuid);
                     }
