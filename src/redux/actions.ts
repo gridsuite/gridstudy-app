@@ -1236,24 +1236,31 @@ export const updateTableDefinition = (newTableDefinition: SpreadsheetTabDefiniti
 export const SET_ACTIVE_SPREADSHEET_TAB = 'SET_ACTIVE_SPREADSHEET_TAB';
 export type SetActiveSpreadsheetTabAction = Readonly<Action<typeof SET_ACTIVE_SPREADSHEET_TAB>> & {
     tabUuid: UUID | null;
+    workspaceUuid: UUID | null;
 };
 
-export function setActiveSpreadsheetTab(tabUuid: UUID | null): SetActiveSpreadsheetTabAction {
+export function setActiveSpreadsheetTab(
+    tabUuid: UUID | null,
+    workspaceUuid: UUID | null
+): SetActiveSpreadsheetTabAction {
     return {
         type: SET_ACTIVE_SPREADSHEET_TAB,
         tabUuid,
+        workspaceUuid,
     };
 }
 
 export const SET_ADDED_SPREADSHEET_TAB = 'SET_ADDED_SPREADSHEET_TAB';
 export type SetAddedSpreadsheetTabAction = Readonly<Action<typeof SET_ADDED_SPREADSHEET_TAB>> & {
     tabUuid: UUID | null;
+    workspaceUuid: UUID | null;
 };
 
-export function setAddedSpreadsheetTab(tabUuid: UUID | null): SetAddedSpreadsheetTabAction {
+export function setAddedSpreadsheetTab(tabUuid: UUID | null, workspaceUuid: UUID | null): SetAddedSpreadsheetTabAction {
     return {
         type: SET_ADDED_SPREADSHEET_TAB,
         tabUuid,
+        workspaceUuid,
     };
 }
 
@@ -1297,6 +1304,7 @@ export type InitTableDefinitionsAction = {
     tablesFilters?: Record<string, FilterConfig[]>;
     globalFilters?: Record<UUID, GlobalFilter[]>;
     tablesSorts?: TableSortConfig;
+    workspaceUuid?: UUID | null;
 };
 
 export const initTableDefinitions = (
@@ -1304,7 +1312,8 @@ export const initTableDefinitions = (
     tableDefinitions: SpreadsheetTabDefinition[],
     tablesFilters: Record<string, FilterConfig[]> = {},
     globalFilters: Record<UUID, GlobalFilter[]> = {},
-    tablesSorts: TableSortConfig = {}
+    tablesSorts: TableSortConfig = {},
+    workspaceUuid: UUID | null = null
 ): InitTableDefinitionsAction => ({
     type: INIT_TABLE_DEFINITIONS,
     collectionUuid,
@@ -1312,6 +1321,7 @@ export const initTableDefinitions = (
     tablesFilters,
     globalFilters,
     tablesSorts,
+    workspaceUuid,
 });
 
 export const REORDER_TABLE_DEFINITIONS = 'REORDER_TABLE_DEFINITIONS';

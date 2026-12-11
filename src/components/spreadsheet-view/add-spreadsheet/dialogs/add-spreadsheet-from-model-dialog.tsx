@@ -25,6 +25,8 @@ import {
     SPREADSHEET_MODEL,
     SPREADSHEET_NAME,
 } from './add-spreadsheet-form';
+import { selectActiveWorkspaceId } from 'redux/slices/workspace-selectors';
+import type { RootState } from 'redux/store';
 import { addNewSpreadsheet } from './add-spreadsheet-utils';
 import { getSpreadsheetModel } from 'services/study-config';
 import type { UUID } from 'node:crypto';
@@ -40,6 +42,7 @@ export type AddSpreadsheetFromModelDialogProps = Pick<DialogComponentProps, 'ope
  */
 export default function AddSpreadsheetFromModelDialog({ open }: Readonly<AddSpreadsheetFromModelDialogProps>) {
     const dispatch = useDispatch();
+    const workspaceUuid = useSelector((state: RootState) => selectActiveWorkspaceId(state));
     const { snackError } = useSnackMessage();
     const { resetNodeAliases } = useNodeAliases();
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
@@ -99,6 +102,7 @@ export default function AddSpreadsheetFromModelDialog({ open }: Readonly<AddSpre
                         dispatch,
                         snackError,
                         open,
+                        workspaceUuid,
                     });
                 })
                 .catch((error) => {
@@ -108,7 +112,16 @@ export default function AddSpreadsheetFromModelDialog({ open }: Readonly<AddSpre
                 });
             open.setFalse();
         },
-        [studyUuid, tablesDefinitions.length, open, resetNodeAliases, spreadsheetsCollectionUuid, dispatch, snackError]
+        [
+            studyUuid,
+            tablesDefinitions.length,
+            open,
+            resetNodeAliases,
+            spreadsheetsCollectionUuid,
+            dispatch,
+            snackError,
+            workspaceUuid,
+        ]
     );
 
     return (

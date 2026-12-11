@@ -182,6 +182,7 @@ interface AddNewSpreadsheetParams {
     dispatch: Dispatch;
     snackError: any;
     open: UseStateBooleanReturn;
+    workspaceUuid: UUID | null;
     nodeAliases?: string[];
     resetNodeAliases?: ResetNodeAliasCallback;
 }
@@ -198,6 +199,7 @@ export const addNewSpreadsheet = ({
     dispatch,
     snackError,
     open,
+    workspaceUuid,
     nodeAliases,
     resetNodeAliases,
 }: AddNewSpreadsheetParams) => {
@@ -207,7 +209,7 @@ export const addNewSpreadsheet = ({
 
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
-            dispatch(setAddedSpreadsheetTab(uuid));
+            dispatch(setAddedSpreadsheetTab(uuid, workspaceUuid));
             handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {
