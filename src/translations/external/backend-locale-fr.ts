@@ -30,6 +30,7 @@ const backend_locale_fr = {
 
     // Voltage init results
     REACTIVE_SLACKS_OVER_THRESHOLD: `L'investissement réactif pour au moins un noeud électrique dépasse {threshold} Mvar`,
+    CASES_ALERT_THRESHOLD: `Vous avez atteint {userUsagePercentage}% de votre quota utilisateur en termes de situations et d'études ({casesCount} éléments), vous ne pourrez donc bientôt plus importer des situations ou créer des études. Merci de supprimer des situations ou études anciennes.`,
     VOLTAGE_LEVEL_LIMITS_OUT_OF_NOMINAL_VOLTAGE_RANGE:
         'La plage de tension acceptable pour au moins un poste semble incohérente par rapport à la tension nominale',
 
