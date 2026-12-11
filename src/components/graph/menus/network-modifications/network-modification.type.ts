@@ -8,7 +8,6 @@
 import type { UUID } from 'node:crypto';
 import { CurrentTreeNode } from '../../tree-node.type';
 import { FetchStatus } from '../../../../services/utils.type';
-import { JSX } from 'react';
 import { ModificationContainer } from '@gridsuite/commons-ui';
 
 export interface RootNetworkMetadata {
@@ -55,39 +54,10 @@ export interface ModificationMoveOrCopyInfos {
     source?: ModificationContainer;
 }
 
-export interface MenuDefinitionSubItem {
-    id: string;
-    label: string;
-    hide?: boolean;
-    action: () => JSX.Element;
-}
-
-interface MenuDefinitionBase {
-    id: string;
-    label: string;
-    hide?: boolean;
-}
-
-export interface MenuDefinitionWithSubItem extends MenuDefinitionBase {
-    subItems: MenuDefinitionSubItem[];
-}
-
-export interface MenuDefinitionWithoutSubItem extends MenuDefinitionBase {
-    action?: () => JSX.Element;
-}
-
-export type MenuDefinition = MenuDefinitionWithSubItem | MenuDefinitionWithoutSubItem;
-
 export interface NetworkModificationData {
     uuid: UUID;
     type: string;
     [key: string]: any;
-}
-
-export interface MenuSection {
-    id: string;
-    label?: string;
-    items: MenuDefinition[];
 }
 
 // Cf withDefaultParams : common props for any modification available from the menu

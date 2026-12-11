@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { RootNetworkInfos } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkInfos } from 'components/graph/menus/network-modifications/network-modification.type';
 import { PREFIX_STUDY_QUERIES, getStudyUrl } from './study';
 import { backendFetch, backendFetchJson } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';

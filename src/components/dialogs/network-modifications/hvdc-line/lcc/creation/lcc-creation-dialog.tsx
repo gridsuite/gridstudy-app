@@ -16,7 +16,7 @@ import { FORM_LOADING_DELAY } from '../../../../../network/constants';
 import { createLcc } from '../../../../../../services/study/network-modifications';
 import { useOpenShortWaitFetching } from '../../../../commons/handle-modification-form';
 import { isNodeBuilt } from '../../../../../graph/util/model-functions';
-import { NetworkModificationDialogProps } from '../../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../../graph/menus/network-modifications/network-modification.type';
 import { fetchBusesOrBusbarSectionsForVoltageLevel } from '../../../../../../services/study/network';
 import useVoltageLevelsListInfos from '../../../../../../hooks/use-voltage-levels-list-infos';
 import {

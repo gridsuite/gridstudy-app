@@ -41,7 +41,7 @@ import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLi
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import { FetchStatus } from '../../../../../services/utils.type';
 import { ModificationDialog } from '../../../commons/modificationDialog';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import { WithModificationId } from 'services/network-modification-types';
 import { FORM_LOADING_DELAY } from '../../../../network/constants';

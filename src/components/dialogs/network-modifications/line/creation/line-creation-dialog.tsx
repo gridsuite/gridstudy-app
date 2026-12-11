@@ -48,7 +48,7 @@ import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modi
 import { createLine } from '../../../../../services/study/network-modifications';
 import { formatCompleteCurrentLimit } from '../../../../utils/utils';
 import { isNodeBuilt } from 'components/graph/util/model-functions';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import { fetchBusesOrBusbarSectionsForVoltageLevel } from '../../../../../services/study/network';

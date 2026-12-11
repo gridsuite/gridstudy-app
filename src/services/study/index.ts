@@ -23,7 +23,7 @@ import {
     CompositeModificationAction,
     ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
-} from 'components/graph/menus/network-modifications/network-modification-menu.type';
+} from 'components/graph/menus/network-modifications/network-modification.type';
 import type { Svg } from 'components/grid-layout/cards/diagrams/diagram.type';
 
 export const PREFIX_STUDY_QUERIES = import.meta.env.VITE_API_GATEWAY + '/study';

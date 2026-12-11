@@ -51,7 +51,7 @@ import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-wi
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import { WithModificationId } from 'services/network-modification-types';
-import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification.type';
 
 interface LineModificationDtoWithId extends LineModificationDto, WithModificationId {}
 
