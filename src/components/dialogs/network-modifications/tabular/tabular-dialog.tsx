@@ -31,7 +31,7 @@ import { FORM_LOADING_DELAY } from 'components/network/constants.js';
 import { ModificationDialog } from 'components/dialogs/commons/modificationDialog.js';
 import { createTabularModification } from 'services/study/network-modifications.js';
 import { FetchStatus } from 'services/utils.type';
-import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification.type';
 import { TabularStudyActions } from './tabular-study-actions';
 
 type TabularDialogProps = NetworkModificationDialogProps & {
