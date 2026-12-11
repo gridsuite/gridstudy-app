@@ -320,6 +320,8 @@ import {
     type SpreadsheetNetworkState,
     type Substation,
 } from './reducer.type';
+import { setActiveWorkspace } from './slices/workspace-slice';
+import { getActiveSpreadsheetTab, saveActiveSpreadsheetTab } from './session-storage/active-spreadsheet-tab';
 
 function getEquipmentTypeFromUpdateType(updateType: EquipmentUpdateType): SpreadsheetEquipmentType | undefined {
     switch (updateType) {
@@ -787,10 +789,24 @@ export const reducer = createReducer(initialState, (builder) => {
 
     builder.addCase(SET_ACTIVE_SPREADSHEET_TAB, (state, action: SetActiveSpreadsheetTabAction) => {
         state.tables.activeTabUuid = action.tabUuid;
+        if (state.studyUuid && action.workspaceUuid && action.tabUuid) {
+            saveActiveSpreadsheetTab(state.studyUuid, action.workspaceUuid, action.tabUuid);
+        }
+    });
+
+    // The workspace is loaded after the spreadsheet collection: restore the saved tab once it is known
+    builder.addCase(setActiveWorkspace, (state, action) => {
+        const storedTabUuid = state.studyUuid ? getActiveSpreadsheetTab(state.studyUuid, action.payload.id) : null;
+        if (storedTabUuid && state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid)) {
+            state.tables.activeTabUuid = storedTabUuid;
+        }
     });
 
     builder.addCase(SET_ADDED_SPREADSHEET_TAB, (state, action: SetAddedSpreadsheetTabAction) => {
         state.tables.addedTable = action.tabUuid;
+        if (state.studyUuid && action.workspaceUuid && action.tabUuid) {
+            saveActiveSpreadsheetTab(state.studyUuid, action.workspaceUuid, action.tabUuid);
+        }
     });
 
     builder.addCase(UPDATE_TABLE_COLUMNS, (state, action: UpdateTableColumnsAction) => {
@@ -823,8 +839,19 @@ export const reducer = createReducer(initialState, (builder) => {
                 ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)
                 : false;
             if (!isValidActiveTab) {
-                state.tables.activeTabUuid =
-                    action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
+                const storedTabUuid =
+                    state.studyUuid && action.workspaceUuid
+                        ? getActiveSpreadsheetTab(state.studyUuid, action.workspaceUuid)
+                        : null;
+                const isValidStoredTab = storedTabUuid
+                    ? action.tableDefinitions.some((tabDef) => tabDef.uuid === storedTabUuid)
+                    : false;
+                if (isValidStoredTab) {
+                    state.tables.activeTabUuid = storedTabUuid;
+                } else {
+                    state.tables.activeTabUuid =
+                        action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
+                }
             }
         }
         state.tables.addedTable = null;

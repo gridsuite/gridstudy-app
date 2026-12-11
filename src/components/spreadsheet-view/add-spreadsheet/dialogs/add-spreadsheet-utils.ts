@@ -37,7 +37,6 @@ import { v4 as uuid4 } from 'uuid';
 import { COLUMN_DEPENDENCIES } from '../../columns/column-creation-form';
 import { addSpreadsheetConfigToCollection } from 'services/study/study-config';
 import { ResetNodeAliasCallback } from '../../hooks/use-node-aliases';
-import { saveActiveSpreadsheetTab } from '../../../../redux/session-storage/active-spreadsheet-tab';
 
 const createNewTableDefinition = (
     columns: ColumnDefinition[],
@@ -183,6 +182,7 @@ interface AddNewSpreadsheetParams {
     dispatch: Dispatch;
     snackError: any;
     open: UseStateBooleanReturn;
+    workspaceUuid: UUID | null;
     nodeAliases?: string[];
     resetNodeAliases?: ResetNodeAliasCallback;
 }
@@ -199,6 +199,7 @@ export const addNewSpreadsheet = ({
     dispatch,
     snackError,
     open,
+    workspaceUuid,
     nodeAliases,
     resetNodeAliases,
 }: AddNewSpreadsheetParams) => {
@@ -208,8 +209,7 @@ export const addNewSpreadsheet = ({
 
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
-            dispatch(setAddedSpreadsheetTab(uuid));
-            saveActiveSpreadsheetTab(studyUuid, uuid);
+            dispatch(setAddedSpreadsheetTab(uuid, workspaceUuid));
             handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {
