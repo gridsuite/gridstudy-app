@@ -36,12 +36,11 @@ const styles = {
 
 interface SpreadsheetViewProps {
     panelId: UUID;
-    studyUuid: UUID;
     currentNode: CurrentTreeNode;
     disabled: boolean;
 }
 
-export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panelId, studyUuid, currentNode, disabled }) => {
+export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panelId, currentNode, disabled }) => {
     const dispatch = useDispatch();
     const intl = useIntl();
     const { snackError } = useSnackMessage();
@@ -50,6 +49,7 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
 
     const tablesDefinitions = useSelector((state: AppState) => state.tables.definitions);
     const activeSpreadsheetTabUuid = useSelector((state: AppState) => state.tables.activeTabUuid);
+    const studyUuid = useSelector((state: AppState) => state.studyUuid);
 
     // Get target equipment from panel
     const targetEquipment = useSelector((state: RootState) => selectPanelTargetEquipment(state, panelId));
@@ -62,7 +62,9 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
     const handleSwitchTab = useCallback(
         (tabUuid: UUID) => {
             dispatch(setActiveSpreadsheetTab(tabUuid));
-            saveActiveSpreadsheetTab(studyUuid, tabUuid);
+            if (studyUuid) {
+                saveActiveSpreadsheetTab(studyUuid, tabUuid);
+            }
         },
         [dispatch, studyUuid]
     );
@@ -70,26 +72,33 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
     // Handle tab switching when equipment target changes
     useEffect(() => {
         const activeTab = tablesDefinitions.find((def) => def.uuid === activeSpreadsheetTabUuid);
-        const targetType = targetEquipmentType as SpreadsheetEquipmentType | undefined;
 
-        if (tablesDefinitions.length > 0 && restoredStudyUuidRef.current !== studyUuid) {
+        if (!studyUuid) {
+            restoredStudyUuidRef.current = null;
+        } else if (tablesDefinitions.length > 0 && restoredStudyUuidRef.current !== studyUuid) {
             const savedTabUuid = getActiveSpreadsheetTab(studyUuid);
             const savedTab = tablesDefinitions.find((def) => def.uuid === savedTabUuid);
             // If the saved tab is not found, the definitions may still be those of the previous study: retry later
             if (!savedTabUuid || savedTab) {
                 restoredStudyUuidRef.current = studyUuid;
             }
-            const savedTabMatchesTarget = !targetEquipmentId || !targetType || savedTab?.type === targetType;
+            const targetType = targetEquipmentType as unknown as SpreadsheetEquipmentType;
+            const savedTabMatchesTarget = !targetEquipmentId || !targetEquipmentType || savedTab?.type === targetType;
             if (savedTab && activeTab?.uuid !== savedTab.uuid && savedTabMatchesTarget) {
                 handleSwitchTab(savedTab.uuid);
                 return;
             }
         }
 
-        if (targetEquipmentId && targetType && activeTab?.type !== targetType) {
-            const matchingTab = tablesDefinitions.find((def) => def.type === targetType);
-            if (matchingTab) {
-                handleSwitchTab(matchingTab.uuid);
+        if (targetEquipmentId && targetEquipmentType) {
+            const targetType = targetEquipmentType as unknown as SpreadsheetEquipmentType;
+            const matchingTabs = tablesDefinitions.filter((def) => def.type === targetType);
+
+            if (matchingTabs.length > 0) {
+                if (!activeTab || activeTab.type !== targetType) {
+                    handleSwitchTab(matchingTabs[0].uuid);
+                }
+                return;
             }
         }
     }, [
@@ -102,6 +111,10 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
     ]);
 
     const getStudySpreadsheetConfigCollection = useCallback(() => {
+        if (!studyUuid) {
+            return;
+        }
+
         getSpreadsheetConfigCollection(studyUuid).then((collectionData: SpreadsheetCollectionDto) => {
             const { tablesFilters, tableGlobalFilters, tableDefinitions } =
                 processSpreadsheetsCollectionData(collectionData);
