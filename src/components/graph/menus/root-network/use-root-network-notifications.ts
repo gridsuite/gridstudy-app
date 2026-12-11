@@ -10,6 +10,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
 import {
     NotificationsUrlKeys,
+    parseError,
     snackWithFallback,
     useNotificationsListener,
     useSnackMessage,
@@ -65,11 +66,11 @@ export const useRootNetworkNotifications = () => {
             if (eventData && isRootNetworkUpdateFailedNotification(eventData)) {
                 doFetchRootNetworks();
                 const errorMessage = eventData.headers.error;
-                snackError({
-                    messageTxt: errorMessage,
-                    messageId: errorMessage ? undefined : 'importCaseFailure',
-                    headerId: 'createRootNetworksError',
-                });
+                if (errorMessage) {
+                    snackWithFallback(snackError, parseError(errorMessage), { headerId: 'createRootNetworksError' });
+                } else {
+                    snackError({ messageId: 'importCaseFailure', headerId: 'createRootNetworksError' });
+                }
             }
         },
         [doFetchRootNetworks, snackError]
