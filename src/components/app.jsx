@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { retrieveOptionalServices } from './utils/optional-services';
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router';
 import {
@@ -95,6 +95,7 @@ const App = () => {
             a === b || (a?.sub === b?.sub && a?.name === b?.name && a?.email === b?.email && a?.profile === b?.profile)
     );
     const studyUuid = useSelector((state) => state.studyUuid);
+    const store = useStore();
     const signInCallbackError = useSelector((state) => state.signInCallbackError);
     const authenticationRouterError = useSelector((state) => state.authenticationRouterError);
     const showAuthenticationRouterLogin = useSelector((state) => state.showAuthenticationRouterLogin);
@@ -205,10 +206,17 @@ const App = () => {
             const { tablesFilters, tableGlobalFilters, tableDefinitions, tablesSorts } =
                 processSpreadsheetsCollectionData(collection);
             dispatch(
-                initTableDefinitions(collection.id, tableDefinitions, tablesFilters, tableGlobalFilters, tablesSorts)
+                initTableDefinitions(
+                    collection.id,
+                    tableDefinitions,
+                    tablesFilters,
+                    tableGlobalFilters,
+                    tablesSorts,
+                    store.getState().workspace?.activeWorkspace?.id ?? null
+                )
             );
         },
-        [dispatch]
+        [dispatch, store]
     );
 
     const updateSpreadsheetTabOnNotification = useCallback(

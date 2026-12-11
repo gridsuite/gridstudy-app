@@ -799,6 +799,8 @@ export const reducer = createReducer(initialState, (builder) => {
         const storedTabUuid = state.studyUuid ? getActiveSpreadsheetTab(state.studyUuid, action.payload.id) : null;
         if (storedTabUuid && state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid)) {
             state.tables.activeTabUuid = storedTabUuid;
+        } else if (state.studyUuid && state.tables.activeTabUuid) {
+            saveActiveSpreadsheetTab(state.studyUuid, action.payload.id, state.tables.activeTabUuid);
         }
     });
 
