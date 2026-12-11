@@ -1095,19 +1095,10 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
         [getBaseVoltageInterval]
     );
 
-    const initialLocalStorageViewPort = useRef(
-        getMapPanelLocalState(studyUuid, workspaceId, panelId)?.viewport ?? null
-    );
-    const isViewPortInitializedRef = useRef(Boolean(initialLocalStorageViewPort.current));
-
-    useEffect(() => {
-        if (isInitialized) {
-            isViewPortInitializedRef.current = true;
-        }
-    }, [isInitialized]);
+    const [initialViewPort] = useState(() => getMapPanelLocalState(studyUuid, workspaceId, panelId)?.viewport ?? null);
 
     const saveViewPortToLocalStorage = useCallback(() => {
-        if (!isViewPortInitializedRef.current) {
+        if (!isInitialized) {
             return;
         }
         const viewState = networkMapRef.current?.getCurrentViewState();
@@ -1116,7 +1107,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
         }
         const viewport = { x: viewState.center.lng, y: viewState.center.lat, zoom: viewState.zoom };
         saveMapPanelLocalState(studyUuid, workspaceId, panelId, { viewport });
-    }, [panelId, studyUuid, workspaceId]);
+    }, [isInitialized, panelId, studyUuid, workspaceId]);
 
     useLayoutEffect(() => {
         // Save viewport on workspace switch
@@ -1166,12 +1157,8 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                     lineFlowMode={lineFlowMode}
                     useName={useName}
                     visible={true}
-                    initialPosition={
-                        initialLocalStorageViewPort.current
-                            ? [initialLocalStorageViewPort.current.x, initialLocalStorageViewPort.current.y]
-                            : undefined
-                    }
-                    initialZoom={initialLocalStorageViewPort.current?.zoom}
+                    initialPosition={initialViewPort ? [initialViewPort.x, initialViewPort.y] : undefined}
+                    initialZoom={initialViewPort?.zoom}
                     enablePitchAndRotate={false}
                     disabled={disabled}
                     onSubstationClick={handleOpenVoltageLevel}
