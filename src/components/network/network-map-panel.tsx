@@ -1266,12 +1266,13 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
     return (
         <>
-            {disabled ?  <AlertCustomMessageNode
-                message={{ descriptor: { id: 'InvalidNode' } }}
-                noMargin
-                style={cardStyles.alertMessage}
+            {disabled ? (
+                <AlertCustomMessageNode
+                    message={{ descriptor: { id: 'InvalidNode' } }}
+                    noMargin
+                    style={cardStyles.alertMessage}
                 />
-             :
+            ) : (
                 <>
                     <Box sx={styles.divTemporaryGeoDataLoading}>
                         {basicDataReady && mapDataLoading && <LinearProgress />}
@@ -1295,7 +1296,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                         />
                     )}
                 </>
-            }
+            )}
         </>
     );
 });
