@@ -43,7 +43,8 @@ export type EditableEquipmentType =
     | SpreadsheetEquipmentType.GENERATOR
     | SpreadsheetEquipmentType.LOAD
     | SpreadsheetEquipmentType.BATTERY
-    | SpreadsheetEquipmentType.SHUNT_COMPENSATOR;
+    | SpreadsheetEquipmentType.SHUNT_COMPENSATOR
+    | SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR;
 
 export interface SpreadsheetTabDefinition {
     uuid: UUID;
@@ -62,7 +63,7 @@ export type ColumnDefinition = {
     formula: string;
     dependencies?: string[];
     visible: boolean;
-    locked?: boolean;
+    locked: boolean;
 };
 
 export type ColumnDefinitionDto = Omit<ColumnDefinition, 'dependencies'> & {
@@ -79,6 +80,7 @@ export type ColumnDefinitionDto = Omit<ColumnDefinition, 'dependencies'> & {
 export type ColumnStateDto = {
     columnId: UUID;
     visible: boolean;
+    locked: boolean;
     order: number;
 };
 
@@ -120,10 +122,13 @@ type BranchOptionalLoadingParameters = {
 
 export type SpreadsheetOptionalLoadingParameters = {
     [SpreadsheetEquipmentType.BRANCH]: BranchOptionalLoadingParameters;
-    [SpreadsheetEquipmentType.LINE]: BranchOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.LINE]: BranchOptionalLoadingParameters & {
+        bus: boolean;
+    };
     [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: BranchOptionalLoadingParameters;
     [SpreadsheetEquipmentType.GENERATOR]: {
         regulatingTerminal: boolean;
+        bus: boolean;
     };
     [SpreadsheetEquipmentType.BATTERY]: {
         regulatingTerminal: boolean;

@@ -52,7 +52,7 @@ import type {
 import type {
     NetworkModificationCopyInfos,
     RootNetworkMetadata,
-} from '../components/graph/menus/network-modifications/network-modification-menu.type';
+} from '../components/graph/menus/network-modifications/network-modification.type';
 import type { CalculationType } from '../components/spreadsheet-view/types/calculation.type';
 import type { RootNetworkIndexationStatus } from '../types/notification-types';
 import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
@@ -111,6 +111,7 @@ export interface ComputingStatus {
     [ComputingType.DYNAMIC_MARGIN_CALCULATION]: RunningStatus;
     [ComputingType.VOLTAGE_INITIALIZATION]: RunningStatus;
     [ComputingType.STATE_ESTIMATION]: RunningStatus;
+    [ComputingType.LOGICAL_CONTROLS]: RunningStatus;
     [ComputingType.PCC_MIN]: RunningStatus;
 }
 

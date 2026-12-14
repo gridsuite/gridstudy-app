@@ -90,16 +90,20 @@ export const SpreadsheetContent = memo(
             }
         }, [disabled]);
 
-        // Initial data loading for this type when the tab is opened
+        // Data loading for this type when the tab is opened or when some node data is missing
         useEffect(() => {
             // fetchFailed is there because in case of failure we don't want to retry the fetch indefinitely
-            if (active && nodesIds.length > 0 && !equipments.isInitialized && !equipments.isFetching && !fetchFailed) {
-                fetchNodesEquipmentData(tableDefinition?.type, new Set(nodesIds));
+            if (!active || equipments.isFetching || fetchFailed) {
+                return;
+            }
+            const missingNodesIds = nodesIds.filter((nodeId) => !(nodeId in equipments.equipmentsByNodeId));
+            if (missingNodesIds.length > 0) {
+                fetchNodesEquipmentData(tableDefinition?.type, new Set(missingNodesIds));
             }
         }, [
             active,
             nodesIds,
-            equipments.isInitialized,
+            equipments.equipmentsByNodeId,
             fetchNodesEquipmentData,
             tableDefinition?.type,
             equipments.isFetching,

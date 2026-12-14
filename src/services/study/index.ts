@@ -15,15 +15,15 @@ import {
     ComputingType,
     ContingencyCount,
     EquipmentType,
+    ExportFormatProperties,
     ExtendedEquipmentType,
-    Parameter,
     safeEncodeURIComponent,
 } from '@gridsuite/commons-ui';
 import {
     CompositeModificationAction,
     ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
-} from 'components/graph/menus/network-modifications/network-modification-menu.type';
+} from 'components/graph/menus/network-modifications/network-modification.type';
 import type { Svg } from 'components/grid-layout/cards/diagrams/diagram.type';
 
 export const PREFIX_STUDY_QUERIES = import.meta.env.VITE_API_GATEWAY + '/study';
@@ -310,11 +310,6 @@ export const insertCompositeModifications = (
     });
 };
 
-export interface ExportFormatProperties {
-    formatName: string;
-    parameters: Parameter[];
-}
-
 export function getAvailableExportFormats(): Promise<Record<string, ExportFormatProperties>> {
     console.info('get export formats');
     const getExportFormatsUrl = PREFIX_STUDY_QUERIES + '/v1/export-network-formats';
@@ -384,6 +379,19 @@ export function getUniqueNodeName(studyUuid: UUID) {
 
 export function unshareAllReferencesInStudy(studyUuid: UUID) {
     const url = getStudyUrl(studyUuid) + '/unshare';
+    console.debug(url);
+    return backendFetchText(url, {
+        method: 'PUT',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: null,
+    });
+}
+
+export function unshareAllReferencesInNode(studyUuid: UUID, nodeUuid: UUID) {
+    const url = getStudyUrl(studyUuid) + '/nodes/' + safeEncodeURIComponent(nodeUuid) + '/unshare';
     console.debug(url);
     return backendFetchText(url, {
         method: 'PUT',

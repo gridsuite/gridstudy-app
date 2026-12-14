@@ -19,7 +19,7 @@ import {
     snackWithFallback,
     STATIC_VAR_COMPENSATOR_TAB_FIELDS,
     staticVarCompensatorCreationEmptyFormData,
-    StaticVarCompensatorCreationForm,
+    StaticVarCompensatorForm,
     StaticVarCompensatorCreationFormData,
     staticVarCompensatorCreationFormSchema,
     staticVarCompensatorCreationFormToDto,
@@ -46,7 +46,7 @@ import { fetchVoltageLevelEquipments } from '../../../../../services/study/netwo
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import { fetchBusesOrBusbarSectionsForVoltageLevel } from '../../../../../services/study/network';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 
 type StaticVarCompensatorCreationDialogProps = NetworkModificationDialogProps & {
     editData: StaticVarCompensatorDto;
@@ -218,7 +218,7 @@ export default function StaticVarCompensatorCreationDialog({
                 }}
                 {...dialogProps}
             >
-                <StaticVarCompensatorCreationForm
+                <StaticVarCompensatorForm
                     fetchVoltageLevelEquipments={fetchVoltageLevelEquipmentsCallback}
                     voltageLevelOptions={voltageLevelOptions}
                     fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}

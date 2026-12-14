@@ -10,7 +10,6 @@ import { Restore as RestoreIcon, Save as SaveIcon } from '@mui/icons-material';
 import { FormattedMessage } from 'react-intl';
 import NodesConfigButton from '../spreadsheet/spreadsheet-toolbar/nodes-config/nodes-config-button';
 import TooltipIconButton from '../../common/tooltip-icon-button';
-import PartialLoadingMenuButton from './toolbar/PartialLoadingMenuButton';
 import { spreadsheetStyles } from '../spreadsheet.style';
 
 export type SpreadsheetTabsToolbarProps = Omit<GridProps, 'item' | 'container'> & {
@@ -37,13 +36,6 @@ export default function SpreadsheetTabsToolbar({
                 }}
             >
                 <NodesConfigButton disabled={disabled} />
-            </Grid>
-            <Grid
-                sx={{
-                    padding: padding,
-                }}
-            >
-                <PartialLoadingMenuButton disabled={disabled} />
             </Grid>
             <Grid
                 sx={{

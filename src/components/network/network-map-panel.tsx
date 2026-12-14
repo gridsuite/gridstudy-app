@@ -38,9 +38,7 @@ import { PARAM_USE_NAME } from '../../utils/config-params';
 import {
     ComputingType,
     type EquipmentInfos,
-    type ErrorMessageDescriptor,
     EquipmentType,
-    extractErrorMessageDescriptor,
     ExtendedEquipmentType,
     HvdcType,
     type MuiStyles,
@@ -57,7 +55,7 @@ import { resetMapEquipment, setMapDataLoading, setReloadMapNeeded } from '../../
 import { PanelType } from '../workspace/types/workspace.types';
 import { useWorkspacePanelActions } from '../workspace/hooks/use-workspace-panel-actions';
 import GSMapEquipments from './gs-map-equipments';
-import { Alert, AlertTitle, Box, Button, LinearProgress, Tooltip, useTheme } from '@mui/material';
+import { Box, Button, LinearProgress, Tooltip, useTheme } from '@mui/material';
 import { deleteEquipment } from '../../services/study/network-modifications';
 import { fetchLinePositions, fetchSubstationPositions } from '../../services/study/geo-data';
 import { useMapBoxToken } from './network-map/use-mapbox-token';
@@ -86,6 +84,15 @@ import { GenericEquipmentInfos } from 'components/tooltips/equipment-popover-typ
 import { GenericPopoverContent } from 'components/tooltips/generic-popover-content';
 import { useBaseVoltages } from '../../hooks/use-base-voltages';
 import { mergeByIdKeepOrder } from 'components/utils/utils';
+/* For bundlers (Vite, webpack, esbuild, rspack, Rollup), import.meta.url
+ * doesn't reliably resolve to the worker file inside the bundler's module graph,
+ * so each consumer still needs a one-time setWorkerUrl() call.
+ * see: https://maplibre.org/maplibre-gl-js/docs/guides/v5-to-v6-migration-guide/#setworkerurl-is-bundler-only
+ */
+import { setWorkerUrl } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+setWorkerUrl(workerUrl);
 
 const LABELS_ZOOM_THRESHOLD = 9;
 const ARROWS_ZOOM_THRESHOLD = 7;
@@ -115,23 +122,6 @@ const styles = {
         position: 'absolute',
         width: '100%',
         zIndex: 2,
-    },
-
-    geoDataErrorAlert: {
-        position: 'fixed',
-        bottom: '10px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        maxWidth: '80%',
-        zIndex: 2,
-
-        // same colors as notistack error snackbar (hardcoded there, not theme based)
-        backgroundColor: '#d32f2f',
-        color: (theme) => theme.palette.common.white,
-
-        '& .MuiAlert-icon, & .MuiAlert-action': {
-            color: (theme) => theme.palette.common.white,
-        },
     },
 
     searchButton: {
@@ -195,7 +185,6 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
     const [filteredNominalVoltages, setFilteredNominalVoltages] = useState<number[]>();
     const [geoData, setGeoData] = useState<GeoData>();
-    const [geoDataError, setGeoDataError] = useState<ErrorMessageDescriptor>();
     const geoDataRef = useRef<any>(null);
 
     const basicDataReady = mapEquipments && geoData;
@@ -493,7 +482,6 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
             const missingLinesPositions = getMissingEquipmentsPositions(notFoundLineIds, fetchLinePositions);
 
             const nodeBeforeFetch = currentNodeRef.current;
-            setGeoDataError(undefined);
             return Promise.all([missingSubstationPositions, missingLinesPositions])
                 .then((positions) => {
                     // If the node changed or if it is not built anymore, we ignore the results returned by the fetch
@@ -533,13 +521,14 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                     if (!checkNodeConsistency(nodeBeforeFetch)) {
                         return;
                     }
-                    setGeoDataError(extractErrorMessageDescriptor(error, 'geoDataLoadingFail'));
+                    snackWithFallback(snackError, error, { headerId: 'geoDataLoadingFail' });
                 });
         } else {
             return Promise.resolve(true);
         }
     }, [
         lineFullPath,
+        snackError,
         studyUuid,
         getEquipmentsNotFoundIds,
         getMissingEquipmentsPositions,
@@ -559,7 +548,6 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
         setGeoData(undefined);
         geoDataRef.current = null;
-        setGeoDataError(undefined);
 
         const substationPositionsDone = fetchSubstationPositions(
             studyUuid,
@@ -595,7 +583,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                     currentNodeRef.current?.id === rootNodeId &&
                     currentRootNetworkUuidRef.current === currentRootNetworkUuid
                 ) {
-                    setGeoDataError(extractErrorMessageDescriptor(error, 'geoDataLoadingFail'));
+                    snackWithFallback(snackError, error, { headerId: 'geoDataLoadingFail' });
                 }
             })
             .finally(() => {
@@ -603,7 +591,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                     dispatch(setMapDataLoading(false));
                 } // otherwise loadMissingGeoData will stop the loading
             });
-    }, [rootNodeId, currentRootNetworkUuid, lineFullPath, studyUuid, dispatch]);
+    }, [rootNodeId, currentRootNetworkUuid, lineFullPath, studyUuid, dispatch, snackError]);
 
     const loadGeoData = useCallback(() => {
         if (studyUuid && currentNodeRef.current) {
@@ -1278,16 +1266,6 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
         <>
             <Box sx={styles.divTemporaryGeoDataLoading}>{basicDataReady && mapDataLoading && <LinearProgress />}</Box>
             {renderMap()}
-            {geoDataError && (
-                <Alert severity="error" sx={styles.geoDataErrorAlert} onClose={() => setGeoDataError(undefined)}>
-                    <AlertTitle>
-                        <FormattedMessage id="geoDataLoadingFail" />
-                    </AlertTitle>
-                    {geoDataError.descriptor.id !== 'geoDataLoadingFail' && (
-                        <FormattedMessage id={geoDataError.descriptor.id} values={geoDataError.values} />
-                    )}
-                </Alert>
-            )}
             {!isInDrawingMode.value && (
                 <>
                     {renderEquipmentMenu()}

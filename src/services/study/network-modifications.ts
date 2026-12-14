@@ -10,6 +10,7 @@ import {
     backendFetchJson,
     backendFetchText,
     BalancesAdjustmentDto,
+    NetworkReductionDto,
     DeleteAttachingLineDto,
     EquipmentDeletionDto,
     EquipmentInfos,
@@ -38,6 +39,7 @@ import {
     TwoWindingsTransformerCreationDto,
     TwoWindingsTransformerModificationDto,
     StaticVarCompensatorCreationDto,
+    StaticVarCompensatorModificationDto,
     CouplingDeviceCreationDto,
     CreateVoltageLevelTopologyDto,
     VoltageLevelSectionCreationDto,
@@ -57,6 +59,7 @@ import { getStudyUrl, getStudyUrlWithNodeUuid } from './index';
 import { BRANCH_SIDE, OPERATING_STATUS_ACTION } from '../../components/network/constants';
 import type { UUID } from 'node:crypto';
 import { DivideLineInfo, VoltageLevelCreationInfo } from '../network-modification-types';
+import type { SwitchInfos } from './network-map.type';
 
 function getNetworkModificationUrl(studyUuid: string | null | undefined, nodeUuid: string | undefined) {
     return getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/network-modifications';
@@ -335,6 +338,29 @@ export function modifyBattery(
         console.info('Updating battery modification');
     } else {
         console.info('Creating battery modification');
+    }
+    return backendFetchText(modificationUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dto),
+    });
+}
+
+export function modifyStaticVarCompensator(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: StaticVarCompensatorModificationDto
+) {
+    let modificationUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        modificationUrl += '/' + encodeURIComponent(modificationUuid);
+        console.info('Updating static var compensator modification');
+    } else {
+        console.info('Creating static var compensator modification');
     }
     return backendFetchText(modificationUrl, {
         method: modificationUuid ? 'PUT' : 'POST',
@@ -1174,6 +1200,44 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
     });
 }
 
+export function getVoltageLevelSwitchStatesModification(
+    voltageLevelId: string,
+    switches: SwitchInfos[]
+): TopologyVoltageLevelModificationDto {
+    return {
+        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+        equipmentId: voltageLevelId,
+        equipmentAttributeModificationList: switches.map(({ id, open }) => ({
+            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+            equipmentType: EquipmentType.SWITCH,
+            equipmentId: id,
+            equipmentAttributeName: 'open',
+            equipmentAttributeValue: open,
+        })),
+    };
+}
+
+export function createCompositeModification(
+    studyUuid: UUID,
+    nodeUuid: UUID | undefined,
+    name: string,
+    modificationsInfos: { type: ModificationType }[]
+) {
+    console.info('Creating composite modification');
+    return backendFetchText(getNetworkModificationUrl(studyUuid, nodeUuid), {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: MODIFICATION_TYPES.COMPOSITE_MODIFICATION.type,
+            name,
+            modificationsInfos,
+        }),
+    });
+}
+
 export function createLcc(
     studyUuid: UUID,
     nodeUuid: UUID,
@@ -1374,6 +1438,27 @@ export function balancesAdjustment(
     });
 }
 
+export function networkReduction(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: string | undefined,
+    networkReductionDto: NetworkReductionDto
+) {
+    let networkReductionUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        networkReductionUrl += '/' + encodeURIComponent(modificationUuid);
+    }
+
+    return backendFetchText(networkReductionUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(networkReductionDto),
+    });
+}
+
 export function createVoltageLevelTopology({
     CreateVoltageLevelTopologyDto,
     studyUuid,
@@ -1450,25 +1535,6 @@ export function assembleModificationsIntoComposite(
         },
         body: JSON.stringify(modificationUuids),
     });
-}
-
-/**
- * Moves a composite modification of the node out of the study into a directory of GridExplore,
- * and replaces it in the node by a reference to the newly shared composite modification.
- */
-export function shareCompositeModification(
-    studyUuid: UUID | null,
-    nodeUuid: UUID | undefined,
-    modificationUuid: UUID,
-    name: string,
-    description: string,
-    parentDirectoryUuid: UUID
-) {
-    console.info('Sharing composite modification');
-    const url = `${getNetworkModificationUrl(studyUuid, nodeUuid)}/${safeEncodeURIComponent(
-        modificationUuid
-    )}/share?${new URLSearchParams({ name, description, parentDirectoryUuid }).toString()}`;
-    return backendFetch(url, { method: 'POST' });
 }
 
 export enum SharedModificationsWriteAccess {

@@ -53,11 +53,6 @@ const messages_fr = {
 
     exportNetwork: 'Exporter le réseau',
     export: 'Exporter',
-    'download.fileName': 'Nom de fichier',
-    exportFormat: "Format de l'export",
-    exportStudyErrorMsg: "Le format de l'export n'est pas spécifié",
-    exportCompression: 'Compression',
-    exportCompressionErrorMsg: "Le type de compression n'est pas spécifié",
 
     modifyAccessRights: "Modifier les droits d'accès",
     modifyAccessRightsError: "Vous ne pouvez pas modifier les droits d'accès d'une étude qui ne vous appartient pas",
@@ -201,11 +196,11 @@ const messages_fr = {
     startVoltageInitError: "Une erreur est survenue lors de l'initialisation du plan de tension",
     FilterEvaluationError: "Une erreur est survenue lors de l'évaluation du filtre",
     voltageInitError: "Une erreur est survenue lors de l'initialisation du plan de tension",
+    voltageInitCancelError: "L'initialisation du plan de tension n'a pas pu être annulée",
     VoltageinitRootNetworkName: 'Réseau racine : {rootNetworkName}',
     VoltageinitNodeName: 'Noeud : {nodeName}',
     VoltageinitDate: 'Date du calcul : {computationDate}',
 
-    Select: 'Choisir',
     SelectAll: 'Tous',
     UnselectAll: 'Aucun',
 
@@ -444,8 +439,6 @@ const messages_fr = {
         "Vous êtes sur le point de lancer un calcul alors qu'une modification des paramètres de calcul est en cours.",
 
     ViewOnSpreadsheet: 'Visualiser dans le tableur',
-    ModifyFromMenu: 'Modifier',
-    ModifyCharacteristics: 'Modifier les caractéristiques',
     Rename: 'Renommer',
 
     SubstationList: 'Liste des postes',
@@ -463,6 +456,9 @@ const messages_fr = {
     'importComposites.select': 'Sélectionner les composites',
     'importComposites.selected': 'Composites sélectionnées : ',
     'importComposites.error': "Erreur à l'import de la modification composite.",
+    importForbiddenBySharedTitle: 'Import interdit sans les droits nécessaires',
+    importForbiddenBySharedMessage:
+        "La composite importée n'est pas compatible avec l'étude. {missingTagsCount, plural, one {La balise suivante n'est pas définie sur la modification importée : {missingTags}.} other {Les balises suivantes ne sont pas définies sur la modification importée : {missingTags}.}}",
     'importComposites.step.selection': 'Sélection',
     'importComposites.step.organization': 'Organisation & partage',
     'importComposites.shared': 'Partagé',
@@ -489,6 +485,7 @@ const messages_fr = {
     unbuildNode: 'Déréaliser',
     exportCaseOnNode: 'Exporter',
     unshareReferencesInStudy: "Départager l'étude",
+    unshareReferencesInNode: 'Départager le nœud',
     ConstructionNode: 'Créer un nœud de construction',
     SecurityNode: 'Créer un nœud de sécurité',
     NetworkModificationTreeLoadError:
@@ -523,17 +520,16 @@ const messages_fr = {
     errReorderModificationMsg: "Une erreur est survenue lors du changement d'ordre du nœud\u00a0:",
     errDuplicateModificationMsg: 'Une erreur est survenue lors de la copie des modifications',
     errCutModificationMsg: 'Une erreur est survenue lors du coupage des modifications',
+    pasteForbiddenBySharedTitle: 'Collage interdit sans les droits nécessaires',
+    pasteForbiddenBySharedMessage:
+        "La composite collée n'est pas compatible avec l'étude. {missingTagsCount, plural, one {La balise suivante n'est pas définie sur la modification collée : {missingTags}.} other {Les balises suivantes ne sont pas définies sur la modification collée : {missingTags}.}}",
     warnDuplicateModificationMsg: 'Nombre de modifications non copiées :',
     errDeleteModificationMsg: 'Une erreur est survenue lors de la suppression des modifications',
     errRestoreModificationMsg: 'Une erreur est survenue lors de la restauration des modifications',
     Type: 'Type',
     BRANCH: 'Quadripôle',
-    Hvdc: 'HVDC',
     VSC: 'HVDC (VSC)',
     LCC: 'HVDC (LCC)',
-    BY_FORMULA: 'Modifier par formule',
-    BY_FILTER: 'Modifier par filtre',
-    BY_TABLE: 'Modifier par tableau',
     substationName: 'Nom du site',
     activePower: 'p (MW)',
     maxActivePower: 'P max (MW)',
@@ -804,16 +800,8 @@ const messages_fr = {
     aerialTemperatures: 'Température de répartition',
     undergroundShapeFactors: 'Facteur de forme',
     undergroundAreas: "Température de l'environnement",
-    'menu.create': 'Créer',
-    'menu.createMultiple': 'Créer plusieurs ouvrages',
-    'menu.modifyMultiple': 'Modifier plusieurs ouvrages',
-    'menu.createByTable': 'Créer par tableau',
-    'menu.deleteByFilter': 'Supprimer par filtre',
     ShuntCompensator: 'Moyen de compensation statique',
     StaticVarCompensator: 'CSPR',
-    AttachingLines: 'Piquage',
-    SplittingLines: 'Coupure',
-    GenerationAndLoad: 'Production et consommation',
     cut: 'Couper',
     copy: 'Copier',
     paste: 'Coller',
@@ -856,6 +844,7 @@ const messages_fr = {
         "Copie partielle : la copie des gradins n'est pas supportée pour ce moyen de compensation",
     SensitivityAnalysisResultsError: "Une erreur s'est produite lors de la récupération du résultat de sensibilité",
     ComputationFilterResultsError: 'Filtre introuvable :',
+    ComputationFiltersResetError: 'Erreur lors de la réinitialisation des filtres',
     muiTablePaginationLabelRowsPerPageAllBusesSCA: 'Défauts par page : ',
     muiTablePaginationLabelRowsPerPageOneBusSCA: 'Départs par page : ',
     previewModifications: 'Visualiser modifications',
@@ -877,6 +866,9 @@ const messages_fr = {
 
     deleteNodeConfirmation: '"{nodeName}" va être supprimé.',
     unshareStudyConfirmation: "Le départage de l'étude est irréversible, voulez vous continuer ?",
+    unshareNodeConfirmation: 'Le départage du nœud "{nodeName}" est irréversible, voulez vous continuer ?',
+    deleteSharedModificationsWarning:
+        'La sélection contient au moins une modification partagée qui ne pourra pas être restaurée, il faudra la réimporter depuis GridExplore.',
     deleteSubTreeConfirmation:
         '"{nodeName}" {nodesNumber, plural, =0 {va être supprimé.} =1 {et son sous-arbre contenant un nœud vont être supprimés} other {et son sous-arbre contenant # nœuds vont être supprimés.}}',
 
@@ -943,7 +935,6 @@ const messages_fr = {
     lowVoltageLimit: 'Limite tension basse (kV)',
     highVoltageLimit: 'Limite tension haute (kV)',
     SingleEquipment: 'Un ouvrage',
-    MultipleEquipment: 'Plusieurs ouvrages',
     linearShuntCompensators: 'MCS linéaires',
     csvExportSensitivityResultError:
         "Une erreur est survenue lors de l'export des résultats de l'analyse de sensibilité",
@@ -957,12 +948,14 @@ const messages_fr = {
     StateEstimation: "Estimation d'état",
     startStateEstimationError: "Une erreur est survenue lors du lancement de l'estimation d'état",
     stateEstimationError: "Une erreur est survenue lors de l'exécution de l'estimation d'état",
+    LogicalControls: 'Contrôles logiques',
+    startLogicalControlsError: 'Une erreur est survenue lors du lancement des contrôles logiques',
+    logicalControlsError: "Une erreur est survenue lors de l'exécution des contrôles logiques",
     PccMin: 'Pcc min N-1',
     startPccMinError: 'Une erreur est survenue lors du lancement de pcc min N-1',
     pccMinError: "Une erreur est survenue lors de l'exécution de pcc min N-1",
     PccMinResultsError: "Une erreur s'est produite lors de la récupération du résultat de pcc min N-1",
     NoFilter: 'Aucun filtre',
-    NoFolder: 'Aucun dossier',
     searchPlaceholder: 'Recherche',
     reportLogsPerPage: 'Logs par page : ',
     GeneratedModification: 'Modification-générée',
@@ -979,10 +972,6 @@ const messages_fr = {
     StateEstimationQualityCriterionResults: 'Qualité critères',
     StateEstimationQualityPerRegionResults: 'Qualité régions',
     StateEstimationStatusResults: 'Statut',
-    StateEstimationLogicalControlsResults: 'Contrôles logiques',
-    StateEstimationRunLogicalControls: 'Lancer les contrôles logiques',
-    LogicalControlsComputationErrorMsg:
-        'Une erreur est survenue lors du calcul et de la récupération des résultats des contrôles logiques',
     ValidityType: 'Validité',
     EstimatedValue: 'Valeur estimée',
     DifferenceValue: 'Écart',
@@ -1052,8 +1041,11 @@ const messages_fr = {
     TagRequiredCondition: "La balise est obligatoire, unique dans l'étude et de taille <= 4",
     sharedModificationsApplicabilitiesOverwritten:
         "L'étude contient des modifications partagées, qui peuvent avoir des applicabilités déjà définies pour cette balise de réseau : celles-ci seront écrasées par les applicabilités existantes sur le réseau.",
-    sharedModificationsNotWritableTag:
-        "L'étude contient au moins une modification partagée pour laquelle vous n'avez pas les droits de modification : {tagAction, select, renaming {le renommage} other {l'ajout}} de la balise pourra être refusé si la nouvelle balise n'est pas déjà utilisée par ces modifications.",
+    rootNetworkTagsAllowedByShared:
+        "L'étude contient des modifications partagées sur lesquelles vous n'avez pas les droits, {allowedTagsCount, plural, =0 {aucune nouvelle balise n'est autorisée} other {les balises utilisables sont donc limitées à {allowedTags}}}",
+    rootNetworkTagNotAllowedByShared: 'Balise non autorisée',
+    rootNetworkTagsNamingRestrictionsFetchingError:
+        'Une erreur est survenue lors de la récupération des balises de réseau autorisées',
     sharedModificationsWriteAccessFetchingError:
         'Une erreur est survenue lors de la récupération des droits sur les modifications partagées',
     rootNetworksCount: '{count, plural, =1 {# réseau} other {# réseaux}}',
@@ -1141,12 +1133,10 @@ const messages_fr = {
 
     confirmRootNetworkCreation:
         "L’étude {studyName} va passer dans une visualisation adaptée à l'étude de plusieurs réseaux racines. \n\nCela déréalisera tous les nœuds de l'étude.\n\nLe changement d'interface est irréversible.",
-    VOLTAGE_LEVEL_TOPOLOGY: 'Modifier la topologie',
     TopologyNotRetrieved: "La topologie du poste n'a pas pu être récupérée",
     GridLayoutPanel: 'Grille des images',
     GridLayoutPanelAndTree: 'Grille des images et arbre décisionnel',
 
-    CREATE_COUPLING_DEVICE: 'Ajouter un couplage ou un omnibus',
     CreateVoltageLevelSection: 'Ajouter un tronçon ou une section',
     notBuiltNodeTooltipForDiagram: 'Diagramme du dernier nœud réalisé de la branche courante',
     BalancesAdjustment: 'Équilibrage bilan',
@@ -1234,6 +1224,8 @@ const messages_fr = {
     nodeType: 'Type',
     nodeStatus: 'Statut',
     nodeContainsSharedModifications: 'Contient des modifications partagées',
+    sharedNodeIndicator: 'Partagé',
+    studyContainsSharedModifications: "L'étude contient des modifications partagées",
     'nodeActivity.UPDATING': 'Mise à jour',
     'nodeActivity.DELETING': 'Suppression',
     'nodeActivity.BUILDING': 'Réalisation',
@@ -1256,7 +1248,6 @@ const messages_fr = {
     nodeActivityOnRootNetwork: 'Sur le réseau racine {rootNetwork}',
     CONSTRUCTION: 'Construction',
     SECURITY: 'Sécurité',
-    MOVE_VOLTAGE_LEVEL_FEEDER_BAYS: 'Déplacer les départs',
     TOP: 'Haut',
     BOTTOM: 'Bas',
     MissingConnectionsInVoltageLevel: 'Départs absents du poste (Départs supprimés de la liste à la validation)',
@@ -1290,6 +1281,10 @@ const messages_fr = {
     workspaceUpdateError: "Erreur lors de la mise à jour de l'espace de travail",
     reset: 'Réinitialiser',
     history: 'Historique',
+    topology: 'Topologie',
+    discardChanges: 'Annuler les modifications',
+    fullTopology: 'Topologie complète',
+    asComposite: 'Composite',
     nadVoltageFilter: 'Tension',
     nadInfoFilter: 'Informations',
     nadInfoActivePowerValue: 'Valeurs P',
@@ -1298,10 +1293,6 @@ const messages_fr = {
     nadInfoActivePowerArrow: 'Flèches P',
     nadInfoReactivePowerArrow: 'Flèches Q',
     nadInfoVoltageLevelVoltage: 'Tensions postes',
-
-    gridExplore: 'GridExplore',
-    myComputer: 'Mon ordinateur',
-    destination: 'Destination',
 
     ActivePower: 'P (MW)',
     reactivePowerTooltip: 'Q (Mvar)',
@@ -1341,7 +1332,6 @@ const messages_fr = {
     downloadNetworkModifications: 'Télécharger les modifications',
     moveToTrash: 'Mettre à la corbeille',
     visualizedRootNetwork: 'Réseau racine visualisé : {tag}',
-    addDescription: 'Ajouter une description',
     activateModification: 'Activer la modification réseau',
     deactivateModification: 'Désactiver la modification réseau',
     deselectModification: 'Désélectionner la modification',

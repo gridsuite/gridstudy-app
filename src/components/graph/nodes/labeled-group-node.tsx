@@ -55,8 +55,8 @@ export function LabeledGroupNode({ data }: NodeProps<LabeledGroupNodeType>) {
             sx={{
                 // react-flow needs a non-absolute, non-empty node with height and width to calculate
                 // the global size of the tree for its fitView function.
-                height: '0',
-                width: '0',
+                height: '1px',
+                width: '1px',
                 visibility: 'hidden',
             }}
         >

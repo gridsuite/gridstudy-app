@@ -133,6 +133,7 @@ const spreadsheetFr = {
     'spreadsheet/tabs/lazy_loading/toolbar_button_tooltip': 'Inclure données supplémentaires',
     'spreadsheet/tabs/lazy_loading/labels/operationalLimitsGroups': 'Sets de limites inactifs',
     'spreadsheet/tabs/lazy_loading/labels/regulatingTerminal': 'Terminaux distants réglés',
+    'spreadsheet/tabs/lazy_loading/labels/bus': 'Nœuds électriques',
     'spreadsheet/tabs/lazy_loading/labels/networkComponentsInformation': 'Composantes de réseau',
 
     'spreadsheet/global-model-edition/edit': 'Éditer le modèle',
@@ -179,7 +180,8 @@ const spreadsheetFr = {
     'spreadsheet/formula/type/unknown': 'Type de donnée inconnu',
     'spreadsheet/formula/function-reference/disabled':
         'Les références de fonctions sont désactivées, elles doivent être appelées avec des paramètres',
-    'spreadsheet/column/invalid-without-loadflow': "Valeur invalide sans les résultats d'un calcul de répartition",
+    'spreadsheet/column/invalid-without-loadflow': 'Un calcul de répartition est nécessaire',
+    'spreadsheet/column/missing-optional-data': 'Données supplémentaires nécessaires :',
 
     // Save dialog
     'spreadsheet/save-dialog/spreadsheet': 'Tableur',

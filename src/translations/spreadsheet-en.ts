@@ -127,6 +127,7 @@ const spreadsheetEn = {
     'spreadsheet/tabs/lazy_loading/toolbar_button_tooltip': 'Include additional data',
     'spreadsheet/tabs/lazy_loading/labels/operationalLimitsGroups': 'Inactive limit sets',
     'spreadsheet/tabs/lazy_loading/labels/regulatingTerminal': 'Regulated terminals',
+    'spreadsheet/tabs/lazy_loading/labels/bus': 'Buses',
     'spreadsheet/tabs/lazy_loading/labels/networkComponentsInformation': 'Network components',
 
     'spreadsheet/global-model-edition/edit': 'Model edition',
@@ -172,7 +173,8 @@ const spreadsheetEn = {
     'spreadsheet/formula/type/unknown': 'Unknown column type',
     'spreadsheet/formula/function-reference/disabled':
         'Function references are disabled. Functions must be called with parameters',
-    'spreadsheet/column/invalid-without-loadflow': 'Invalid value without load flow results',
+    'spreadsheet/column/invalid-without-loadflow': 'A loadflow is required',
+    'spreadsheet/column/missing-optional-data': 'Additional data required:',
 
     //save dialog
     'spreadsheet/save-dialog/include': 'Include',

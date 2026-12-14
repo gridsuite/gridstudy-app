@@ -8,6 +8,8 @@
 import {
     ArrowsInputIcon,
     ComposedModificationMetadata,
+    createRootNetworksColumns,
+    ElementType,
     EquipmentType,
     ErrorMessage,
     fetchNetworkModification,
@@ -16,22 +18,29 @@ import {
     isReferenceModification,
     MAX_COMPOSITE_NESTING_DEPTH,
     MODIFICATION_TYPES,
+    MenuSection,
+    MenuDefinitionSubItem,
+    MenuDefinitionWithoutSubItem,
     ModificationMoveInfos,
     ModificationType,
     moveModifications,
+    NetworkModificationsMenu,
     NetworkModificationMetadata,
     NetworkModificationsTable,
     NotificationsUrlKeys,
     removeNullFields,
+    setModificationActivation,
     setModificationNameAndDescription,
     snackWithFallback,
     TabularModificationType,
+    unshareNetworkModification,
     updateElement,
+    updateModificationApplicabilityByRootNetwork,
     useNotificationsListener,
     usePrevious,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
-import { useSnackForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
+import { useSnackPasteForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
@@ -71,7 +80,6 @@ import VoltageLevelCreationDialog from 'components/dialogs/network-modifications
 import VoltageLevelModificationDialog from 'components/dialogs/network-modifications/voltage-level/modification/voltage-level-modification-dialog';
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
-import NetworkModificationsMenu from 'components/graph/menus/network-modifications/network-modifications-menu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
@@ -89,23 +97,24 @@ import ImportModificationDialog from '../../../dialogs/import-composite/import-m
 import RestoreModificationDialog from 'components/dialogs/restore-modification-dialog';
 import type { UUID } from 'node:crypto';
 import { AppState } from 'redux/reducer.type';
-import { createCompositeModifications, updateCompositeModifications } from '../../../../services/explore';
+import {
+    createCompositeModifications,
+    shareCompositeModification,
+    updateCompositeModifications,
+} from '../../../../services/explore';
 import {
     assembleModificationsIntoComposite,
     fetchNetworkModifications,
-    shareCompositeModification,
     stashModifications,
 } from '../../../../services/study/network-modifications';
 import {
-    MenuDefinitionSubItem,
-    MenuDefinitionWithoutSubItem,
-    MenuSection,
     ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
     NetworkModificationCopyType,
     NetworkModificationData,
-} from './network-modification-menu.type';
+} from './network-modification.type';
 import StaticVarCompensatorCreationDialog from '../../../dialogs/network-modifications/static-var-compensator/creation/static-var-compensator-creation-dialog';
+import StaticVarCompensatorModificationDialog from '../../../dialogs/network-modifications/static-var-compensator/modification/static-var-compensator-modification-dialog';
 import ModificationByAssignmentDialog from '../../../dialogs/network-modifications/by-filter/by-assignment/modification-by-assignment-dialog';
 import ModificationByFormulaDialog from '../../../dialogs/network-modifications/by-filter/by-formula/modification-by-formula-dialog';
 import ByFilterDeletionDialog from '../../../dialogs/network-modifications/by-filter/by-filter-deletion/by-filter-deletion-dialog';
@@ -125,6 +134,7 @@ import { LccModificationDialog } from '../../../dialogs/network-modifications/hv
 import VoltageLevelTopologyModificationDialog from '../../../dialogs/network-modifications/voltage-level/topology-modification/voltage-level-topology-modification-dialog';
 import CreateCouplingDeviceDialog from '../../../dialogs/network-modifications/coupling-device/modification/create-coupling-device-dialog';
 import { BalancesAdjustmentDialog } from '../../../dialogs/network-modifications/balances-adjustment/balances-adjustment-dialog';
+import { NetworkReductionDialog } from '../../../dialogs/network-modifications/network-reduction/network-reduction-dialog';
 import CreateVoltageLevelTopologyDialog from '../../../dialogs/network-modifications/voltage-level/topology-creation/create-voltage-level-topology-dialog';
 import { NodeType } from 'components/graph/tree-node.type';
 import { BuildButton } from 'components/graph/nodes/build-button';
@@ -133,7 +143,7 @@ import CreateVoltageLevelSectionDialog from '../../../dialogs/network-modificati
 import MoveVoltageLevelFeederBaysDialog from '../../../dialogs/network-modifications/voltage-level/move-feeder-bays/move-voltage-level-feeder-bays-dialog';
 import { useCopiedNetworkModifications } from 'hooks/copy-paste/use-copied-network-modifications';
 import { FetchStatus } from '../../../../services/utils.type';
-import { createBaseColumns, createRootNetworksColumns } from './network-modification-table/createColumns';
+import { createBaseColumns } from './network-modification-table/createColumns';
 import { ColumnDef } from '@tanstack/react-table';
 import { copyModifications } from '../../../../services/study';
 
@@ -160,7 +170,7 @@ const NetworkModificationNodeEditor = () => {
     const createdRootNetworksLength = createdRootNetworks.length;
     const createdRootNetworksPreviousLength = usePrevious(createdRootNetworks.length);
     const { snackInfo, snackError } = useSnackMessage();
-    const snackForbiddenByShared = useSnackForbiddenByShared();
+    const snackPasteForbiddenByShared = useSnackPasteForbiddenByShared();
     const [modifications, setModifications] = useState<NetworkModificationMetadata[]>([]);
     const [saveInProgress, setSaveInProgress] = useState(false);
     const [modificationsToRestore, setModificationsToRestore] = useState<NetworkModificationMetadata[]>([]);
@@ -291,7 +301,7 @@ const NetworkModificationNodeEditor = () => {
             // We have a single deletion modification type, but we have a deletion menu item ID per equipment type
             // (because we want to preset the equipment type in creation case)
             id: equipmentType + '_DELETION_MENU_ITEM',
-            label: 'DeleteFromMenu',
+            label: 'menu.delete',
             action: () => equipmentDeletionDialogWithDefaultParams(equipmentType),
         };
     };
@@ -311,7 +321,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.SUBSTATION_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(SubstationModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.SUBSTATION),
@@ -328,7 +338,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_MODIFICATION.type,
-                            label: 'ModifyCharacteristics',
+                            label: 'menu.modify.vl.characteristics',
                             action: () => withDefaultParams(VoltageLevelModificationDialog),
                         },
                         {
@@ -343,17 +353,17 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.CREATE_COUPLING_DEVICE.type,
-                            label: 'CREATE_COUPLING_DEVICE',
+                            label: 'CreateCouplingDevice',
                             action: () => withDefaultParams(CreateCouplingDeviceDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-                            label: 'VOLTAGE_LEVEL_TOPOLOGY',
+                            label: 'menu.modify.vl.topology',
                             action: () => withDefaultParams(VoltageLevelTopologyModificationDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.MOVE_VOLTAGE_LEVEL_FEEDER_BAYS.type,
-                            label: 'MOVE_VOLTAGE_LEVEL_FEEDER_BAYS',
+                            label: 'MoveVoltageLevelFeederBays',
                             action: () => withDefaultParams(MoveVoltageLevelFeederBaysDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.VOLTAGE_LEVEL),
@@ -375,7 +385,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LINE_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LineModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.LINE),
@@ -383,7 +393,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'ATTACHING_LINES',
-                    label: 'AttachingLines',
+                    label: 'menu.lines.attaching',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_ATTACH_TO_VOLTAGE_LEVEL.type,
@@ -404,7 +414,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'SPLITTING_LINES',
-                    label: 'SplittingLines',
+                    label: 'menu.lines.splitting',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_SPLIT_WITH_VOLTAGE_LEVEL.type,
@@ -434,7 +444,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.TWO_WINDINGS_TRANSFORMER_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(TwoWindingsTransformerModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.TWO_WINDINGS_TRANSFORMER),
@@ -442,7 +452,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'VSC',
-                    label: 'VSC',
+                    label: 'menu.VSC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.VSC_CREATION.type,
@@ -451,7 +461,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.VSC_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(VscModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.HVDC_LINE),
@@ -459,7 +469,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'LCC',
-                    label: 'LCC',
+                    label: 'menu.LCC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LCC_CREATION.type,
@@ -468,7 +478,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LCC_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LccModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.HVDC_LINE),
@@ -490,7 +500,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.GENERATOR_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(GeneratorModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.GENERATOR),
@@ -507,7 +517,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.BATTERY_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(BatteryModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.BATTERY),
@@ -524,7 +534,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LOAD_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LoadModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.LOAD),
@@ -541,7 +551,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.SHUNT_COMPENSATOR_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(ShuntCompensatorModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.SHUNT_COMPENSATOR),
@@ -556,6 +566,11 @@ const NetworkModificationNodeEditor = () => {
                             label: 'menu.create',
                             action: () => withDefaultParams(StaticVarCompensatorCreationDialog),
                         },
+                        {
+                            id: MODIFICATION_TYPES.STATIC_VAR_COMPENSATOR_MODIFICATION.type,
+                            label: 'menu.modify',
+                            action: () => withDefaultParams(StaticVarCompensatorModificationDialog),
+                        },
                         equipmentDeletionSubItems(EquipmentType.STATIC_VAR_COMPENSATOR),
                     ],
                 },
@@ -566,7 +581,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'GENERATION_AND_LOAD',
-                    label: 'GenerationAndLoad',
+                    label: 'menu.generationAndLoad',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.GENERATOR_SCALING.type,
@@ -603,7 +618,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'MULTIPLE',
-                    label: 'MultipleEquipment',
+                    label: 'menu.multiple.equipment',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.TABULAR_CREATION.type,
@@ -613,18 +628,18 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.TABULAR_MODIFICATION.type,
-                            label: 'BY_TABLE',
+                            label: 'menu.modifyByTable',
                             action: () =>
                                 tabularDialogWithDefaultParams(TabularDialog, TabularModificationType.MODIFICATION),
                         },
                         {
                             id: MODIFICATION_TYPES.MODIFICATION_BY_ASSIGNMENT.type,
-                            label: 'BY_FILTER',
+                            label: 'menu.modifyByFilter',
                             action: () => withDefaultParams(ModificationByAssignmentDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.BY_FORMULA_MODIFICATION.type,
-                            label: 'BY_FORMULA',
+                            label: 'menu.modifyByFormula',
                             action: () => withDefaultParams(ModificationByFormulaDialog),
                         },
                         {
@@ -636,6 +651,11 @@ const NetworkModificationNodeEditor = () => {
                             id: MODIFICATION_TYPES.BY_FILTER_DELETION.type,
                             label: 'menu.deleteByFilter',
                             action: () => withDefaultParams(ByFilterDeletionDialog),
+                        },
+                        {
+                            id: MODIFICATION_TYPES.NETWORK_REDUCTION.type,
+                            label: 'NetworkReduction',
+                            action: () => withDefaultParams(NetworkReductionDialog),
                         },
                     ],
                 },
@@ -743,15 +763,23 @@ const NetworkModificationNodeEditor = () => {
     const handleNameChange = useCallback(
         (modification: ComposedModificationMetadata, newName: string) => {
             if (isReferenceModification(modification)) {
-                return updateElement(modification.referencedId, {
-                    elementUuid: modification.referencedId,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.referencedId,
+                    {
+                        elementUuid: modification.referencedId,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else if (modification.parentSharedUuid) {
-                return updateElement(modification.parentSharedUuid, {
-                    elementUuid: modification.uuid,
-                    elementName: newName,
-                });
+                return updateElement(
+                    modification.parentSharedUuid,
+                    {
+                        elementUuid: modification.uuid,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
             } else {
                 return setModificationNameAndDescription(studyUuid, currentNode?.id, modification.uuid, {
                     name: newName,
@@ -900,7 +928,13 @@ const NetworkModificationNodeEditor = () => {
 
         const inheritedDescription = isSingleCompositeOrShared ? singleModification.description : '';
         const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
-        createCompositeModifications(name, description || inheritedDescription, folderId, selectedModificationsUuid)
+        createCompositeModifications(
+            name,
+            description || inheritedDescription,
+            folderId,
+            selectedModificationsUuid,
+            rootNetworks.map((rootNetwork) => rootNetwork.tag)
+        )
             .then(() => {
                 snackInfo({
                     headerId: 'infoCreateModificationsMsg',
@@ -1024,14 +1058,21 @@ const NetworkModificationNodeEditor = () => {
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
                 .then(() => cleanClipboard(false))
                 .catch((error) => {
-                    snackForbiddenByShared(error, 'errCutModificationMsg');
+                    snackPasteForbiddenByShared(error, 'errCutModificationMsg');
                 });
         } else {
             copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
-                snackForbiddenByShared(error, 'errDuplicateModificationMsg');
+                snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
             });
         }
-    }, [copyInfos, studyUuid, currentNode?.id, networkModificationsToCopy, cleanClipboard, snackForbiddenByShared]);
+    }, [
+        copyInfos,
+        studyUuid,
+        currentNode?.id,
+        networkModificationsToCopy,
+        cleanClipboard,
+        snackPasteForbiddenByShared,
+    ]);
 
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
@@ -1110,6 +1151,42 @@ const NetworkModificationNodeEditor = () => {
     const defaultSaveModificationDescription =
         selectedNetworkModifications.length === 1 ? (selectedNetworkModifications[0]?.description ?? null) : null;
 
+    const canEditNode = Boolean(studyUuid && currentNode?.id);
+
+    const onMoveModifications = useCallback(
+        (moves: ModificationMoveInfos[]) => moveModifications(studyUuid, currentNode?.id, moves),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationApplicabilityByRootNetwork = useCallback(
+        (rootNetworkUuid: UUID, modificationUuid: UUID, applicable: boolean) =>
+            updateModificationApplicabilityByRootNetwork(
+                studyUuid!,
+                currentNode?.id!,
+                rootNetworkUuid,
+                modificationUuid,
+                applicable
+            ),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationActivation = useCallback(
+        (modificationUuid: UUID, active: boolean) =>
+            setModificationActivation(studyUuid, currentNode?.id, modificationUuid, active),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationNameAndDescription = useCallback(
+        (modificationUuid: UUID, metadata: Partial<NetworkModificationMetadata | ComposedModificationMetadata>) =>
+            setModificationNameAndDescription(studyUuid, currentNode?.id, modificationUuid, metadata),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUnshareModification = useCallback(
+        (modificationUuid: UUID) => unshareNetworkModification(studyUuid, currentNode?.id ?? null, modificationUuid),
+        [studyUuid, currentNode?.id]
+    );
+
     const renderNetworkModificationsTable = () => {
         if (isRootNode) {
             return (
@@ -1137,11 +1214,17 @@ const NetworkModificationNodeEditor = () => {
                 highlightedModificationUuid={highlightedModificationUuid}
                 modificationUuidsToReset={modificationUuidsToReset}
                 modificationToEditLabel={modificationToEditLabel}
-                studyUuid={studyUuid}
-                currentNodeId={currentNode?.id}
                 currentRootNetworkUuid={currentRootNetworkUuid ?? undefined}
                 rootNetworks={isMonoRootStudy ? undefined : rootNetworks}
                 isDisabled={isEditBlocked || mapDataLoading}
+                onMoveModifications={canEditNode ? onMoveModifications : undefined}
+                onUpdateModificationApplicabilityByRootNetwork={
+                    canEditNode ? onUpdateModificationApplicabilityByRootNetwork : undefined
+                }
+                onUpdateModificationActivation={canEditNode ? onUpdateModificationActivation : undefined}
+                onUpdateModificationNameAndDescription={onUpdateModificationNameAndDescription}
+                onUnshareModification={onUnshareModification}
+                rowStateResetKey={currentNode?.id}
             />
         );
     };

@@ -61,7 +61,7 @@ import {
     type SpreadsheetOptionalLoadingParameters,
     type SpreadsheetTabDefinition,
 } from '../components/spreadsheet-view/types/spreadsheet.type';
-import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification.type';
 import type { NodeInsertModes, RootNetworkIndexationStatus } from 'types/notification-types';
 import { NodeAlias } from '../components/spreadsheet-view/types/node-alias.type';
 import type { NodeActivity } from '../components/node-activity/types/node-activity.type';

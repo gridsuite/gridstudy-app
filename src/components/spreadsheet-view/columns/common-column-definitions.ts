@@ -5,7 +5,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 import { CustomAggridBooleanFilter } from '../../custom-aggrid/custom-aggrid-filters/custom-aggrid-boolean-filter';
-import { booleanFilterParams } from '../../custom-aggrid/custom-aggrid-filters/boolean-filter-params';
 import {
     BooleanCellRenderer,
     CustomAggridAutocompleteFilter,
@@ -32,7 +31,12 @@ import type { UUID } from 'node:crypto';
 import { isCalculationRow } from '../utils/calculation-utils';
 import { ROW_INDEX_COLUMN_ID } from '../constants';
 import { updateSpreadsheetSort } from 'services/study/study-config';
-import { ColumnDefinition } from '../types/spreadsheet.type';
+import { booleanFilterParams } from '../../custom-aggrid/custom-aggrid-filters/boolean-filter-params';
+import { ColumnDefinition, SpreadsheetEquipmentType } from '../types/spreadsheet.type';
+import PartialLoadingMenuButton, {
+    type PartialLoadingMenuButtonProps,
+} from '../spreadsheet-tabs/toolbar/PartialLoadingMenuButton';
+import { isOptionalLoadingEquipmentType } from '../utils/optional-loading-options';
 
 const persistSort = (
     tab: string,
@@ -202,10 +206,14 @@ export const booleanColumnDefinition = (
     };
 };
 
-export const rowIndexColumnDefinition = (tabUuid: UUID): CustomColDef => {
+export const rowIndexColumnDefinition = (tabUuid: UUID, equipmentType: SpreadsheetEquipmentType): CustomColDef => {
     return {
         colId: ROW_INDEX_COLUMN_ID,
         headerName: '',
+        ...(isOptionalLoadingEquipmentType(equipmentType) && {
+            headerComponent: PartialLoadingMenuButton,
+            headerComponentParams: { equipmentType } satisfies PartialLoadingMenuButtonProps,
+        }),
         cellRenderer: (params: any) => {
             // For pinned rows, use the RowIndexCellRenderer which handles the calculate icon
             if (isCalculationRow(params.node?.data?.rowType)) {

@@ -9,9 +9,8 @@ import { useCallback, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import { useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
-import ChildMenuItem from './create-child-menu-item';
 import { CustomDialog } from '../../utils/custom-dialog';
-import { CustomNestedMenuItem, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
+import { ChildMenuItem, CustomNestedMenuItem, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
 import { type AppState, type NodeSelectionForCopy } from 'redux/reducer.type';
 import type { UUID } from 'node:crypto';
 import NetworkModificationTreeModel from '../network-modification-tree-model';
@@ -24,7 +23,7 @@ import {
     NodeType,
 } from '../tree-node.type';
 import { NodeInsertModes } from 'types/notification-types';
-import { Divider } from '@mui/material';
+import { Alert, Divider } from '@mui/material';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
 import { useIsBuildBlocked, useIsEditBlocked } from 'components/node-activity/hooks/use-node-activity';
 import { isStatusBuilt } from '../util/model-functions';
@@ -62,6 +61,7 @@ interface CreateNodeMenuProps {
     handleNodeRemoval: (activeNode: CurrentTreeNode) => void;
     handleClose: () => void;
     handleUnshareAllReferencesInStudy: () => void;
+    handleUnshareAllReferencesInNode: (node: CurrentTreeNode) => void;
     handleBuildNode: (element: CurrentTreeNode) => void;
     handleUnbuildNode: (element: CurrentTreeNode) => void;
     handleExportCaseOnNode: (node: CurrentTreeNode) => void;
@@ -84,6 +84,7 @@ interface CreateNodeMenuProps {
 const NodeActions = {
     REMOVE_NODE: 'REMOVE_NODE',
     UNSHARE_STUDY: 'UNSHARE_STUDY',
+    UNSHARE_NODE: 'UNSHARE_NODE',
     REMOVE_SUBTREE: 'REMOVE_SUBTREE',
     NO_ACTION: 'NO_ACTION',
 };
@@ -128,6 +129,7 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     handleNodeRemoval,
     handleExportCaseOnNode,
     handleUnshareAllReferencesInStudy,
+    handleUnshareAllReferencesInNode,
     handleExportNodeInfos,
     activeNode,
     nodeSelectionForCopy,
@@ -226,6 +228,14 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     function unshareAllReferencesInStudy() {
         setNodeAction(NodeActions.UNSHARE_STUDY);
     }
+
+    function unshareAllReferencesInNode() {
+        setNodeAction(NodeActions.UNSHARE_NODE);
+    }
+
+    const activeNodeHasReferencedModifications =
+        activeNode?.type === NodeType.NETWORK_MODIFICATION &&
+        (activeNode as ModificationNode).data?.hasReferencedModifications === true;
 
     function exportNodeInfos() {
         handleExportNodeInfos(activeNode);
@@ -555,6 +565,13 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             hidden: !isDeveloperMode,
             withDivider: true,
         },
+        UNSHARE_NODE: {
+            onRoot: false,
+            action: () => unshareAllReferencesInNode(),
+            id: 'unshareReferencesInNode',
+            disabled: isActiveNodeEditBlocked,
+            hidden: !activeNodeHasReferencedModifications,
+        },
         UNSHARE: {
             onRoot: true,
             action: () => unshareAllReferencesInStudy(),
@@ -600,8 +617,14 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     const ACTION_TO_CONFIRMATION_MESSAGE: Record<string, string> = {
         [NodeActions.REMOVE_SUBTREE]: 'deleteSubTreeConfirmation',
         [NodeActions.UNSHARE_STUDY]: 'unshareStudyConfirmation',
+        [NodeActions.UNSHARE_NODE]: 'unshareNodeConfirmation',
         [NodeActions.REMOVE_NODE]: 'deleteNodeConfirmation',
         [NodeActions.NO_ACTION]: 'deleteNodeConfirmation',
+    };
+
+    const VALIDATE_BUTTON_LABEL: Record<string, string> = {
+        [NodeActions.UNSHARE_STUDY]: 'unshareReferencesInStudy',
+        [NodeActions.UNSHARE_NODE]: 'unshareReferencesInNode',
     };
 
     const content = intl.formatMessage(
@@ -613,6 +636,31 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             nodesNumber: getNodesFromSubTree(treeModel, activeNode.id),
         }
     );
+
+    function deletionContainsSharedModifications(): boolean {
+        if (nodeAction !== NodeActions.REMOVE_NODE && nodeAction !== NodeActions.REMOVE_SUBTREE) {
+            return false;
+        }
+        // activeNode is captured when the menu opens, so read the up-to-date node from the tree model
+        const currentNode = treeModel?.treeNodes.find((node) => node.id === activeNode.id) ?? activeNode;
+        const nodes: CurrentTreeNode[] = [currentNode];
+        if (nodeAction === NodeActions.REMOVE_SUBTREE && treeModel) {
+            getNodeChildren(treeModel, [activeNode.id], nodes);
+        }
+
+        return nodes.some(
+            (node) =>
+                node.type === NodeType.NETWORK_MODIFICATION &&
+                (node as ModificationNode).data?.hasReferencedModifications === true
+        );
+    }
+
+    const renderWarning = deletionContainsSharedModifications() && (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+            {intl.formatMessage({ id: 'deleteSharedModificationsWarning' })}
+        </Alert>
+    );
+
     const handleOnClose = useCallback(() => {
         setNodeAction(NodeActions.NO_ACTION);
         handleClose();
@@ -623,6 +671,8 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             handleNodeRemoval(activeNode);
         } else if (nodeAction === NodeActions.UNSHARE_STUDY) {
             handleUnshareAllReferencesInStudy();
+        } else if (nodeAction === NodeActions.UNSHARE_NODE) {
+            handleUnshareAllReferencesInNode(activeNode);
         } else {
             handleRemovalSubtree(activeNode);
         }
@@ -632,6 +682,7 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         handleNodeRemoval,
         handleRemovalSubtree,
         handleUnshareAllReferencesInStudy,
+        handleUnshareAllReferencesInNode,
         activeNode,
         nodeAction,
     ]);
@@ -652,11 +703,14 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             </Menu>
             {nodeAction !== NodeActions.NO_ACTION && (
                 <CustomDialog
-                    content={content}
-                    onValidate={handleOnValidate}
-                    validateButtonLabel={
-                        nodeAction === NodeActions.UNSHARE_STUDY ? 'unshareReferencesInStudy' : 'button.delete'
+                    content={
+                        <>
+                            {content}
+                            {renderWarning}
+                        </>
                     }
+                    onValidate={handleOnValidate}
+                    validateButtonLabel={VALIDATE_BUTTON_LABEL[nodeAction] ?? 'button.delete'}
                     onClose={handleOnClose}
                 />
             )}

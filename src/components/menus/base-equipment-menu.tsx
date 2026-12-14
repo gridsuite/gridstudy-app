@@ -23,6 +23,7 @@ import {
     type MuiStyles,
 } from '@gridsuite/commons-ui';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
+import { EquipmentMenuHeader } from './equipment-menu-header';
 
 const styles = {
     menuItem: {
@@ -205,6 +206,7 @@ const BaseEquipmentMenu = ({
 
     return (
         <>
+            {equipmentType && <EquipmentMenuHeader label={getNameOrId(equipment)} equipmentType={equipmentType} />}
             {/* menus for equipment other than substation and voltage level */}
             {equipment &&
                 equipmentType &&
@@ -240,17 +242,18 @@ const BaseEquipmentMenu = ({
                         }
                     </>
                 )}
-            {/* menus for equipment generator, load and shunt compensator */}
+            {/* menus for equipment generator, load, shunt compensator and static var compensator */}
             {(equipmentType === EquipmentType.GENERATOR ||
                 equipmentType === EquipmentType.BATTERY ||
                 equipmentType === EquipmentType.SHUNT_COMPENSATOR ||
+                equipmentType === EquipmentType.STATIC_VAR_COMPENSATOR ||
                 equipmentType === EquipmentType.LOAD) && (
                 <ItemViewInForm
                     equipmentId={equipment?.id}
                     equipmentType={equipmentType}
                     equipmentSubtype={equipmentSubtype}
                     itemText={intl.formatMessage({
-                        id: 'ModifyFromMenu',
+                        id: 'menu.modify',
                     })}
                     handleOpenModificationDialog={handleOpenModificationDialog}
                 ></ItemViewInForm>
@@ -299,7 +302,7 @@ const BaseEquipmentMenu = ({
                             />
                         ))}
                     </CustomNestedMenuItem>
-                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'ModifyFromMenu' })}>
+                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'menu.modify' })}>
                         {/* menus for the substation */}
                         <ModifyEquipmentItem
                             key={equipment.id}
@@ -373,7 +376,7 @@ const BaseEquipmentMenu = ({
                             handleDeleteEquipment={handleDeleteEquipment}
                         />
                     </CustomNestedMenuItem>
-                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'ModifyFromMenu' })}>
+                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'menu.modify' })}>
                         {/* menus for the substation */}
                         <ModifyEquipmentItem
                             key={equipment.substationId}
