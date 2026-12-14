@@ -1098,15 +1098,13 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
     const [initialViewPort] = useState(() => getMapPanelLocalState(studyUuid, workspaceId, panelId)?.viewport ?? null);
 
     const saveViewPortToLocalStorage = useCallback(() => {
-        if (!isInitialized) {
-            return;
+        if (isInitialized) {
+            const viewState = networkMapRef.current?.getCurrentViewState();
+            if (viewState) {
+                const viewport = { x: viewState.center.lng, y: viewState.center.lat, zoom: viewState.zoom };
+                saveMapPanelLocalState(studyUuid, workspaceId, panelId, { viewport });
+            }
         }
-        const viewState = networkMapRef.current?.getCurrentViewState();
-        if (!viewState) {
-            return;
-        }
-        const viewport = { x: viewState.center.lng, y: viewState.center.lat, zoom: viewState.zoom };
-        saveMapPanelLocalState(studyUuid, workspaceId, panelId, { viewport });
     }, [isInitialized, panelId, studyUuid, workspaceId]);
 
     useLayoutEffect(() => {
