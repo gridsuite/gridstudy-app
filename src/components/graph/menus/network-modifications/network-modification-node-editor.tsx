@@ -760,6 +760,7 @@ const NetworkModificationNodeEditor = () => {
             // Current node has changed then clear the modifications list
             setModifications([]);
             setModificationsToRestore([]);
+            setCompositeToExpand(null);
             dofetchNetworkModifications(hasNodeChanged);
         }
     }, [
