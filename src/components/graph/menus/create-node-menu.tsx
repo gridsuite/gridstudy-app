@@ -6,11 +6,10 @@
  */
 
 import { useCallback, useState } from 'react';
-import Menu from '@mui/material/Menu';
 import { useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
 import { CustomDialog } from '../../utils/custom-dialog';
-import { ChildMenuItem, CustomNestedMenuItem, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
+import { BaseUiMenu, ChildMenuItem, CustomNestedMenuItem, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
 import { type AppState, type NodeSelectionForCopy } from 'redux/reducer.type';
 import type { UUID } from 'node:crypto';
 import NetworkModificationTreeModel from '../network-modification-tree-model';
@@ -689,18 +688,17 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
 
     return (
         <>
-            <Menu
+            <BaseUiMenu
                 anchorReference="anchorPosition"
                 anchorPosition={{
                     left: position.x,
                     top: position.y,
                 }}
-                id="create-node-menu"
                 open={true}
                 onClose={handleClose}
             >
                 {renderMenuItems(NODE_MENU_ITEMS)}
-            </Menu>
+            </BaseUiMenu>
             {nodeAction !== NodeActions.NO_ACTION && (
                 <CustomDialog
                     content={
