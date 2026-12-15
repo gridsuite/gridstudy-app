@@ -33,7 +33,7 @@ import { ModificationDialog } from '../../../commons/modificationDialog';
 import { EquipmentIdSelector } from '../../../equipment-id/equipment-id-selector';
 import { modifyVoltageLevelTopology } from '../../../../../services/study/network-modifications';
 import { fetchSwitchesOfVoltageLevel } from '../../../../../services/study/network';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { SwitchInfos } from '../../../../../services/study/network-map.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 

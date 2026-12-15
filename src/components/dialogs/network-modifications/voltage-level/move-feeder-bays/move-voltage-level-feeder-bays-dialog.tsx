@@ -32,7 +32,7 @@ import { FORM_LOADING_DELAY } from '../../../../network/constants';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import { ModificationDialog } from '../../../commons/modificationDialog';
 import { EquipmentIdSelector } from '../../../equipment-id/equipment-id-selector';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { moveVoltageLevelFeederBays } from '../../../../../services/study/network-modifications';
 import {
     fetchBusesOrBusbarSectionsForVoltageLevel,
@@ -309,7 +309,7 @@ export default function MoveVoltageLevelFeederBaysDialog({
                 fullWidth
                 onSave={onSubmit}
                 maxWidth={'lg'}
-                titleId="MOVE_VOLTAGE_LEVEL_FEEDER_BAYS"
+                titleId="MoveVoltageLevelFeederBays"
                 open={open}
                 keepMounted={true}
                 slotProps={{

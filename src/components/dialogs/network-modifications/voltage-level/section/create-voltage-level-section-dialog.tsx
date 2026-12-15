@@ -20,7 +20,7 @@ import {
     voltageLevelSectionCreationFormToDto,
     BusBarSections,
 } from '@gridsuite/commons-ui';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modification-form';
