@@ -13,8 +13,7 @@ import {
     NotificationsUrlKeys,
     useNotificationsListener,
 } from '@gridsuite/commons-ui';
-import { directoriesNotificationType } from '../utils/directories-notification-type';
-import { DIRECTORIES_INFOS, type DirectoryInfos } from '../types/directory-server-types';
+import { directoriesNotificationType, getNotifiedDirectoryUuids } from '../utils/directories-notification-type';
 
 const isNotFound = (error: unknown) => error instanceof CustomError && error.status === 404;
 
@@ -79,8 +78,7 @@ export const useDirectoryElementListener = (elementUuid: UUID | undefined, liste
             if (!elementUuid || headers?.notificationType !== directoriesNotificationType.UPDATE_DIRECTORY) {
                 return;
             }
-            const directoriesInfos: DirectoryInfos[] = JSON.parse(headers[DIRECTORIES_INFOS] ?? '[]');
-            if (directoriesInfos.some((info) => directoryUuidsRef.current.includes(info.uuid))) {
+            if (getNotifiedDirectoryUuids(headers).some((uuid) => directoryUuidsRef.current.includes(uuid))) {
                 refresh(elementUuid, headers.elementNames ?? []);
             }
         },
