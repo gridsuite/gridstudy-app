@@ -364,6 +364,7 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
                 EquipmentType.HVDC_LINE,
                 EquipmentType.VSC_CONVERTER_STATION,
                 EquipmentType.BUSBAR_SECTION,
+                EquipmentType.SWITCH,
             ];
         }
         return [];
