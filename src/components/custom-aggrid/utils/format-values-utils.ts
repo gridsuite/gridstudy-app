@@ -29,5 +29,5 @@ export const convertDuration = (duration: number) => {
         return seconds + ' s';
     }
 
-    return `${minutes}min ${seconds}s`;
+    return `${minutes} min ${seconds} s`;
 };
