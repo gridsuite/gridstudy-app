@@ -24,6 +24,7 @@ import { getSpreadsheetConfigCollection, setSpreadsheetConfigCollection } from '
 import { initTableDefinitions, setActiveSpreadsheetTab } from 'redux/actions';
 import { type MuiStyles, PopupConfirmationDialog, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { processSpreadsheetsCollectionData } from './add-spreadsheet/dialogs/add-spreadsheet-utils';
+import { saveActiveSpreadsheetTab } from '../../redux/session-storage/active-spreadsheet-tab';
 
 const styles = {
     invalidNode: {
@@ -54,7 +55,6 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({
 
     const tablesDefinitions = useSelector((state: AppState) => state.tables.definitions);
     const activeSpreadsheetTabUuid = useSelector((state: AppState) => state.tables.activeTabUuid);
-
     const workspaceUuid = useSelector((state: RootState) => selectActiveWorkspaceId(state));
 
     // Get target equipment from panel
@@ -66,10 +66,17 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({
 
     const handleSwitchTab = useCallback(
         (tabUuid: UUID) => {
-            dispatch(setActiveSpreadsheetTab(tabUuid, workspaceUuid));
+            dispatch(setActiveSpreadsheetTab(tabUuid));
         },
-        [dispatch, workspaceUuid]
+        [dispatch]
     );
+
+    // Persist the active spreadsheet tab in session storage
+    useEffect(() => {
+        if (workspaceUuid && studyUuid && activeSpreadsheetTabUuid) {
+            saveActiveSpreadsheetTab(studyUuid, workspaceUuid, activeSpreadsheetTabUuid);
+        }
+    }, [workspaceUuid, studyUuid, activeSpreadsheetTabUuid]);
 
     // Handle tab switching when equipment target changes
     useEffect(() => {
@@ -91,19 +98,10 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({
         getSpreadsheetConfigCollection(studyUuid).then((collectionData: SpreadsheetCollectionDto) => {
             const { tablesFilters, tableGlobalFilters, tableDefinitions } =
                 processSpreadsheetsCollectionData(collectionData);
-            dispatch(
-                initTableDefinitions(
-                    collectionData.id,
-                    tableDefinitions,
-                    tablesFilters,
-                    tableGlobalFilters,
-                    {},
-                    workspaceUuid
-                )
-            );
+            dispatch(initTableDefinitions(collectionData.id, tableDefinitions, tablesFilters, tableGlobalFilters));
             resetNodeAliases(false, collectionData.nodeAliases);
         });
-    }, [studyUuid, dispatch, resetNodeAliases, workspaceUuid]);
+    }, [studyUuid, dispatch, resetNodeAliases]);
 
     // Reset the collection to the default one defined in the user profile
     const resetSpreadsheetCollection = useCallback(() => {

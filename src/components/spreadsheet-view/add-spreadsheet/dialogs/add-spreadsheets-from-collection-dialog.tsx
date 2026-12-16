@@ -22,8 +22,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
 import { useIntl } from 'react-intl';
 import { updateStudySpreadsheetConfigCollection } from 'services/study/study-config';
-import { selectActiveWorkspaceId } from 'redux/slices/workspace-selectors';
-import type { RootState } from 'redux/store';
 import { initTableDefinitions } from 'redux/actions';
 import type { UUID } from 'node:crypto';
 import { ModificationDialog } from 'components/dialogs/commons/modificationDialog';
@@ -54,7 +52,6 @@ export default function AddSpreadsheetsFromCollectionDialog({ open }: Readonly<D
     const [collectionToImport, setCollectionToImport] = useState<SpreadsheetCollectionForm>();
 
     const tablesDefinitions = useSelector((state: AppState) => state.tables.definitions);
-    const workspaceUuid = useSelector((state: RootState) => selectActiveWorkspaceId(state));
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
 
     const formSchema = getSpreadsheetCollectionFormSchema();
@@ -89,8 +86,7 @@ export default function AddSpreadsheetsFromCollectionDialog({ open }: Readonly<D
                             tableDefinitions,
                             tablesFilters,
                             tableGlobalFilters,
-                            tablesSorts,
-                            workspaceUuid
+                            tablesSorts
                         )
                     );
                 })
@@ -102,7 +98,7 @@ export default function AddSpreadsheetsFromCollectionDialog({ open }: Readonly<D
             setConfirmationDialogOpen(false);
             open.setFalse();
         },
-        [studyUuid, dispatch, open, snackError, resetNodeAliases, workspaceUuid]
+        [studyUuid, dispatch, open, snackError, resetNodeAliases]
     );
 
     const onSubmit = useCallback(

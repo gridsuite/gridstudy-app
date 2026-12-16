@@ -22,8 +22,6 @@ import {
     initialEmptySpreadsheetForm,
     SPREADSHEET_NAME,
 } from './add-spreadsheet-form';
-import { selectActiveWorkspaceId } from 'redux/slices/workspace-selectors';
-import type { RootState } from 'redux/store';
 import { addNewSpreadsheet } from './add-spreadsheet-utils';
 import { ColumnDefinitionDto, SpreadsheetEquipmentType } from '../../types/spreadsheet.type';
 import { v4 as uuid4 } from 'uuid';
@@ -55,7 +53,6 @@ const DEFAULT_ID_COLUMN = {
  */
 export default function AddEmptySpreadsheetDialog({ open }: Readonly<AddEmptySpreadsheetDialogProps>) {
     const dispatch = useDispatch();
-    const workspaceUuid = useSelector((state: RootState) => selectActiveWorkspaceId(state));
     const { snackError } = useSnackMessage();
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
 
@@ -92,10 +89,9 @@ export default function AddEmptySpreadsheetDialog({ open }: Readonly<AddEmptySpr
                 dispatch,
                 snackError,
                 open,
-                workspaceUuid,
             });
         },
-        [tablesDefinitions.length, studyUuid, spreadsheetsCollectionUuid, dispatch, snackError, open, workspaceUuid]
+        [tablesDefinitions.length, studyUuid, spreadsheetsCollectionUuid, dispatch, snackError, open]
     );
 
     return (
