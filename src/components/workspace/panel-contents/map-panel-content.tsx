@@ -46,6 +46,7 @@ export const MapPanelContent = ({ panelId, studyUuid, currentRootNetworkUuid, cu
                     currentNode={currentNode}
                     currentRootNetworkUuid={currentRootNetworkUuid}
                     triggerMapResizeOnChange={triggerMapResize}
+                    panelId={panelId}
                 />
             </SnackbarProvider>
         </Box>
