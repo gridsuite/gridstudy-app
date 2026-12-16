@@ -29,7 +29,7 @@ import {
     EQUIPMENT_TYPES,
 } from '@powsybl/network-viewer';
 import { type Color } from '@deck.gl/core';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MapEquipment as BaseEquipment } from '../menus/base-equipment-menu';
 import VoltageLevelChoice from '../voltage-level-choice';
 import NominalVoltageFilter, { type NominalVoltageFilterProps } from './nominal-voltage-filter';
@@ -94,6 +94,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import AlertCustomMessageNode from '../utils/alert-custom-message-node';
 import { cardStyles } from '../grid-layout/cards/card-styles';
+import { getMapPanelLocalState, saveMapPanelLocalState } from '../../redux/session-storage/workspace-local-storage';
+import { selectActiveWorkspaceId, selectPanel } from '../../redux/slices/workspace-selectors';
+import { store } from '../../redux/store';
 setWorkerUrl(workerUrl);
 
 const LABELS_ZOOM_THRESHOLD = 9;
@@ -152,6 +155,7 @@ type NetworkMapPanelProps = {
     currentNode: CurrentTreeNode;
     currentRootNetworkUuid: UUID;
     triggerMapResizeOnChange?: any[];
+    panelId: UUID;
 };
 
 export const NetworkMapPanel = memo(function NetworkMapPanel({
@@ -159,6 +163,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
     currentNode,
     currentRootNetworkUuid,
     triggerMapResizeOnChange,
+    panelId,
 }: NetworkMapPanelProps) {
     const networkMapRef = useRef<NetworkMapRef>(null); // hold the reference to the network map (from powsybl-network-viewer)
 
@@ -234,6 +239,7 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
     const [shouldOpenSelectionCreationPanel, setShouldOpenSelectionCreationPanel] = useState(false);
     const [nominalVoltages, setNominalVoltages] = useState<number[]>([]);
+    const workspaceId = useSelector(selectActiveWorkspaceId);
 
     const onDrawEvent = useCallback((event: DRAW_EVENT) => {
         if (event === DRAW_EVENT.CREATE) {
@@ -1098,6 +1104,33 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
         [getBaseVoltageInterval]
     );
 
+    const [initialViewPort] = useState(() => getMapPanelLocalState(studyUuid, workspaceId, panelId)?.viewport ?? null);
+
+    const saveViewPortToLocalStorage = useCallback(() => {
+        if (isInitialized) {
+            const viewState = networkMapRef.current?.getCurrentViewState();
+            if (viewState) {
+                const viewport = { x: viewState.center.lng, y: viewState.center.lat, zoom: viewState.zoom };
+                saveMapPanelLocalState(studyUuid, workspaceId, panelId, { viewport });
+            }
+        }
+    }, [isInitialized, panelId, studyUuid, workspaceId]);
+
+    useLayoutEffect(() => {
+        // Save viewport on workspace switch
+        globalThis.addEventListener('workspace:switchWorkspace', saveViewPortToLocalStorage);
+        // Save viewport on page close/refresh
+        globalThis.addEventListener('beforeunload', saveViewPortToLocalStorage);
+        return () => {
+            globalThis.removeEventListener('workspace:switchWorkspace', saveViewPortToLocalStorage);
+            globalThis.removeEventListener('beforeunload', saveViewPortToLocalStorage);
+            // Save viewport on unmount, layout effect so the map ref is still set (node not built, fetch error...), unless the panel was closed
+            if (selectPanel(store.getState(), panelId)) {
+                saveViewPortToLocalStorage();
+            }
+        };
+    }, [saveViewPortToLocalStorage, panelId]);
+
     const renderMap = () => (
         <>
             <Box
@@ -1131,6 +1164,8 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
                     lineFlowMode={lineFlowMode}
                     useName={useName}
                     visible={true}
+                    initialPosition={initialViewPort ? [initialViewPort.x, initialViewPort.y] : undefined}
+                    initialZoom={initialViewPort?.zoom}
                     enablePitchAndRotate={false}
                     disabled={disabled}
                     onSubstationClick={handleOpenVoltageLevel}

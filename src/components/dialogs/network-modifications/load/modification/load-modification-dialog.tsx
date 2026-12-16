@@ -39,7 +39,7 @@ import {
     fetchNetworkElementInfos,
 } from '../../../../../services/study/network';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
-import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
