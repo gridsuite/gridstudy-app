@@ -12,8 +12,8 @@ import {
     getConcatenatedProperties,
     snackWithFallback,
     useSnackMessage,
-    DeepNullable,
     FieldConstants,
+    DeepNullable,
     REMOVE,
     BatteryModificationDto,
     BatteryFormInfos,
@@ -157,6 +157,9 @@ export default function BatteryModificationDialog({
                     .then((value: BatteryFormInfos) => {
                         if (value) {
                             const previousReactiveCapabilityCurveTable = value?.reactiveCapabilityCurvePoints;
+                            const previousMinMaxReactiveLimits = value?.minMaxReactiveLimits;
+                            const hasPreviousReactiveLimits =
+                                !!previousMinMaxReactiveLimits || !!previousReactiveCapabilityCurveTable;
                             setBatteryToModify({
                                 ...value,
                                 reactiveCapabilityCurvePoints: previousReactiveCapabilityCurveTable,
@@ -166,13 +169,24 @@ export default function BatteryModificationDialog({
                                     ...formValues,
                                     [FieldConstants.EQUIPMENT_ID]: equipmentId,
                                     [FieldConstants.ADDITIONAL_PROPERTIES]: getConcatenatedProperties(value, getValues),
-                                    ...(!isUpdate && previousReactiveCapabilityCurveTable
+                                    ...(!isUpdate && hasPreviousReactiveLimits
                                         ? {
                                               [FieldConstants.REACTIVE_LIMITS]: {
                                                   ...formValues[FieldConstants.REACTIVE_LIMITS],
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]: 'CURVE',
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                      previousReactiveCapabilityCurveTable,
+                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]:
+                                                      previousMinMaxReactiveLimits ? 'MINMAX' : 'CURVE',
+                                                  ...(previousMinMaxReactiveLimits
+                                                      ? {
+                                                            [FieldConstants.MINIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.minQ ?? null,
+                                                            [FieldConstants.MAXIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.maxQ ?? null,
+                                                        }
+                                                      : {
+                                                            [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
+                                                                //TODO : as any temporary try to fix it later
+                                                                previousReactiveCapabilityCurveTable as any,
+                                                        }),
                                               },
                                           }
                                         : {}),
