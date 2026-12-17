@@ -39,8 +39,13 @@ export const PANEL_CONTENT_REGISTRY: Record<PanelType, PanelRenderer> = {
         </ReactFlowProvider>
     ),
 
-    [PanelType.SPREADSHEET]: ({ panelId, currentNode }) => (
-        <SpreadsheetView panelId={panelId} currentNode={currentNode} disabled={!isNodeBuilt(currentNode)} />
+    [PanelType.SPREADSHEET]: ({ panelId, studyUuid, currentNode }) => (
+        <SpreadsheetView
+            panelId={panelId}
+            studyUuid={studyUuid}
+            currentNode={currentNode}
+            disabled={!isNodeBuilt(currentNode)}
+        />
     ),
 
     [PanelType.LOGS]: ({ currentNode }) => (

@@ -55,7 +55,7 @@ import { resetMapEquipment, setMapDataLoading, setReloadMapNeeded } from '../../
 import { PanelType } from '../workspace/types/workspace.types';
 import { useWorkspacePanelActions } from '../workspace/hooks/use-workspace-panel-actions';
 import GSMapEquipments from './gs-map-equipments';
-import { Box, Button, LinearProgress, Tooltip, useTheme } from '@mui/material';
+import { Box, Button, LinearProgress, Theme, Tooltip, useTheme } from '@mui/material';
 import { deleteEquipment } from '../../services/study/network-modifications';
 import { fetchLinePositions, fetchSubstationPositions } from '../../services/study/geo-data';
 import { useMapBoxToken } from './network-map/use-mapbox-token';
@@ -92,6 +92,8 @@ import { mergeByIdKeepOrder } from 'components/utils/utils';
 import { setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import AlertCustomMessageNode from '../utils/alert-custom-message-node';
+import { cardStyles } from '../grid-layout/cards/card-styles';
 import { getMapPanelLocalState, saveMapPanelLocalState } from '../../redux/session-storage/workspace-local-storage';
 import { selectActiveWorkspaceId, selectPanel } from '../../redux/slices/workspace-selectors';
 import { store } from '../../redux/store';
@@ -137,6 +139,13 @@ const styles = {
             backgroundColor: '#f2f2f2',
         },
     },
+
+    divNodeNotBuiltOverlay: (theme: Theme) => ({
+        position: 'absolute',
+        inset: 0,
+        zIndex: 3,
+        backgroundColor: theme.palette.background.paper,
+    }),
 } as const satisfies MuiStyles;
 
 const NODE_CHANGED_ERROR = 'Node has changed or is not built anymore. The Promise is rejected.';
@@ -1299,6 +1308,15 @@ export const NetworkMapPanel = memo(function NetworkMapPanel({
 
     return (
         <>
+            {disabled && (
+                <Box sx={styles.divNodeNotBuiltOverlay}>
+                    <AlertCustomMessageNode
+                        message={{ descriptor: { id: 'InvalidNode' } }}
+                        noMargin
+                        style={cardStyles.alertMessage}
+                    />
+                </Box>
+            )}
             <Box sx={styles.divTemporaryGeoDataLoading}>{basicDataReady && mapDataLoading && <LinearProgress />}</Box>
             {renderMap()}
             {!isInDrawingMode.value && (
