@@ -5,9 +5,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 import { UUID } from 'node:crypto';
-import { snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
+import { downloadFile, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { useCallback } from 'react';
-import { downloadZipFile } from '../services/utils';
 import { fetchExportNetworkFile } from '../services/study/network';
 import { useIntl } from 'react-intl';
 
@@ -30,7 +29,7 @@ export function useExportDownload() {
                     }
 
                     const blob = await response.blob();
-                    downloadZipFile(blob, filename);
+                    downloadFile(blob, filename);
                     snackSuccess({
                         messageTxt: intl.formatMessage({ id: 'export.message.succeeded' }, { fileName: filename }),
                         persist: true,
