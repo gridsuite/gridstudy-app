@@ -1167,6 +1167,7 @@ const messages_fr = {
     nadEditHide: '{voltageLevelId} masqué',
     nadEditApplyFilter: 'Filtre "{filterName}" appliqué',
     nadEditRemoveFilter: 'Filtre "{filterName}" retiré',
+    nadEditImportPosition: 'Positions importées depuis un CSV',
     addVoltageLevel: 'Ajouter un poste',
     searchVoltageLevelInNad: 'Rechercher un poste',
     exportNadPositions: 'Exporter les positions en CSV',

@@ -281,6 +281,7 @@ export const useNadDiagram = ({
                     debounceSaveNad();
                     break;
                 case NadEditType.APPLY_FILTER:
+                case NadEditType.IMPORT_POSITION:
                     // Otherwise the saved voltage levels would be drawn along with the filter
                     saveThenFetchDiagram();
                     break;

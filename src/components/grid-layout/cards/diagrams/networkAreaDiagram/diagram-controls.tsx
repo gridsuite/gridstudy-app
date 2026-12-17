@@ -11,6 +11,7 @@ import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import {
     ArrowsOutputIcon,
+    CsvPicker,
     DirectoryItemSelector,
     ElementSaveDialog,
     ElementType,
@@ -19,10 +20,15 @@ import {
     getCsvDelimiter,
     type IElementCreationDialog,
     type IElementUpdateDialog,
+    isFieldTypeOk,
     type MuiStyles,
+    TABULAR_BOOLEAN,
+    TABULAR_NUMBER,
+    transformIfFrenchNumber,
     type TreeViewFinderNodeProps,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
+import type { ParseConfig, ParseResult } from 'papaparse';
 import IconButton from '@mui/material/IconButton';
 import UploadIcon from '@mui/icons-material/Upload';
 import SaveIcon from '@mui/icons-material/Save';
@@ -38,7 +44,11 @@ import { AddLocationOutlined } from '@mui/icons-material';
 import EquipmentSearchDialog from 'components/dialogs/equipment-search-dialog';
 import TooltipIconButton from 'components/common/tooltip-icon-button';
 import { useCSVDownloader } from 'react-papaparse';
-import type { DiagramConfigPosition } from 'services/explore';
+import {
+    DIAGRAM_CONFIG_POSITION_COLUMNS,
+    DIAGRAM_CONFIG_POSITION_FIELDS,
+    DiagramConfigPosition,
+} from 'services/explore';
 import { fetchNetworkElementInfos } from 'services/study/network';
 import { EQUIPMENT_INFOS_TYPES } from 'components/utils/equipment-types';
 import VoltageLevelSearchMenu from './voltage-level-search-menu';
@@ -90,6 +100,7 @@ interface DiagramControlsProps {
     onSave?: (data: IElementCreationDialog) => void;
     onUpdate?: (data: IElementUpdateDialog) => void;
     onLoad?: (elementUuid: UUID, elementType: ElementType, elementName: string) => void;
+    onImportPositions?: (positions: DiagramConfigPosition[]) => void;
     getPositions: () => DiagramConfigPosition[];
     panelTitle?: string;
     isEditNadMode: boolean;
@@ -111,6 +122,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     onSave,
     onUpdate,
     onLoad,
+    onImportPositions,
     getPositions,
     panelTitle,
     isEditNadMode,
@@ -148,6 +160,20 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const language = useSelector((state: AppState) => state.computedLanguage);
     const { CSVDownloader } = useCSVDownloader();
+
+    // Only number and boolean columns are dynamically typed, the others (voltageLevelId) remain strings
+    const parseConfig = useMemo<Partial<ParseConfig<Record<string, unknown>>>>(() => {
+        const getFieldType = (field: string | number) =>
+            DIAGRAM_CONFIG_POSITION_FIELDS.find((positionField) => positionField.id === field)?.type;
+        return {
+            dynamicTyping: (field) => {
+                const type = getFieldType(field);
+                return type === TABULAR_NUMBER || type === TABULAR_BOOLEAN;
+            },
+            transform: (value, field) =>
+                getFieldType(field) === TABULAR_NUMBER ? transformIfFrenchNumber(value, language) : value,
+        };
+    }, [language]);
 
     const handleCloseSaveDialog = () => {
         setIsSaveDialogOpen(false);
@@ -246,7 +272,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
         setIsDialogSearchOpen(false);
     }, []);
 
-    const { snackWarning } = useSnackMessage();
+    const { snackWarning, snackError } = useSnackMessage();
 
     const onSelectionChange = useCallback(
         (equipment: EquipmentInfos) => {
@@ -275,6 +301,42 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
         },
         [handleCloseSearchDialog, currentNodeUuid, currentRootNetworkUuid, studyUuid, onEdit, snackWarning]
     );
+
+    const handleImportCsv = useCallback(
+        (results: ParseResult<Record<string, unknown>>) => {
+            for (const row of results.data) {
+                //valide csv
+                for (const field of DIAGRAM_CONFIG_POSITION_FIELDS) {
+                    const value = row[field.id];
+
+                    if (field.required && (value === undefined || value === null || value === '')) {
+                        snackError({
+                            messageId: 'DiagramConfigPositionFieldRequired',
+                            messageValues: { requiredFieldNameInError: field.id },
+                        });
+                        return;
+                    }
+                    if (!isFieldTypeOk(value, field)) {
+                        snackError({
+                            messageId: 'WrongFieldType',
+                            messageValues: {
+                                field: field.id,
+                                type: intl.formatMessage({ id: `fieldType.${field.type}` }),
+                            },
+                        });
+                        return;
+                    }
+                }
+            }
+            // Columns outside of the position fields are dropped
+            const positions = results.data.map((row) =>
+                Object.fromEntries(DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => [field.id, row[field.id]]))
+            ) as unknown as DiagramConfigPosition[];
+            onImportPositions?.(positions);
+        },
+        [intl, onImportPositions, snackError]
+    );
+
     function renderSearchEquipment() {
         if (!currentRootNetworkUuid || !currentNodeUuid) {
             return;
@@ -374,6 +436,15 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     >
                         <UploadIcon sx={styles.icon} />
                     </TooltipIconButton>
+                    <CsvPicker<Record<string, unknown>>
+                        label="UploadCSV"
+                        requiredColumns={DIAGRAM_CONFIG_POSITION_COLUMNS}
+                        language={language}
+                        parseConfig={parseConfig}
+                        onFileChange={() => {}}
+                        onFileError={() => {}}
+                        onComplete={handleImportCsv}
+                    />
                     <Tooltip title={<FormattedMessage id={'exportNadPositions'} />}>
                         <span>
                             <CSVDownloader

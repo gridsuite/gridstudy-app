@@ -1151,6 +1151,7 @@ const messages_en = {
     nadEditHide: '{voltageLevelId} hidden',
     nadEditApplyFilter: 'Filter "{filterName}" applied',
     nadEditRemoveFilter: 'Filter "{filterName}" removed',
+    nadEditImportPosition: 'Positions imported from CSV',
     addVoltageLevel: 'Add a voltage level',
     searchVoltageLevelInNad: 'Search voltage level',
     exportNadPositions: 'Export positions as CSV',
