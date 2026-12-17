@@ -13,6 +13,7 @@ import {
     snackWithFallback,
     useSnackMessage,
     FieldConstants,
+    DeepNullable,
     REMOVE,
     BatteryModificationDto,
     BatteryFormInfos,
@@ -44,7 +45,6 @@ import { EquipmentModificationDialogProps } from '../../../../graph/menus/networ
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import { WithModificationId } from 'services/network-modification-types';
 import { fetchVoltageLevelEquipments } from '../../../../../services/study/network-map';
-import type { DeepNullable } from 'types/deep-nullable.type';
 
 interface BatteryModificationDtoWithId extends BatteryModificationDto, WithModificationId {}
 
