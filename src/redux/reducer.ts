@@ -528,6 +528,7 @@ const initialState: AppState = {
     spreadsheetOptionalLoadingParameters: {
         [SpreadsheetEquipmentType.BRANCH]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.LINE]: {
             operationalLimitsGroups: false,
@@ -535,16 +536,27 @@ const initialState: AppState = {
         },
         [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.GENERATOR]: {
             regulatingTerminal: false,
             bus: false,
         },
-        [SpreadsheetEquipmentType.BUS]: {
-            networkComponents: false,
-        },
         [SpreadsheetEquipmentType.BATTERY]: {
             regulatingTerminal: false,
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.LOAD]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUSBAR_SECTION]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUS]: {
+            networkComponents: false,
         },
     },
     networkVisualizationsParameters: null,
