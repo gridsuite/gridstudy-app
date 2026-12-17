@@ -81,6 +81,7 @@ import VoltageLevelModificationDialog from 'components/dialogs/network-modificat
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { setHighlightModification } from '../../../../redux/actions';
@@ -1037,6 +1038,18 @@ const NetworkModificationNodeEditor = () => {
         });
     }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, studyUuid]);
 
+    const isCopyDisabled = selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || isRootNode;
+    const modificationsTableRef = useHotkeys<HTMLDivElement>('ctrl+c', doCopyModifications, {
+        enabled: !isCopyDisabled,
+        enableOnFormTags: ['input'],
+        ignoreEventWhen: ({ target }) =>
+            // inputs are ignored except when this is a checkbox ie what the user will click before copying
+            (target instanceof HTMLInputElement && target.type !== 'checkbox') ||
+            // if some texte is selected, the text is copied, not the modifications
+            Boolean(window.getSelection()?.toString()),
+        preventDefault: true,
+    });
+
     const doPasteModifications = useCallback(() => {
         if (!copyInfos || !studyUuid || !currentNode?.id) {
             return;
@@ -1324,7 +1337,11 @@ const NetworkModificationNodeEditor = () => {
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <>
+        <Box
+            ref={modificationsTableRef}
+            tabIndex={-1}
+            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
+        >
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
                 {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
@@ -1434,12 +1451,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCopyModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                isRootNode
-                            }
+                            disabled={isCopyDisabled}
                             data-testid="CopyModification"
                         >
                             <ContentCopyIcon />
@@ -1524,7 +1536,7 @@ const NetworkModificationNodeEditor = () => {
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </>
+        </Box>
     );
 };
 
