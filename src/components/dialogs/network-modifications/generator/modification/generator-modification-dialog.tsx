@@ -13,7 +13,6 @@ import {
     getConcatenatedProperties,
     snackWithFallback,
     useSnackMessage,
-    DeepNullable,
     FieldConstants,
     REMOVE,
     GeneratorModificationDto,
@@ -189,7 +188,7 @@ export default function GeneratorModificationDialog({
                                                         }
                                                       : {
                                                             [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                                previousReactiveCapabilityCurveTable,
+                                                                previousReactiveCapabilityCurveTable as any,
                                                         }),
                                               },
                                           }
