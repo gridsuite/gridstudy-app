@@ -34,6 +34,7 @@ import {
     type OnBreakerCallbackType,
     type OnNextVoltageCallbackType,
     SingleLineDiagramViewer,
+    SldNavigationMode,
     SLDMetadata,
 } from '@powsybl/network-viewer';
 import { isNodeReadOnly } from '../../../../graph/util/model-functions';
@@ -438,7 +439,9 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
                 theme.palette.background.paper,
 
                 // Toggle popover
-                handleTogglePopover
+                handleTogglePopover,
+
+                SldNavigationMode.ARROW_AND_LABEL
             );
 
             // Rotate clicked switch while waiting for updated sld data
