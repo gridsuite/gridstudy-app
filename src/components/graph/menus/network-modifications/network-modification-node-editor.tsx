@@ -49,6 +49,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Divider, Toolbar, Tooltip } from '@mui/material';
 import IconButton from '@mui/material/IconButton';
+import { useForkRef } from '@mui/material/utils';
 
 import BatteryCreationDialog from 'components/dialogs/network-modifications/battery/creation/battery-creation-dialog';
 import BatteryModificationDialog from 'components/dialogs/network-modifications/battery/modification/battery-modification-dialog';
@@ -81,6 +82,7 @@ import VoltageLevelModificationDialog from 'components/dialogs/network-modificat
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { setHighlightModification } from '../../../../redux/actions';
@@ -160,6 +162,25 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
         return false;
     }
     return !nonEditableModificationTypes.has(modif.type);
+};
+
+// inputs are ignored except when this is a checkbox ie what the user will click before copying
+const isTextInput = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'checkbox';
+
+const clipboardHotkeyOptions: HotkeyOptions = {
+    enableOnFormTags: ['input'],
+    ignoreEventWhen: ({ target, repeat }) =>
+        // a held key must not trigger several server requests
+        repeat ||
+        isTextInput(target) ||
+        // if some text is selected, the text is copied/cut, not the modifications
+        Boolean(window.getSelection()?.toString()),
+    preventDefault: true,
+};
+
+const pasteHotkeyOptions: HotkeyOptions = {
+    ...clipboardHotkeyOptions,
+    ignoreEventWhen: ({ target, repeat }) => repeat || isTextInput(target),
 };
 
 const NetworkModificationNodeEditor = () => {
@@ -1074,6 +1095,27 @@ const NetworkModificationNodeEditor = () => {
         snackPasteForbiddenByShared,
     ]);
 
+    const isCopyDisabled = selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || isRootNode;
+    const isCutDisabled = isCopyDisabled || !currentNode || selectionContainsLockedModification;
+    const hasModificationsToPaste =
+        networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
+    const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
+
+    // mod = cmd on macOS, ctrl elsewhere
+    const copyRef = useHotkeys<HTMLDivElement>('mod+c', doCopyModifications, {
+        ...clipboardHotkeyOptions,
+        enabled: !isCopyDisabled,
+    });
+    const cutRef = useHotkeys<HTMLDivElement>('mod+x', doCutModifications, {
+        ...clipboardHotkeyOptions,
+        enabled: !isCutDisabled,
+    });
+    const pasteRef = useHotkeys<HTMLDivElement>('mod+v', doPasteModifications, {
+        ...pasteHotkeyOptions,
+        enabled: !isPasteDisabled,
+    });
+    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef);
+
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
             setModificationToEdit(modificationToEdit);
@@ -1276,10 +1318,6 @@ const NetworkModificationNodeEditor = () => {
         setIsDragging(false);
     }, []);
 
-    const isPasteButtonDisabled = useMemo(() => {
-        return networkModificationsToCopy.length <= 0 || isEditBlocked || mapDataLoading || !currentNode;
-    }, [networkModificationsToCopy.length, isEditBlocked, mapDataLoading, currentNode]);
-
     const isRestoreButtonDisabled = useMemo(() => {
         return modificationsToRestore.length === 0 || isEditBlocked;
     }, [modificationsToRestore.length, isEditBlocked]);
@@ -1324,7 +1362,11 @@ const NetworkModificationNodeEditor = () => {
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <>
+        <Box
+            ref={modificationsTableRef}
+            tabIndex={-1}
+            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
+        >
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
                 {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
@@ -1415,14 +1457,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCutModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                !currentNode ||
-                                isRootNode ||
-                                selectionContainsLockedModification
-                            }
+                            disabled={isCutDisabled}
                             data-testid="CutModification"
                         >
                             <ContentCutIcon />
@@ -1434,12 +1469,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCopyModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                isRootNode
-                            }
+                            disabled={isCopyDisabled}
                             data-testid="CopyModification"
                         >
                             <ContentCopyIcon />
@@ -1449,7 +1479,7 @@ const NetworkModificationNodeEditor = () => {
                 <Tooltip
                     title={
                         <FormattedMessage
-                            id={isPasteButtonDisabled ? 'paste' : 'NbModificationToPaste'}
+                            id={hasModificationsToPaste ? 'NbModificationToPaste' : 'paste'}
                             values={{
                                 nb: networkModificationsToCopy.length,
                                 several: networkModificationsToCopy.length > 1 ? 's' : '',
@@ -1461,7 +1491,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doPasteModifications}
                             size={'small'}
-                            disabled={isPasteButtonDisabled || isRootNode || selectionContainsLockedModification}
+                            disabled={isPasteDisabled}
                             data-testid="PasteModification"
                         >
                             <ContentPasteIcon />
@@ -1524,7 +1554,7 @@ const NetworkModificationNodeEditor = () => {
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </>
+        </Box>
     );
 };
 
