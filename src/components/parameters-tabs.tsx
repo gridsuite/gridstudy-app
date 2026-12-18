@@ -43,7 +43,6 @@ import {
     LoadFlowParametersInline,
     NetworkVisualizationParametersInline,
     PARAM_DEVELOPER_MODE,
-    PARAM_LANGUAGE,
     ParameterLayoutProvider,
     PccMinParametersInLine,
     RunningStatus,
@@ -122,7 +121,6 @@ const ParametersTabs: FunctionComponent = () => {
     const [isLeavingPopupOpen, setIsLeavingPopupOpen] = useState<boolean>(false);
 
     const [isDeveloperMode] = useParameterState(PARAM_DEVELOPER_MODE);
-    const [languageLocal] = useParameterState(PARAM_LANGUAGE);
 
     const securityAnalysisAvailability = useOptionalServiceStatus(OptionalServicesNames.SecurityAnalysis);
     const sensitivityAnalysisAvailability = useOptionalServiceStatus(OptionalServicesNames.SensitivityAnalysis);
@@ -358,7 +356,6 @@ const ParametersTabs: FunctionComponent = () => {
                 return (
                     <LoadFlowParametersInline
                         studyUuid={studyUuid}
-                        language={languageLocal}
                         parametersBackend={loadFlowParametersBackend}
                         setHaveDirtyFields={setDirtyFields}
                         isDeveloperMode={isDeveloperMode}
@@ -474,7 +471,6 @@ const ParametersTabs: FunctionComponent = () => {
     }, [
         tabValue,
         studyUuid,
-        languageLocal,
         loadFlowParametersBackend,
         setDirtyFields,
         isDeveloperMode,
