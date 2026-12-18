@@ -441,7 +441,7 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
                 // Toggle popover
                 handleTogglePopover,
 
-                SldNavigationMode.ARROW_AND_LABEL
+                SldNavigationMode.LABEL
             );
 
             // Rotate clicked switch while waiting for updated sld data
