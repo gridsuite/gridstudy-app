@@ -5,8 +5,16 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+import type { UUID } from 'node:crypto';
+
 export const directoriesNotificationType = {
-    DELETE_DIRECTORY: 'DELETE_DIRECTORY',
-    ADD_DIRECTORY: 'ADD_DIRECTORY',
     UPDATE_DIRECTORY: 'UPDATE_DIRECTORY',
 };
+
+/**
+ * Directories updated by an operation, as notified: those whose content changed, and the root directories which
+ * themselves changed.
+ */
+export function getNotifiedDirectoryUuids(headers: Record<string, string | undefined>): UUID[] {
+    return [...JSON.parse(headers.directoryUuids ?? '[]'), ...JSON.parse(headers.changedRoots ?? '[]')];
+}
