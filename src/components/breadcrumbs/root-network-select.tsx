@@ -8,7 +8,7 @@
 import { Box, MenuItem, Select } from '@mui/material';
 import type { UUID } from 'node:crypto';
 import { RemoveRedEye, VisibilityOff } from '@mui/icons-material';
-import { RootNetworkMetadata } from '../graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from '../graph/menus/network-modifications/network-modification.type';
 import { useSyncNavigationActions } from 'hooks/use-sync-navigation-actions';
 import { mergeSx, type MuiStyles } from '@gridsuite/commons-ui';
 

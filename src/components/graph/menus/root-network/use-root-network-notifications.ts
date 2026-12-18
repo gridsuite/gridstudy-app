@@ -10,13 +10,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
 import {
     NotificationsUrlKeys,
+    parseError,
     snackWithFallback,
     useNotificationsListener,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { fetchRootNetworks } from 'services/root-network';
 import { setMonoRootStudy, setRootNetworks } from 'redux/actions';
-import { RootNetworkMetadata } from '../network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from '../network-modifications/network-modification.type';
 import {
     isRootNetworkDeletionStartedNotification,
     isRootNetworksUpdatedNotification,
@@ -65,11 +66,11 @@ export const useRootNetworkNotifications = () => {
             if (eventData && isRootNetworkUpdateFailedNotification(eventData)) {
                 doFetchRootNetworks();
                 const errorMessage = eventData.headers.error;
-                snackError({
-                    messageTxt: errorMessage,
-                    messageId: errorMessage ? undefined : 'importCaseFailure',
-                    headerId: 'createRootNetworksError',
-                });
+                if (errorMessage) {
+                    snackWithFallback(snackError, parseError(errorMessage), { headerId: 'createRootNetworksError' });
+                } else {
+                    snackError({ messageId: 'importCaseFailure', headerId: 'createRootNetworksError' });
+                }
             }
         },
         [doFetchRootNetworks, snackError]
