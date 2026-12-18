@@ -129,7 +129,6 @@ interface TablesState {
     uuid: UUID | null;
     definitions: SpreadsheetTabDefinition[];
     activeTabUuid: UUID | null;
-    addedTable: UUID | null; // to track the last added table for setting the focus on it
 }
 
 export type SpreadsheetNetworkState = {
