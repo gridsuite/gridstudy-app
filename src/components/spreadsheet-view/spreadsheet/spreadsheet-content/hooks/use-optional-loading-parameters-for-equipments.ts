@@ -45,6 +45,7 @@ export function useOptionalLoadingParametersForEquipments() {
         remoteBatteryRegTerm,
         remoteBatteryBus,
         remoteLoadBus,
+        remoteShuntBus,
         remoteSvcBus,
         remoteBusbarSectionBus,
         remoteBusNetworkComponents,
@@ -60,6 +61,7 @@ export function useOptionalLoadingParametersForEquipments() {
     const [batteryRegTerm, setBatteryRegTerm] = useState<boolean>(remoteBatteryRegTerm);
     const [batteryBus, setBatteryBus] = useState<boolean>(remoteBatteryBus);
     const [loadBus, setLoadBus] = useState<boolean>(remoteLoadBus);
+    const [shuntBus, setShuntBus] = useState<boolean>(remoteShuntBus);
     const [svcBus, setSvcBus] = useState<boolean>(remoteSvcBus);
     const [busbarSectionBus, setBusbarSectionBus] = useState<boolean>(remoteBusbarSectionBus);
     const [busNetworkComponents, setBusNetworkComponents] = useState<boolean>(remoteBusNetworkComponents);
@@ -99,6 +101,7 @@ export function useOptionalLoadingParametersForEquipments() {
         updateOptional(SpreadsheetEquipmentType.BATTERY, batteryRegTerm, remoteBatteryRegTerm);
         updateOptional(SpreadsheetEquipmentType.BATTERY, batteryBus, remoteBatteryBus);
         updateOptional(SpreadsheetEquipmentType.LOAD, loadBus, remoteLoadBus);
+        updateOptional(SpreadsheetEquipmentType.SHUNT_COMPENSATOR, shuntBus, remoteShuntBus);
         updateOptional(SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR, svcBus, remoteSvcBus);
         updateOptional(SpreadsheetEquipmentType.BUSBAR_SECTION, busbarSectionBus, remoteBusbarSectionBus);
         updateOptional(SpreadsheetEquipmentType.BUS, busNetworkComponents, remoteBusNetworkComponents);
@@ -113,6 +116,7 @@ export function useOptionalLoadingParametersForEquipments() {
         setBatteryRegTerm(remoteBatteryRegTerm);
         setBatteryBus(remoteBatteryBus);
         setLoadBus(remoteLoadBus);
+        setShuntBus(remoteShuntBus);
         setSvcBus(remoteSvcBus);
         setBusbarSectionBus(remoteBusbarSectionBus);
         setBusNetworkComponents(remoteBusNetworkComponents);
@@ -139,9 +143,11 @@ export function useOptionalLoadingParametersForEquipments() {
         remoteLineOlg,
         remoteLineBus,
         remoteLoadBus,
+        remoteShuntBus,
         remoteSvcBus,
         remoteTwtOlg,
         remoteTwtBus,
+        shuntBus,
         svcBus,
         twtOlg,
         twtBus,

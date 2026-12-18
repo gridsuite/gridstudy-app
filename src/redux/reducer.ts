@@ -549,6 +549,9 @@ const initialState: AppState = {
         [SpreadsheetEquipmentType.LOAD]: {
             bus: false,
         },
+        [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: {
+            bus: false,
+        },
         [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: {
             bus: false,
         },

@@ -63,6 +63,7 @@ export const OPTIONAL_LOADING_OPTIONS: Record<OptionalLoadingEquipmentType, Part
     [SpreadsheetEquipmentType.GENERATOR]: [REGULATING_TERMINAL_OPTION, INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.BATTERY]: [REGULATING_TERMINAL_OPTION, INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.LOAD]: [INJECTION_BUS_OPTION],
+    [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: [INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: [INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.BUSBAR_SECTION]: [INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.BUS]: [NETWORK_COMPONENTS_OPTION],

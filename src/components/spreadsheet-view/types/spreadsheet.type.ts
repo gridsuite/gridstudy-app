@@ -137,6 +137,7 @@ export type SpreadsheetOptionalLoadingParameters = {
     [SpreadsheetEquipmentType.GENERATOR]: RegulatingEquipmentOptionalLoadingParameters;
     [SpreadsheetEquipmentType.BATTERY]: RegulatingEquipmentOptionalLoadingParameters;
     [SpreadsheetEquipmentType.LOAD]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: BusOptionalLoadingParameters;
     [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: BusOptionalLoadingParameters;
     [SpreadsheetEquipmentType.BUSBAR_SECTION]: BusOptionalLoadingParameters;
     [SpreadsheetEquipmentType.BUS]: {

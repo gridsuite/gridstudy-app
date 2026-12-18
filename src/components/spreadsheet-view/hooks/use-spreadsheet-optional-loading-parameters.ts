@@ -52,6 +52,10 @@ export function useSpreadsheetOptionalLoadingParameters() {
     const remoteLoadBus = useSelector(
         (state: AppState) => state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.LOAD]?.bus ?? false
     );
+    const remoteShuntBus = useSelector(
+        (state: AppState) =>
+            state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.SHUNT_COMPENSATOR]?.bus ?? false
+    );
     const remoteSvcBus = useSelector(
         (state: AppState) =>
             state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]?.bus ?? false
@@ -77,6 +81,7 @@ export function useSpreadsheetOptionalLoadingParameters() {
         remoteBatteryRegTerm,
         remoteBatteryBus,
         remoteLoadBus,
+        remoteShuntBus,
         remoteSvcBus,
         remoteBusbarSectionBus,
         remoteBusNetworkComponents,
