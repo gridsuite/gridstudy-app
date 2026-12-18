@@ -453,12 +453,26 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
             // We keep a reference of the diagram viewer to get its viewbox for the next render.
             diagramViewerRef.current = diagramViewer;
+
+            if (import.meta.env.DEV) {
+                // Dev only: displays the zoom factor given by svg.js, written directly in the DOM to avoid a re-render on each zoom
+                const svgDraw = diagramViewer.svgDraw;
+                const updateDevZoom = () => {
+                    if (devZoomRef.current && svgDraw) {
+                        devZoomRef.current.textContent = `Zoom: ${svgDraw.zoom().toFixed(3)}`;
+                    }
+                };
+                updateDevZoom();
+                svgDraw?.on('zoom', updateDevZoom);
+            }
         } else if (!svg && svgRef.current) {
             // Empty diagram: the previous one is cleared
             svgRef.current.replaceChildren();
             diagramViewerRef.current = null;
         }
     }, [svg, svgMetadata, nadPanelId, loadingState]);
+
+    const devZoomRef = useRef<HTMLSpanElement>(null);
 
     const closeMenu = () => {
         setMenuAnchorPosition(null);
@@ -542,6 +556,23 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                     hiddenInfosSx
                 )}
             />
+            {import.meta.env.DEV && (
+                <Box
+                    component="span"
+                    ref={devZoomRef}
+                    sx={{
+                        fontSize: '0.75rem',
+                        position: 'absolute',
+                        bottom: 4,
+                        left: 4,
+                        px: 0.5,
+                        borderRadius: 1,
+                        bgcolor: 'background.paper',
+                        opacity: 0.8,
+                        pointerEvents: 'none',
+                    }}
+                />
+            )}
             {!svg && !loadingState && (
                 <Box sx={styles.emptyDiagram}>
                     {isFilterDeleted ? (
