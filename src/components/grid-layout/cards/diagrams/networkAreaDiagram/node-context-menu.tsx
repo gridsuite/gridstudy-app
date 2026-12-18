@@ -14,12 +14,15 @@ import { AddLocationOutlined } from '@mui/icons-material';
 
 const styles = {
     menu: {
-        width: 'auto',
-        maxHeight: 'auto',
+        minWidth: '300px',
+        maxHeight: '800px',
+        overflowY: 'visible',
     },
     customMenuItem: {
-        paddingTop: '1px',
-        paddingBottom: '1px',
+        // NestedMenu item manages only label prop of string type
+        // It fix paddings itself then we must force this padding
+        // to justify menu items texts
+        paddingLeft: '12px',
     },
 } as const satisfies MuiStyles;
 
