@@ -184,8 +184,7 @@ export default function BatteryModificationDialog({
                                                         }
                                                       : {
                                                             [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                                //TODO : as any temporary try to fix it later
-                                                                previousReactiveCapabilityCurveTable as any,
+                                                                previousReactiveCapabilityCurveTable,
                                                         }),
                                               },
                                           }
