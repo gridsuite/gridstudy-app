@@ -6,7 +6,6 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import Menu from '@mui/material/Menu';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -20,15 +19,16 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useIntl } from 'react-intl';
 import { useNameOrId } from '../utils/equipmentInfosHandler';
 import {
+    BaseUiMenu,
     CustomMenuItem,
     type EquipmentInfos,
     EquipmentType,
     type ExtendedEquipmentType,
     type MuiStyles,
     OperatingStatus,
+    PARAM_DEVELOPER_MODE,
     snackWithFallback,
     useSnackMessage,
-    PARAM_DEVELOPER_MODE,
 } from '@gridsuite/commons-ui';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
 import { BRANCH_SIDE } from '../network/constants';
@@ -182,10 +182,9 @@ const withOperatingStatusMenu =
 
         return (
             equipmentType && (
-                <Menu
+                <BaseUiMenu
                     anchorReference="anchorPosition"
                     anchorPosition={position ? { top: position[1], left: position[0] } : undefined}
-                    id="operating-status-menu"
                     open={true}
                     onClose={handleClose}
                 >
@@ -389,7 +388,7 @@ const withOperatingStatusMenu =
                             />
                         </CustomMenuItem>
                     )}
-                </Menu>
+                </BaseUiMenu>
             )
         );
     };

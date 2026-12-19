@@ -6,8 +6,8 @@
  */
 
 import React from 'react';
-import { Menu, Typography, ListItemIcon, ListItemText } from '@mui/material';
-import { CustomMenuItem, type MuiStyles } from '@gridsuite/commons-ui';
+import { ListItemIcon, ListItemText, Typography } from '@mui/material';
+import { BaseUiMenu, CustomMenuItem, type MuiStyles } from '@gridsuite/commons-ui';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useIntl } from 'react-intl';
 import { AddLocationOutlined } from '@mui/icons-material';
@@ -64,7 +64,7 @@ const NodeContextMenu: React.FC<ContextMenuProps> = ({
     };
 
     return (
-        <Menu
+        <BaseUiMenu
             open={open}
             onClose={onClose}
             anchorReference="anchorPosition"
@@ -85,7 +85,7 @@ const NodeContextMenu: React.FC<ContextMenuProps> = ({
                 </ListItemIcon>
                 <ListItemText primary={<Typography noWrap>{intl.formatMessage({ id: 'hide' })}</Typography>} />
             </CustomMenuItem>
-        </Menu>
+        </BaseUiMenu>
     );
 };
 

@@ -6,11 +6,11 @@
  */
 
 import { useCallback } from 'react';
-import Menu from '@mui/material/Menu';
 import { getEventType } from '../dialogs/dynamicsimulation/event/model/event.model';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
 import DynamicSimulationEventMenuItem from './dynamic-simulation/dynamic-simulation-event-menu-item';
 import {
+    BaseUiMenu,
     type EquipmentType,
     type ExtendedEquipmentType,
     type MuiStyles,
@@ -33,7 +33,7 @@ const withEquipmentMenu =
         BaseMenu: React.ComponentType<BaseEquipmentMenuProps>,
         equipmentType: EquipmentType,
         equipmentSubtype: ExtendedEquipmentType | null,
-        menuId: string
+        _menuId: string | undefined // Base Ui does not use id for menu
     ) =>
     ({
         equipment,
@@ -61,14 +61,13 @@ const withEquipmentMenu =
         return (
             equipment &&
             position && (
-                <Menu
+                <BaseUiMenu
                     sx={styles.menu}
                     anchorReference="anchorPosition"
                     anchorPosition={{
                         top: position[1],
                         left: position[0],
                     }}
-                    id={menuId}
                     open={true}
                     onClose={handleClose}
                 >
@@ -88,7 +87,7 @@ const withEquipmentMenu =
                             disabled={!canModifyEquipment}
                         />
                     )}
-                </Menu>
+                </BaseUiMenu>
             )
         );
     };

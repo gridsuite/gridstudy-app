@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { ListItemIcon, ListItemText, Menu, Typography } from '@mui/material';
+import { ListItemIcon, ListItemText, Typography } from '@mui/material';
 import BoltIcon from '@mui/icons-material/Bolt';
 import { FormattedMessage } from 'react-intl';
 import { FunctionComponent, MouseEvent as ReactMouseEvent, useCallback, useEffect, useState } from 'react';
@@ -20,6 +20,7 @@ import { OptionalServicesNames, OptionalServicesStatus } from '../utils/optional
 import OfflineBoltOutlinedIcon from '@mui/icons-material/OfflineBoltOutlined';
 import { tripEquipment } from '../../services/study/network-modifications';
 import {
+    BaseUiMenu,
     ComputingType,
     CustomMenuItem,
     EquipmentType,
@@ -52,12 +53,6 @@ const styles = {
         minWidth: '300px',
         maxHeight: '800px',
         overflowY: 'visible',
-    },
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
     },
 } as const satisfies MuiStyles;
 
@@ -111,7 +106,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
     );
 
     const handleClickRunShortcircuitAnalysis = useCallback(
-        (event: ReactMouseEvent<HTMLLIElement>) => {
+        (event: ReactMouseEvent<HTMLElement>) => {
             onClose();
             handleRunShortcircuitAnalysis(busId, event.ctrlKey);
         },
@@ -141,7 +136,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
     }, [busId, currentNode?.id, studyUuid, onClose, setModificationInProgress, snackError]);
 
     return (
-        <Menu
+        <BaseUiMenu
             sx={styles.menu}
             open={true}
             anchorReference="anchorPosition"
@@ -157,9 +152,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
-                    sx={styles.menuItem}
                     onClick={handleClickRunShortcircuitAnalysis}
-                    selected={false}
                     disabled={
                         computationStarting ||
                         oneBusShortcircuitAnalysisState === RunningStatus.RUNNING ||
@@ -191,9 +184,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
                     />
                 )}
             <CustomMenuItem
-                sx={styles.menuItem}
                 onClick={handleClickTrip}
-                selected={false}
                 disabled={!canModifyEquipment || equipmentInfos?.operatingStatus === 'FORCED_OUTAGE'}
             >
                 <ListItemIcon>
@@ -208,6 +199,6 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
                     }
                 />
             </CustomMenuItem>
-        </Menu>
+        </BaseUiMenu>
     );
 };
