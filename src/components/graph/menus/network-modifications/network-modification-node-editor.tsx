@@ -164,7 +164,6 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
     return !nonEditableModificationTypes.has(modif.type);
 };
 
-// inputs are ignored except when this is a checkbox ie what the user will click before copying
 const isTextInput = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'checkbox';
 
 const hotkeyOptions: HotkeyOptions = {
@@ -172,8 +171,9 @@ const hotkeyOptions: HotkeyOptions = {
     ignoreEventWhen: ({ target, repeat }) =>
         // a held key must not trigger several server requests
         repeat ||
+        // inputs are ignored except when this is a checkbox ie what the user will click before cutting/copying/deleting
         isTextInput(target) ||
-        // if some text is selected, the text is copied/cut, not the modifications
+        // if some text is selected, the text is copied/cut/deleted, not the modifications
         Boolean(window.getSelection()?.toString()),
     preventDefault: true,
 };
@@ -1151,7 +1151,7 @@ const NetworkModificationNodeEditor = () => {
         networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
     const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
     const deletionDisabled =
-        selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode;
+        selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode || isRootNode;
 
     // mod = cmd on macOS, ctrl elsewhere
     const copyRef = useHotkeys<HTMLDivElement>('mod+c', doCopyModifications, {
