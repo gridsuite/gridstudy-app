@@ -20,6 +20,7 @@ export enum NadEditType {
     HIDE = 'hide',
     APPLY_FILTER = 'apply-filter',
     REMOVE_FILTER = 'remove-filter',
+    IMPORT_POSITION = 'import-position',
 }
 
 // Filter names label the edit in the history
@@ -32,7 +33,8 @@ export type NadEdit =
     | { type: NadEditType.ADD_VOLTAGE_LEVEL | NadEditType.EXPAND | NadEditType.HIDE; voltageLevelId: string }
     | { type: NadEditType.EXPAND_ALL }
     | { type: NadEditType.ADD_FROM_FILTER | NadEditType.APPLY_FILTER; filterUuid: UUID; filterName: string }
-    | { type: NadEditType.REMOVE_FILTER; filterName: string };
+    | { type: NadEditType.REMOVE_FILTER; filterName: string }
+    | { type: NadEditType.IMPORT_POSITION; positions: DiagramConfigPosition[] };
 
 // None when the edit changes nothing
 export const applyEdit = (diagram: NetworkAreaDiagram, edit: NadEdit): Partial<NetworkAreaDiagram> | undefined => {
@@ -80,5 +82,9 @@ export const applyEdit = (diagram: NetworkAreaDiagram, edit: NadEdit): Partial<N
             };
         case NadEditType.REMOVE_FILTER:
             return { filterUuid: undefined, filterName: undefined, voltageLevelIds: getShownVoltageLevelIds(diagram) };
+
+        case NadEditType.IMPORT_POSITION:
+            const imported = new Map(edit.positions.map((p) => [p.voltageLevelId, p]));
+            return { positions: positions.map((p) => imported.get(p.voltageLevelId) ?? p) };
     }
 };

@@ -7,7 +7,7 @@
 
 import { ContingencyList } from './study/contingency-list';
 import type { UUID } from 'node:crypto';
-import { backendFetch, ElementType } from '@gridsuite/commons-ui';
+import { backendFetch, ElementType, TABULAR_NUMBER, TabularField } from '@gridsuite/commons-ui';
 import { SpreadsheetCollection, SpreadsheetConfig } from 'components/spreadsheet-view/types/spreadsheet.type';
 
 const PREFIX_EXPLORE_SERVER_QUERIES = import.meta.env.VITE_API_GATEWAY + '/explore';
@@ -211,6 +211,16 @@ export interface DiagramConfigPosition {
     xLabelPosition?: number;
     yLabelPosition?: number;
 }
+
+export const DIAGRAM_CONFIG_POSITION_FIELDS: (TabularField & { id: keyof DiagramConfigPosition })[] = [
+    { id: 'voltageLevelId', required: true },
+    { id: 'xPosition', required: true, type: TABULAR_NUMBER },
+    { id: 'yPosition', required: true, type: TABULAR_NUMBER },
+    { id: 'xLabelPosition', required: true, type: TABULAR_NUMBER },
+    { id: 'yLabelPosition', required: true, type: TABULAR_NUMBER },
+];
+
+export const DIAGRAM_CONFIG_POSITION_COLUMNS = DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => field.id);
 
 export interface DiagramConfig {
     scalingFactor?: number;
