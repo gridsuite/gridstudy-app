@@ -167,7 +167,7 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
 // inputs are ignored except when this is a checkbox ie what the user will click before copying
 const isTextInput = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'checkbox';
 
-const clipboardHotkeyOptions: HotkeyOptions = {
+const hotkeyOptions: HotkeyOptions = {
     enableOnFormTags: ['input'],
     ignoreEventWhen: ({ target, repeat }) =>
         // a held key must not trigger several server requests
@@ -179,7 +179,7 @@ const clipboardHotkeyOptions: HotkeyOptions = {
 };
 
 const pasteHotkeyOptions: HotkeyOptions = {
-    ...clipboardHotkeyOptions,
+    ...hotkeyOptions,
     ignoreEventWhen: ({ target, repeat }) => repeat || isTextInput(target),
 };
 
@@ -893,28 +893,33 @@ const NetworkModificationNodeEditor = () => {
     }, []);
 
     const doStashModification = useCallback(() => {
-        const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
-        stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
-            .then(() => {
-                //if one of the deleted element was in the clipboard we invalidate the clipboard
-                if (
-                    networkModificationsToCopy.some((aCopiedModification) =>
-                        selectedModificationsUuid.includes(aCopiedModification.uuid)
-                    )
-                ) {
-                    cleanClipboard();
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
-            });
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToDelete' });
+        } else {
+            const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
+            stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
+                .then(() => {
+                    //if one of the deleted element was in the clipboard we invalidate the clipboard
+                    if (
+                        networkModificationsToCopy.some((aCopiedModification) =>
+                            selectedModificationsUuid.includes(aCopiedModification.uuid)
+                        )
+                    ) {
+                        cleanClipboard();
+                    }
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
+                });
+        }
     }, [
-        currentNode?.id,
-        selectedNetworkModifications,
+        selectionContainsLockedModification,
         snackError,
+        selectedNetworkModifications,
         studyUuid,
-        cleanClipboard,
+        currentNode?.id,
         networkModificationsToCopy,
+        cleanClipboard,
     ]);
 
     const doAssembleModificationsIntoComposite = useCallback(() => {
@@ -1145,21 +1150,27 @@ const NetworkModificationNodeEditor = () => {
     const hasModificationsToPaste =
         networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
     const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
+    const deletionDisabled =
+        selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode;
 
     // mod = cmd on macOS, ctrl elsewhere
     const copyRef = useHotkeys<HTMLDivElement>('mod+c', doCopyModifications, {
-        ...clipboardHotkeyOptions,
+        ...hotkeyOptions,
         enabled: !isCopyDisabled,
     });
     const cutRef = useHotkeys<HTMLDivElement>('mod+x', doCutModifications, {
-        ...clipboardHotkeyOptions,
+        ...hotkeyOptions,
         enabled: !isCutDisabled,
     });
     const pasteRef = useHotkeys<HTMLDivElement>('mod+v', doPasteModifications, {
         ...pasteHotkeyOptions,
         enabled: !isPasteDisabled,
     });
-    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef);
+    const deleteRef = useHotkeys<HTMLDivElement>('Delete', doStashModification, {
+        ...hotkeyOptions,
+        enabled: !deletionDisabled,
+    });
+    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
 
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
@@ -1548,14 +1559,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doStashModification}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                !currentNode ||
-                                isRootNode ||
-                                selectionContainsLockedModification
-                            }
+                            disabled={deletionDisabled}
                             data-testid="DeleteModification"
                         >
                             <DeleteIcon />

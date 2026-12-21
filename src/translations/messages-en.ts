@@ -536,6 +536,7 @@ const messages_en = {
 
     NbModificationToPaste: 'Paste {nb} modification{several} (Ctrl+V)',
     errInsufficientRightsToCut: 'Insufficient rights to cut from this location.',
+    errInsufficientRightsToDelete: 'Insufficient rights to delete.',
     networkModificationsCopied: 'Item{several} copied and placed in your clipboard.',
     networkModificationsCut: 'Item{several} cut and placed in your clipboard.',
     networkModificationsPasted: 'Item{several} successfully pasted.',
@@ -1320,7 +1321,7 @@ const messages_en = {
     CopyError: 'Copy Error',
     Copied: 'Copied',
     downloadNetworkModifications: 'Download modifications',
-    moveToTrash: 'Move to trash',
+    moveToTrash: 'Move to trash (Del)',
     visualizedRootNetwork: 'Visualized root network : {tag}',
     activateModification: 'Activate network modification',
     deactivateModification: 'Deactivate network modification',
