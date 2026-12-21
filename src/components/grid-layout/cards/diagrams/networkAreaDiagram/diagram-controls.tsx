@@ -405,7 +405,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     language={language}
                     parseConfig={parseConfig}
                     onFileChange={() => {}}
-                    onFileError={() => {}}
+                    onFileError={(error) => error && snackError({ messageTxt: error })}
                     onComplete={handleImportCsv}
                 />
             </>
