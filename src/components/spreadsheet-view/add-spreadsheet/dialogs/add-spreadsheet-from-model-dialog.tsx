@@ -26,7 +26,7 @@ import {
     SPREADSHEET_NAME,
 } from './add-spreadsheet-form';
 import { addNewSpreadsheet } from './add-spreadsheet-utils';
-import { getSpreadsheetModel } from 'services/study/study-config';
+import { getSpreadsheetModel } from 'services/study-config';
 import type { UUID } from 'node:crypto';
 import { ModificationDialog } from 'components/dialogs/commons/modificationDialog';
 import { dialogStyles } from '../styles/styles';
@@ -83,7 +83,7 @@ export default function AddSpreadsheetFromModelDialog({ open }: Readonly<AddSpre
             const tabIndex = tablesDefinitions.length;
             const tabName = formData[SPREADSHEET_NAME];
             const modelId = formData[SPREADSHEET_MODEL][0].id;
-            getSpreadsheetModel(studyUuid, modelId)
+            getSpreadsheetModel(modelId)
                 .then((selectedModel) => {
                     addNewSpreadsheet({
                         studyUuid,
