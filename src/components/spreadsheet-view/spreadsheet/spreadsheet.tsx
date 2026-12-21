@@ -21,6 +21,7 @@ import { ComputingType, TableType, useSnackMessage } from '@gridsuite/commons-ui
 import { CustomColDef } from '../../../types/custom-aggrid-types';
 import { useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
+import { useMissingOptionalFields } from '../hooks/use-missing-optional-fields';
 
 interface SpreadsheetProps {
     panelId: UUID;
@@ -39,14 +40,16 @@ export const Spreadsheet = memo(({ panelId, currentNode, tableDefinition, disabl
     const loadFlowStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.LOAD_FLOW]);
     const nodesByAlias = useSelector((state: AppState) => state.aliasedNodesValidity);
     const isSecurityNode = isSecurityModificationNode(currentNode);
+    const missingOptionalFields = useMissingOptionalFields(tableDefinition?.type);
 
     const columnsDefinitions = useMemo(
         () =>
             mapColumns(tableDefinition, snackError, {
                 currentNode: { loadFlowStatus, isSecurityNode },
                 nodesByAlias,
+                missingOptionalFields,
             }),
-        [tableDefinition, snackError, loadFlowStatus, isSecurityNode, nodesByAlias]
+        [tableDefinition, snackError, loadFlowStatus, isSecurityNode, nodesByAlias, missingOptionalFields]
     );
 
     const { isExternalFilterPresent, doesFormulaFilteringPass, isGlobalFilterPending } = useSpreadsheetGlobalFilter(
@@ -83,8 +86,8 @@ export const Spreadsheet = memo(({ panelId, currentNode, tableDefinition, disabl
 
         // Return row index column first, followed by visible columns
         // Pass the table UUID to the rowIndexColumnDefinition
-        return [rowIndexColumnDefinition(tableDefinition?.uuid || ''), ...visibleColDefs];
-    }, [columnsDefinitions, tableDefinition?.columns, tableDefinition?.uuid]);
+        return [rowIndexColumnDefinition(tableDefinition?.uuid || '', tableDefinition?.type), ...visibleColDefs];
+    }, [columnsDefinitions, tableDefinition?.columns, tableDefinition?.uuid, tableDefinition?.type]);
 
     return (
         <>

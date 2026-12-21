@@ -6,8 +6,6 @@
  */
 
 import { useCallback } from 'react';
-import { useIntl } from 'react-intl';
-import { useSnackbar } from 'notistack';
 import { ProblemDetailError, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import {
     ROOT_NETWORK_TAGS_FORBIDDEN_BY_SHARED,
@@ -27,36 +25,33 @@ const PASTE_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
     messageId: 'pasteForbiddenBySharedMessage',
 };
 
+const IMPORT_FORBIDDEN_BY_SHARED_INPUTS: ForbiddenBySharedInputs = {
+    headerId: 'importForbiddenBySharedTitle',
+    messageId: 'importForbiddenBySharedMessage',
+};
+
 /**
  * Warns when refused by unwritable shared modifications (bold title + details), reports an error otherwise.
  */
 export const useSnackForbiddenByShared = () => {
-    const intl = useIntl();
-    const { snackError } = useSnackMessage();
-    const { enqueueSnackbar } = useSnackbar();
+    const { snackError, snackWarning } = useSnackMessage();
     return useCallback(
         (error: unknown, headerId: string, forbiddenInputs?: ForbiddenBySharedInputs) => {
             if (
                 error instanceof ProblemDetailError &&
                 error.businessErrorCode === ROOT_NETWORK_TAGS_FORBIDDEN_BY_SHARED
             ) {
-                const title = intl.formatMessage({ id: forbiddenInputs?.headerId ?? headerId });
-                const message = intl.formatMessage(
-                    { id: forbiddenInputs?.messageId ?? error.businessErrorCode },
-                    error.businessErrorValues
-                );
-                enqueueSnackbar(
-                    <div>
-                        <strong>{title}</strong>
-                        <div>{message}</div>
-                    </div>,
-                    { variant: 'warning', autoHideDuration: ROOT_NETWORK_TAGS_FORBIDDEN_BY_SHARED_DURATION_MS }
-                );
+                snackWarning({
+                    headerId: forbiddenInputs?.headerId ?? headerId,
+                    messageId: forbiddenInputs?.messageId ?? error.businessErrorCode,
+                    messageValues: error.businessErrorValues,
+                    autoHideDuration: ROOT_NETWORK_TAGS_FORBIDDEN_BY_SHARED_DURATION_MS,
+                });
             } else {
                 snackWithFallback(snackError, error, { headerId });
             }
         },
-        [intl, snackError, enqueueSnackbar]
+        [snackError, snackWarning]
     );
 };
 
@@ -68,6 +63,19 @@ export const useSnackPasteForbiddenByShared = () => {
     return useCallback(
         (error: unknown, headerId: string) => {
             snackForbiddenByShared(error, headerId, PASTE_FORBIDDEN_BY_SHARED_INPUTS);
+        },
+        [snackForbiddenByShared]
+    );
+};
+
+/**
+ * Same as useSnackForbiddenByShared, with the title and the message dedicated to the import of composites.
+ */
+export const useSnackImportForbiddenByShared = () => {
+    const snackForbiddenByShared = useSnackForbiddenByShared();
+    return useCallback(
+        (error: unknown, headerId: string) => {
+            snackForbiddenByShared(error, headerId, IMPORT_FORBIDDEN_BY_SHARED_INPUTS);
         },
         [snackForbiddenByShared]
     );

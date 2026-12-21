@@ -31,6 +31,8 @@ import {
 } from '@gridsuite/commons-ui';
 import { fetchNetworkElementInfos } from '../../services/study/network';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
+import { EquipmentMenuHeader } from './equipment-menu-header';
+import { useNameOrId } from '../utils/equipmentInfosHandler';
 
 interface BusMenuProps {
     busId: string;
@@ -82,7 +84,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const canModifyEquipment = useCanModifyEquipment();
-
+    const { getNameOrId } = useNameOrId();
     useEffect(() => {
         fetchNetworkElementInfos(
             studyUuid,
@@ -149,6 +151,10 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             }}
             onClose={onClose}
         >
+            <EquipmentMenuHeader
+                label={getNameOrId(equipmentInfos ?? { id: busId })}
+                equipmentType={EquipmentType.BUSBAR_SECTION}
+            />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
                     sx={styles.menuItem}

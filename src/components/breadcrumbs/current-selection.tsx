@@ -11,7 +11,7 @@ import type { UUID } from 'node:crypto';
 import { useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
 import { CurrentTreeNode, NodeType } from '../graph/tree-node.type';
-import { RootNetworkMetadata } from '../graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from '../graph/menus/network-modifications/network-modification.type';
 import { AppState } from '../../redux/reducer.type';
 import { BlockingActivitySpinner } from 'components/node-activity/components/blocking-activity-spinner';
 import { NodeActivityChip } from 'components/node-activity/components/node-activity-chip';

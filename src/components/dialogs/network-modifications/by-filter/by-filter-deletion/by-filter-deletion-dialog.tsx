@@ -26,7 +26,7 @@ import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modi
 import { FORM_LOADING_DELAY } from 'components/network/constants';
 import { deleteEquipmentByFilter } from '../../../../../services/study/network-modifications';
 import { FetchStatus } from '../../../../../services/utils';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { UUID } from 'node:crypto';
 
 type ByFilterDeletionDialogProps = NetworkModificationDialogProps & {

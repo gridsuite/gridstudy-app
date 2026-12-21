@@ -16,7 +16,7 @@ export function fetchSpreadsheetParameters(studyUuid: UUID): Promise<Spreadsheet
 
 export function updateSpreadsheetParameters(
     studyUuid: UUID,
-    parameters: SpreadsheetOptionalLoadingParameters
+    parameters: Partial<SpreadsheetOptionalLoadingParameters>
 ): Promise<Response> {
     return backendFetch(`${getStudyUrl(studyUuid)}/spreadsheet/parameters`, {
         method: 'PUT',

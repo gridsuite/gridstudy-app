@@ -41,7 +41,7 @@ import { FetchStatus } from '../../../../../services/utils.type';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import { WithModificationId } from '../../../../../services/network-modification-types';
 import { fetchVoltageLevelEquipments } from '../../../../../services/study/network-map';
@@ -163,6 +163,9 @@ export default function GeneratorModificationDialog({
                     .then((value: GeneratorFormInfos) => {
                         if (value) {
                             const previousReactiveCapabilityCurveTable = value?.reactiveCapabilityCurvePoints;
+                            const previousMinMaxReactiveLimits = value?.minMaxReactiveLimits;
+                            const hasPreviousReactiveLimits =
+                                !!previousMinMaxReactiveLimits || !!previousReactiveCapabilityCurveTable;
 
                             setGeneratorToModify({
                                 ...value,
@@ -171,13 +174,23 @@ export default function GeneratorModificationDialog({
                             reset(
                                 (formValues) => ({
                                     ...formValues,
-                                    ...(!isUpdate && previousReactiveCapabilityCurveTable
+                                    ...(!isUpdate && hasPreviousReactiveLimits
                                         ? {
                                               [FieldConstants.REACTIVE_LIMITS]: {
                                                   ...formValues[FieldConstants.REACTIVE_LIMITS],
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]: 'CURVE',
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                      previousReactiveCapabilityCurveTable,
+                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]:
+                                                      previousMinMaxReactiveLimits ? 'MINMAX' : 'CURVE',
+                                                  ...(previousMinMaxReactiveLimits
+                                                      ? {
+                                                            [FieldConstants.MINIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.minQ ?? null,
+                                                            [FieldConstants.MAXIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.maxQ ?? null,
+                                                        }
+                                                      : {
+                                                            [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
+                                                                previousReactiveCapabilityCurveTable as any,
+                                                        }),
                                               },
                                           }
                                         : {}),

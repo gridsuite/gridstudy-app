@@ -61,7 +61,7 @@ import {
     type SpreadsheetOptionalLoadingParameters,
     type SpreadsheetTabDefinition,
 } from '../components/spreadsheet-view/types/spreadsheet.type';
-import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification.type';
 import type { NodeInsertModes, RootNetworkIndexationStatus } from 'types/notification-types';
 import { NodeAlias } from '../components/spreadsheet-view/types/node-alias.type';
 import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
@@ -135,7 +135,6 @@ export type AppActions =
     | LogsResultPaginationAction
     | ResetLogsPaginationAction
     | SetActiveSpreadsheetTabAction
-    | SetAddedSpreadsheetTabAction
     | UpdateColumnFiltersAction
     | AddGlobalFiltersAction
     | RemoveGlobalFiltersAction
@@ -1241,18 +1240,6 @@ export type SetActiveSpreadsheetTabAction = Readonly<Action<typeof SET_ACTIVE_SP
 export function setActiveSpreadsheetTab(tabUuid: UUID | null): SetActiveSpreadsheetTabAction {
     return {
         type: SET_ACTIVE_SPREADSHEET_TAB,
-        tabUuid,
-    };
-}
-
-export const SET_ADDED_SPREADSHEET_TAB = 'SET_ADDED_SPREADSHEET_TAB';
-export type SetAddedSpreadsheetTabAction = Readonly<Action<typeof SET_ADDED_SPREADSHEET_TAB>> & {
-    tabUuid: UUID | null;
-};
-
-export function setAddedSpreadsheetTab(tabUuid: UUID | null): SetAddedSpreadsheetTabAction {
-    return {
-        type: SET_ADDED_SPREADSHEET_TAB,
         tabUuid,
     };
 }

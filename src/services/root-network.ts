@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { RootNetworkInfos } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkInfos } from 'components/graph/menus/network-modifications/network-modification.type';
 import { PREFIX_STUDY_QUERIES, getStudyUrl } from './study';
 import { backendFetch, backendFetchJson } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
@@ -88,6 +88,19 @@ export function checkRootNetworkTagExistence(studyUuid: UUID, tag: string): Prom
     return backendFetch(checkRootNetworkTagExistenceUrl, { method: 'head' }).then((response) => {
         return response.status !== 204;
     });
+}
+
+export interface RestrictionsOnTags {
+    /** whether the study holds shared modifications the user cannot write on, restricting the tags */
+    restricted: boolean;
+    /** only when restricted: the only tags a new or renamed root network may be given */
+    allowedTags?: string[];
+}
+
+export function fetchRootNetworkTagsNamingRestrictions(studyUuid: UUID): Promise<RestrictionsOnTags> {
+    const namingRestrictionsUrl = getStudyUrl(studyUuid) + '/root-networks/tags-naming-restrictions';
+    console.debug(namingRestrictionsUrl);
+    return backendFetchJson(namingRestrictionsUrl);
 }
 
 export function getModifications(studyUuid: UUID, rootNetworkUuid: UUID, userInput: string) {
