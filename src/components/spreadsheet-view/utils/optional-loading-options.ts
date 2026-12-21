@@ -57,11 +57,15 @@ const NETWORK_COMPONENTS_OPTION: PartialLoadingOption = {
 };
 
 export const OPTIONAL_LOADING_OPTIONS: Record<OptionalLoadingEquipmentType, PartialLoadingOption[]> = {
-    [SpreadsheetEquipmentType.BRANCH]: [OLG_OPTION],
+    [SpreadsheetEquipmentType.BRANCH]: [OLG_OPTION, BRANCH_BUS_OPTION],
     [SpreadsheetEquipmentType.LINE]: [OLG_OPTION, BRANCH_BUS_OPTION],
-    [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: [OLG_OPTION],
+    [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: [OLG_OPTION, BRANCH_BUS_OPTION],
     [SpreadsheetEquipmentType.GENERATOR]: [REGULATING_TERMINAL_OPTION, INJECTION_BUS_OPTION],
-    [SpreadsheetEquipmentType.BATTERY]: [REGULATING_TERMINAL_OPTION],
+    [SpreadsheetEquipmentType.BATTERY]: [REGULATING_TERMINAL_OPTION, INJECTION_BUS_OPTION],
+    [SpreadsheetEquipmentType.LOAD]: [INJECTION_BUS_OPTION],
+    [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: [INJECTION_BUS_OPTION],
+    [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: [INJECTION_BUS_OPTION],
+    [SpreadsheetEquipmentType.BUSBAR_SECTION]: [INJECTION_BUS_OPTION],
     [SpreadsheetEquipmentType.BUS]: [NETWORK_COMPONENTS_OPTION],
 };
 
