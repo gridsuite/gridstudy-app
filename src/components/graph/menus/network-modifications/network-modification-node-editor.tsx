@@ -1103,9 +1103,17 @@ const NetworkModificationNodeEditor = () => {
                 sourceCompositeUuid: modification.parentCompositeUuid,
             }));
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
-                .then(() => cleanClipboard(false))
+                .then(() => {
+                    cleanClipboard(false);
+                    snackInfo({
+                        messageTxt: intl.formatMessage(
+                            { id: 'networkModificationsPasted' },
+                            { several: selectedNetworkModifications.length > 1 ? 's' : '' }
+                        ),
+                    });
+                })
                 .catch((error) => {
-                    snackPasteForbiddenByShared(error, 'errCutModificationMsg');
+                    snackPasteForbiddenByShared(error, 'errNetworkModificationsPasted');
                 });
         } else {
             copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
@@ -1118,6 +1126,9 @@ const NetworkModificationNodeEditor = () => {
         currentNode?.id,
         networkModificationsToCopy,
         cleanClipboard,
+        snackInfo,
+        intl,
+        selectedNetworkModifications.length,
         snackPasteForbiddenByShared,
     ]);
 
