@@ -12,7 +12,7 @@ import { Alert, Paper } from '@mui/material';
 import SpreadsheetTabs from './spreadsheet-tabs/spreadsheet-tabs';
 import { AppState } from '../../redux/reducer.type';
 import type { RootState } from '../../redux/store';
-import { selectPanelTargetEquipment } from '../../redux/slices/workspace-selectors';
+import { selectActiveWorkspaceId, selectPanelTargetEquipment } from '../../redux/slices/workspace-selectors';
 import { SpreadsheetCollectionDto, SpreadsheetEquipmentType } from './types/spreadsheet.type';
 import { CurrentTreeNode } from '../graph/tree-node.type';
 import type { UUID } from 'node:crypto';
@@ -24,6 +24,7 @@ import { getSpreadsheetConfigCollection, setSpreadsheetConfigCollection } from '
 import { initTableDefinitions, setActiveSpreadsheetTab } from 'redux/actions';
 import { type MuiStyles, PopupConfirmationDialog, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { processSpreadsheetsCollectionData } from './add-spreadsheet/dialogs/add-spreadsheet-utils';
+import { saveActiveSpreadsheetTab } from '../../redux/session-storage/active-spreadsheet-tab';
 
 const styles = {
     invalidNode: {
@@ -35,11 +36,17 @@ const styles = {
 
 interface SpreadsheetViewProps {
     panelId: UUID;
+    studyUuid: UUID;
     currentNode: CurrentTreeNode;
     disabled: boolean;
 }
 
-export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panelId, currentNode, disabled }) => {
+export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({
+    panelId,
+    studyUuid,
+    currentNode,
+    disabled,
+}) => {
     const dispatch = useDispatch();
     const intl = useIntl();
     const { snackError } = useSnackMessage();
@@ -48,7 +55,7 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
 
     const tablesDefinitions = useSelector((state: AppState) => state.tables.definitions);
     const activeSpreadsheetTabUuid = useSelector((state: AppState) => state.tables.activeTabUuid);
-    const studyUuid = useSelector((state: AppState) => state.studyUuid);
+    const workspaceUuid = useSelector((state: RootState) => selectActiveWorkspaceId(state));
 
     // Get target equipment from panel
     const targetEquipment = useSelector((state: RootState) => selectPanelTargetEquipment(state, panelId));
@@ -63,6 +70,13 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
         },
         [dispatch]
     );
+
+    // Persist the active spreadsheet tab in session storage
+    useEffect(() => {
+        if (workspaceUuid && studyUuid && activeSpreadsheetTabUuid) {
+            saveActiveSpreadsheetTab(studyUuid, workspaceUuid, activeSpreadsheetTabUuid);
+        }
+    }, [workspaceUuid, studyUuid, activeSpreadsheetTabUuid]);
 
     // Handle tab switching when equipment target changes
     useEffect(() => {
@@ -81,10 +95,6 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
     }, [targetEquipmentId, targetEquipmentType, tablesDefinitions, activeSpreadsheetTabUuid, handleSwitchTab]);
 
     const getStudySpreadsheetConfigCollection = useCallback(() => {
-        if (!studyUuid) {
-            return;
-        }
-
         getSpreadsheetConfigCollection(studyUuid).then((collectionData: SpreadsheetCollectionDto) => {
             const { tablesFilters, tableGlobalFilters, tableDefinitions } =
                 processSpreadsheetsCollectionData(collectionData);
@@ -95,10 +105,6 @@ export const SpreadsheetView: FunctionComponent<SpreadsheetViewProps> = ({ panel
 
     // Reset the collection to the default one defined in the user profile
     const resetSpreadsheetCollection = useCallback(() => {
-        if (!studyUuid) {
-            return;
-        }
-
         setSpreadsheetConfigCollection(studyUuid)
             .then(() => {
                 getStudySpreadsheetConfigCollection();
