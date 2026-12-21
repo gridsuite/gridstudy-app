@@ -535,6 +535,7 @@ const messages_en = {
     LimitSetCreationEmptyError: "Limit sets names can't be empty",
 
     NbModificationToPaste: 'Paste {nb} modification{several} (Ctrl+V)',
+    errInsufficientRightsToCut: 'Insufficient rights to cut from this location.',
     NbModificationToRestore: 'Restore {nb} modification{several}',
     energySource: 'Energy source',
     ReactivePowerRegulationText: 'Reactive regulation',

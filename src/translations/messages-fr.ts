@@ -547,6 +547,7 @@ const messages_fr = {
 
     NbModificationToPaste: 'Coller {nb} modification{several} (Ctrl+V)',
     NbModificationToRestore: 'Restaurer {nb} modification{several}',
+    errInsufficientRightsToCut: 'Droits insuffisants pour couper depuis cet emplacement.',
     energySource: "Source d'énergie",
     RatioRegulationTypeText: 'Type de réglage régleur',
     PhaseRegulationTypeText: 'Type de réglage déphaseur',

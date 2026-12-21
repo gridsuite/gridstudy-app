@@ -1037,15 +1037,26 @@ const NetworkModificationNodeEditor = () => {
     };
 
     const doCutModifications = useCallback(() => {
-        cutNetworkModifications({
-            networkModifications: selectedNetworkModifications,
-            copyInfos: {
-                copyType: NetworkModificationCopyType.MOVE,
-                originStudyUuid: studyUuid ?? undefined,
-                originNodeUuid: currentNode?.id,
-            },
-        });
-    }, [cutNetworkModifications, currentNode?.id, selectedNetworkModifications, studyUuid]);
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToCut' });
+        } else {
+            cutNetworkModifications({
+                networkModifications: selectedNetworkModifications,
+                copyInfos: {
+                    copyType: NetworkModificationCopyType.MOVE,
+                    originStudyUuid: studyUuid ?? undefined,
+                    originNodeUuid: currentNode?.id,
+                },
+            });
+        }
+    }, [
+        selectionContainsLockedModification,
+        snackError,
+        cutNetworkModifications,
+        selectedNetworkModifications,
+        studyUuid,
+        currentNode?.id,
+    ]);
 
     const doCopyModifications = useCallback(() => {
         copyNetworkModifications({
@@ -1096,7 +1107,7 @@ const NetworkModificationNodeEditor = () => {
     ]);
 
     const isCopyDisabled = selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || isRootNode;
-    const isCutDisabled = isCopyDisabled || !currentNode || selectionContainsLockedModification;
+    const isCutDisabled = isCopyDisabled || !currentNode;
     const hasModificationsToPaste =
         networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
     const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
