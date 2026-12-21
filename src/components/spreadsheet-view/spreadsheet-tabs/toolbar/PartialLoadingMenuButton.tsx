@@ -26,6 +26,8 @@ export type PartialLoadingMenuButtonProps = {
     equipmentType: OptionalLoadingEquipmentType;
 };
 
+const EMPTY_OPTION_VALUES: OptionValues = {};
+
 export default function PartialLoadingMenuButton({ equipmentType }: Readonly<PartialLoadingMenuButtonProps>) {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const { snackError } = useSnackMessage();
@@ -33,7 +35,7 @@ export default function PartialLoadingMenuButton({ equipmentType }: Readonly<Par
 
     // only this type's options, so that saves on other types don't reset the local values
     const remoteValues: OptionValues = useSelector(
-        (state: AppState) => state.spreadsheetOptionalLoadingParameters[equipmentType],
+        (state: AppState) => state.spreadsheetOptionalLoadingParameters[equipmentType] ?? EMPTY_OPTION_VALUES,
         shallowEqual
     );
     const [localValues, setLocalValues] = useState<OptionValues>(remoteValues);

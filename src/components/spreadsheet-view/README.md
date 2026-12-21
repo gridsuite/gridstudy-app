@@ -300,7 +300,7 @@ The `columnMapper` `valueGetter` detects calculation rows by checking `node.
 
 ## Persistence & Backend Interaction
 
-All configuration is stored in the study on the backend. The service layer is in `src/services/study/study-config.ts` and `src/services/study-config.ts`.
+All configuration is stored in the study on the backend. The service layer is in `src/services/study/study-config.ts`.
 
 | What                | Service call                                             |
 | ------------------- | -------------------------------------------------------- |
