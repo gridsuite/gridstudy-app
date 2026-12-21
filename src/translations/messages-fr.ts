@@ -519,6 +519,7 @@ const messages_fr = {
     FieldAcceptNumeric: "Ce champ n'accepte que des valeurs numériques",
     errReorderModificationMsg: "Une erreur est survenue lors du changement d'ordre du nœud\u00a0:",
     errDuplicateModificationMsg: 'Une erreur est survenue lors de la copie des modifications',
+    errCutModificationMsg: 'Une erreur est survenue lors du coupage des modifications',
     pasteForbiddenBySharedTitle: 'Collage interdit sans les droits nécessaires',
     pasteForbiddenBySharedMessage:
         "La composite collée n'est pas compatible avec l'étude. {missingTagsCount, plural, one {La balise suivante n'est pas définie sur la modification collée : {missingTags}.} other {Les balises suivantes ne sont pas définies sur la modification collée : {missingTags}.}}",
@@ -550,7 +551,6 @@ const messages_fr = {
     networkModificationsCopied: 'Elément{several} copié{several} et placé{several} dans votre presse-papier.',
     networkModificationsCut: 'Elément{several} coupé{several} et placé{several} dans votre presse-papier.',
     networkModificationsPasted: 'Elément{several} collé{several} avec succès.',
-    errNetworkModificationsPasted: 'Une erreur est survenue lors du collage des modifications.',
     energySource: "Source d'énergie",
     RatioRegulationTypeText: 'Type de réglage régleur',
     PhaseRegulationTypeText: 'Type de réglage déphaseur',

@@ -1108,17 +1108,26 @@ const NetworkModificationNodeEditor = () => {
                     snackInfo({
                         messageTxt: intl.formatMessage(
                             { id: 'networkModificationsPasted' },
-                            { several: selectedNetworkModifications.length > 1 ? 's' : '' }
+                            { several: modificationsToMoveOrCopy.length > 1 ? 's' : '' }
                         ),
                     });
                 })
                 .catch((error) => {
-                    snackPasteForbiddenByShared(error, 'errNetworkModificationsPasted');
+                    snackPasteForbiddenByShared(error, 'errCutModificationMsg');
                 });
         } else {
-            copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
-                snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
-            });
+            copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos)
+                .then(() =>
+                    snackInfo({
+                        messageTxt: intl.formatMessage(
+                            { id: 'networkModificationsPasted' },
+                            { several: modificationsToMoveOrCopy.length > 1 ? 's' : '' }
+                        ),
+                    })
+                )
+                .catch((error) => {
+                    snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
+                });
         }
     }, [
         copyInfos,
@@ -1128,7 +1137,6 @@ const NetworkModificationNodeEditor = () => {
         cleanClipboard,
         snackInfo,
         intl,
-        selectedNetworkModifications.length,
         snackPasteForbiddenByShared,
     ]);
 

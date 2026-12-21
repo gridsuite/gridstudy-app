@@ -508,6 +508,7 @@ const messages_en = {
     FieldAcceptNumeric: 'This field only accepts numeric values',
     errReorderModificationMsg: 'Reorder network modification error:',
     errDuplicateModificationMsg: 'Network modifications copy error',
+    errCutModificationMsg: 'Network modifications cut error',
     pasteForbiddenBySharedTitle: 'Paste forbidden without the required rights',
     pasteForbiddenBySharedMessage:
         'The pasted composite is not compatible with the study. {missingTagsCount, plural, one {The following tag is not defined on the pasted modification: {missingTags}.} other {The following tags are not defined on the pasted modification: {missingTags}.}}',
@@ -538,7 +539,6 @@ const messages_en = {
     networkModificationsCopied: 'Item{several} copied and placed in your clipboard.',
     networkModificationsCut: 'Item{several} cut and placed in your clipboard.',
     networkModificationsPasted: 'Item{several} successfully pasted.',
-    errNetworkModificationsPasted: 'Network modifications paste error.',
     NbModificationToRestore: 'Restore {nb} modification{several}',
     energySource: 'Energy source',
     ReactivePowerRegulationText: 'Reactive regulation',
