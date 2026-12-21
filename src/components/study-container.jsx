@@ -428,12 +428,10 @@ export function StudyContainer() {
                         if (existence?.rootNetworkLoadStatus === RootNetworkLoadStatus.UNLOADED) {
                             snackInfo({
                                 headerId: 'rootNetworkStudyUnloaded',
-                                persist: true,
                             });
                         } else {
                             snackWarning({
                                 headerId: 'recreatingNetworkStudy',
-                                persist: true,
                             });
                         }
                     } catch (error) {

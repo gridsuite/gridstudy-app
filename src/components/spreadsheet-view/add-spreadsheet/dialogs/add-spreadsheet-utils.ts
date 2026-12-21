@@ -28,7 +28,7 @@ import {
 import {
     addSortForNewSpreadsheet,
     initOrUpdateGlobalFilters,
-    setAddedSpreadsheetTab,
+    setActiveSpreadsheetTab,
     updateColumnFiltersAction,
     updateTableDefinition,
 } from 'redux/actions';
@@ -207,7 +207,7 @@ export const addNewSpreadsheet = ({
 
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
-            dispatch(setAddedSpreadsheetTab(uuid));
+            dispatch(setActiveSpreadsheetTab(uuid));
             handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {
