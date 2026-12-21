@@ -27,7 +27,7 @@ import { useOpenShortWaitFetching } from '../../commons/handle-modification-form
 import { ModificationDialog } from '../../commons/modificationDialog';
 import { generationDispatch } from '../../../../services/study/network-modifications';
 import { FetchStatus } from 'services/utils.type';
-import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification.type';
 import { WithModificationId } from '../../../../services/network-modification-types';
 import { fetchEquipmentsIds } from '../../../../services/study/network-map';
 

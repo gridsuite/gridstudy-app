@@ -52,7 +52,7 @@ import type {
 import type {
     NetworkModificationCopyInfos,
     RootNetworkMetadata,
-} from '../components/graph/menus/network-modifications/network-modification-menu.type';
+} from '../components/graph/menus/network-modifications/network-modification.type';
 import type { CalculationType } from '../components/spreadsheet-view/types/calculation.type';
 import type { RootNetworkIndexationStatus } from '../types/notification-types';
 import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
@@ -129,7 +129,6 @@ interface TablesState {
     uuid: UUID | null;
     definitions: SpreadsheetTabDefinition[];
     activeTabUuid: UUID | null;
-    addedTable: UUID | null; // to track the last added table for setting the focus on it
 }
 
 export type SpreadsheetNetworkState = {

@@ -118,21 +118,28 @@ export type SpreadsheetCollectionDto = {
 
 type BranchOptionalLoadingParameters = {
     operationalLimitsGroups: boolean;
+    bus: boolean;
+};
+
+type RegulatingEquipmentOptionalLoadingParameters = {
+    regulatingTerminal: boolean;
+    bus: boolean;
+};
+
+type BusOptionalLoadingParameters = {
+    bus: boolean;
 };
 
 export type SpreadsheetOptionalLoadingParameters = {
     [SpreadsheetEquipmentType.BRANCH]: BranchOptionalLoadingParameters;
-    [SpreadsheetEquipmentType.LINE]: BranchOptionalLoadingParameters & {
-        bus: boolean;
-    };
+    [SpreadsheetEquipmentType.LINE]: BranchOptionalLoadingParameters;
     [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: BranchOptionalLoadingParameters;
-    [SpreadsheetEquipmentType.GENERATOR]: {
-        regulatingTerminal: boolean;
-        bus: boolean;
-    };
-    [SpreadsheetEquipmentType.BATTERY]: {
-        regulatingTerminal: boolean;
-    };
+    [SpreadsheetEquipmentType.GENERATOR]: RegulatingEquipmentOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.BATTERY]: RegulatingEquipmentOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.LOAD]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.BUSBAR_SECTION]: BusOptionalLoadingParameters;
     [SpreadsheetEquipmentType.BUS]: {
         networkComponents: boolean;
     };

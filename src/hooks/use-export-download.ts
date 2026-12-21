@@ -32,7 +32,6 @@ export function useExportDownload() {
                     downloadFile(blob, filename);
                     snackSuccess({
                         messageTxt: intl.formatMessage({ id: 'export.message.succeeded' }, { fileName: filename }),
-                        persist: true,
                     });
                 })
                 .catch((error: Error) => {
