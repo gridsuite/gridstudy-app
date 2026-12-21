@@ -40,7 +40,7 @@ import { FormControlLabel, Switch, type Theme, Tooltip } from '@mui/material';
 import { AppState } from 'redux/reducer.type';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { UUID } from 'node:crypto';
-import { AddLocationOutlined } from '@mui/icons-material';
+import { AddLocationOutlined, UploadFile } from '@mui/icons-material';
 import EquipmentSearchDialog from 'components/dialogs/equipment-search-dialog';
 import TooltipIconButton from 'components/common/tooltip-icon-button';
 import { useCSVDownloader } from 'react-papaparse';
@@ -172,6 +172,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
             },
             transform: (value, field) =>
                 getFieldType(field) === TABULAR_NUMBER ? transformIfFrenchNumber(value, language) : value,
+            skipEmptyLines: 'greedy',
         };
     }, [language]);
 
@@ -308,11 +309,12 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                 //valide csv
                 for (const field of DIAGRAM_CONFIG_POSITION_FIELDS) {
                     const value = row[field.id];
-
                     if (field.required && (value === undefined || value === null || value === '')) {
                         snackError({
-                            messageId: 'DiagramConfigPositionFieldRequired',
-                            messageValues: { requiredFieldNameInError: field.id },
+                            messageId: 'FieldRequired',
+                            messageValues: {
+                                requiredFieldNameInError: field.id,
+                            },
                         });
                         return;
                     }
@@ -395,6 +397,17 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                         <AddLocationOutlined sx={styles.icon} />
                     </TooltipIconButton>
                 )}
+                <CsvPicker<Record<string, unknown>>
+                    label="uploadCSVNadVoltateLevelsPosition"
+                    icon={<UploadFile sx={styles.icon} />}
+                    iconButtonSx={styles.actionIcon}
+                    requiredColumns={DIAGRAM_CONFIG_POSITION_COLUMNS}
+                    language={language}
+                    parseConfig={parseConfig}
+                    onFileChange={() => {}}
+                    onFileError={() => {}}
+                    onComplete={handleImportCsv}
+                />
             </>
         );
     }
@@ -436,15 +449,6 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     >
                         <UploadIcon sx={styles.icon} />
                     </TooltipIconButton>
-                    <CsvPicker<Record<string, unknown>>
-                        label="UploadCSV"
-                        requiredColumns={DIAGRAM_CONFIG_POSITION_COLUMNS}
-                        language={language}
-                        parseConfig={parseConfig}
-                        onFileChange={() => {}}
-                        onFileError={() => {}}
-                        onComplete={handleImportCsv}
-                    />
                     <Tooltip title={<FormattedMessage id={'exportNadPositions'} />}>
                         <span>
                             <CSVDownloader
