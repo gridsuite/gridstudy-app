@@ -83,7 +83,7 @@ import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-lin
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { setHighlightModification } from '../../../../redux/actions';
 import TwoWindingsTransformerModificationDialog from '../../../dialogs/network-modifications/two-windings-transformer/modification/two-windings-transformer-modification-dialog';
@@ -227,6 +227,7 @@ const NetworkModificationNodeEditor = () => {
     const [modificationUuidsToReset, setModificationUuidsToReset] = useState<UUID[]>([]);
     const [modificationToEditLabel, setModificationToEditLabel] = useState<UUID | null>(null);
     const highlightedModificationUuid = useSelector((state: AppState) => state.highlightedModificationUuid);
+    const intl = useIntl();
 
     const {
         networkModificationsToCopy,
@@ -1048,6 +1049,12 @@ const NetworkModificationNodeEditor = () => {
                     originNodeUuid: currentNode?.id,
                 },
             });
+            snackInfo({
+                messageTxt: intl.formatMessage(
+                    { id: 'networkModificationsCopied' },
+                    { several: selectedNetworkModifications.length > 1 ? 's' : '' }
+                ),
+            });
         }
     }, [
         selectionContainsLockedModification,
@@ -1056,6 +1063,8 @@ const NetworkModificationNodeEditor = () => {
         selectedNetworkModifications,
         studyUuid,
         currentNode?.id,
+        snackInfo,
+        intl,
     ]);
 
     const doCopyModifications = useCallback(() => {
@@ -1067,7 +1076,13 @@ const NetworkModificationNodeEditor = () => {
                 originNodeUuid: currentNode?.id,
             },
         });
-    }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, studyUuid]);
+        snackInfo({
+            messageTxt: intl.formatMessage(
+                { id: 'networkModificationsCopied' },
+                { several: selectedNetworkModifications.length > 1 ? 's' : '' }
+            ),
+        });
+    }, [copyNetworkModifications, currentNode?.id, intl, selectedNetworkModifications, snackInfo, studyUuid]);
 
     const doPasteModifications = useCallback(() => {
         if (!copyInfos || !studyUuid || !currentNode?.id) {
