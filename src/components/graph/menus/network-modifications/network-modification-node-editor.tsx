@@ -1051,7 +1051,7 @@ const NetworkModificationNodeEditor = () => {
             });
             snackInfo({
                 messageTxt: intl.formatMessage(
-                    { id: 'networkModificationsCopied' },
+                    { id: 'networkModificationsCut' },
                     { several: selectedNetworkModifications.length > 1 ? 's' : '' }
                 ),
             });

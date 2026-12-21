@@ -680,9 +680,9 @@ const messages_fr = {
     insertNodeAbove: 'Au-dessus',
     insertNodeBelow: 'En-dessous',
     renameNode: 'Renommer',
-    copyNetworkModificationNode: 'Copier (Ctrl+C)',
-    cutNetworkModificationNode: 'Couper (Ctrl+X)',
-    pasteNetworkModificationNode: 'Coller (Ctrl+V)',
+    copyNetworkModificationNode: 'Copier',
+    cutNetworkModificationNode: 'Couper',
+    pasteNetworkModificationNode: 'Coller',
 
     cancelCutNetworkModificationNode: 'Annuler couper',
     NetworkModificationSubtree: 'Sous-arbre',
