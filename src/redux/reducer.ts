@@ -164,7 +164,6 @@ import {
     SENSITIVITY_ANALYSIS_RESULT_PAGINATION,
     SensitivityAnalysisResultPaginationAction,
     SET_ACTIVE_SPREADSHEET_TAB,
-    SET_ADDED_SPREADSHEET_TAB,
     SET_APP_TAB_INDEX,
     SET_BASE_VOLTAGE_LIST,
     SET_CALCULATION_SELECTIONS,
@@ -183,7 +182,6 @@ import {
     SET_ROOT_NETWORKS,
     SET_SPREADSHEET_FETCHING,
     SetActiveSpreadsheetTabAction,
-    SetAddedSpreadsheetTabAction,
     type SetAppTabIndexAction,
     SetBaseVoltageListAction,
     type SetCalculationSelectionsAction,
@@ -320,6 +318,8 @@ import {
     type SpreadsheetNetworkState,
     type Substation,
 } from './reducer.type';
+import { setActiveWorkspace } from './slices/workspace-slice';
+import { getActiveSpreadsheetTab } from './session-storage/active-spreadsheet-tab';
 
 function getEquipmentTypeFromUpdateType(updateType: EquipmentUpdateType): SpreadsheetEquipmentType | undefined {
     switch (updateType) {
@@ -468,14 +468,12 @@ interface TablesState {
     uuid: UUID | null;
     definitions: SpreadsheetTabDefinition[];
     activeTabUuid: UUID | null;
-    addedTable: UUID | null; // to track the last added table for setting the focus on it
 }
 
 const initialTablesState: TablesState = {
     uuid: null,
     definitions: [],
     activeTabUuid: null,
-    addedTable: null,
 };
 
 const initialState: AppState = {
@@ -530,6 +528,7 @@ const initialState: AppState = {
     spreadsheetOptionalLoadingParameters: {
         [SpreadsheetEquipmentType.BRANCH]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.LINE]: {
             operationalLimitsGroups: false,
@@ -537,16 +536,30 @@ const initialState: AppState = {
         },
         [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.GENERATOR]: {
             regulatingTerminal: false,
             bus: false,
         },
-        [SpreadsheetEquipmentType.BUS]: {
-            networkComponents: false,
-        },
         [SpreadsheetEquipmentType.BATTERY]: {
             regulatingTerminal: false,
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.LOAD]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUSBAR_SECTION]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUS]: {
+            networkComponents: false,
         },
     },
     networkVisualizationsParameters: null,
@@ -789,8 +802,18 @@ export const reducer = createReducer(initialState, (builder) => {
         state.tables.activeTabUuid = action.tabUuid;
     });
 
-    builder.addCase(SET_ADDED_SPREADSHEET_TAB, (state, action: SetAddedSpreadsheetTabAction) => {
-        state.tables.addedTable = action.tabUuid;
+    // Restore the last active spreadsheet tab of the workspace. Done here because INIT_TABLE_DEFINITIONS
+    // doesn't know the workspace uuid. The definitions.length === 0 check handles the race condition
+    // where the workspace is set before the definitions are loaded (INIT_TABLE_DEFINITIONS then validates the tab).
+    builder.addCase(setActiveWorkspace, (state, action) => {
+        const storedTabUuid = state.studyUuid ? getActiveSpreadsheetTab(state.studyUuid, action.payload.id) : null;
+        const { definitions } = state.tables;
+        if (
+            storedTabUuid &&
+            (definitions.length === 0 || state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid))
+        ) {
+            state.tables.activeTabUuid = storedTabUuid;
+        }
     });
 
     builder.addCase(UPDATE_TABLE_COLUMNS, (state, action: UpdateTableColumnsAction) => {
@@ -813,21 +836,12 @@ export const reducer = createReducer(initialState, (builder) => {
     builder.addCase(INIT_TABLE_DEFINITIONS, (state, action: InitTableDefinitionsAction) => {
         state.tables.uuid = action.collectionUuid;
         state.tables.definitions = action.tableDefinitions;
-        const isValidAddedTable = state.tables.addedTable
-            ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.addedTable)
+        const isValidActiveTab = state.tables.activeTabUuid
+            ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)
             : false;
-        if (isValidAddedTable) {
-            state.tables.activeTabUuid = state.tables.addedTable;
-        } else {
-            const isValidActiveTab = state.tables.activeTabUuid
-                ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)
-                : false;
-            if (!isValidActiveTab) {
-                state.tables.activeTabUuid =
-                    action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
-            }
+        if (!isValidActiveTab) {
+            state.tables.activeTabUuid = action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
         }
-        state.tables.addedTable = null;
         state.tableFilters.columnsFilters[TableType.Spreadsheet] = Object.values(action.tableDefinitions)
             .map((tabDef) => tabDef.uuid)
             .reduce(
