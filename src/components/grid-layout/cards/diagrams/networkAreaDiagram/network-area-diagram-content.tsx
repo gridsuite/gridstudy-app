@@ -171,8 +171,12 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 };
 
                 // Only show tooltip if the equipment type is in the hoverable list
-                const isEquipmentHoverable = equipmentsWithPopover.includes(equipmentType);
-                const convertedEquipmentType = getEquipmentTypeFromFeederType(equipmentType);
+                const isEquipmentHoverable =
+                    equipmentsWithPopover.includes(equipmentType) || equipmentType === 'TEXT_NODE';
+                const convertedEquipmentType =
+                    equipmentType === 'TEXT_NODE'
+                        ? { equipmentType: EquipmentType.VOLTAGE_LEVEL }
+                        : getEquipmentTypeFromFeederType(equipmentType);
 
                 setAnchorPosition(anchorPosition);
                 setHoveredEquipmentId(equipmentId);
@@ -274,7 +278,10 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const showEquipmentMenu = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
-            if (latestRef.current.isEditNadMode || !equipmentsWithContextualMenu.includes(equipmentType)) {
+            if (
+                latestRef.current.isEditNadMode ||
+                (!equipmentsWithContextualMenu.includes(equipmentType) && equipmentType !== 'TEXT_NODE')
+            ) {
                 return;
             }
 
@@ -298,7 +305,10 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             };
             setShouldDisplayTooltip(false);
 
-            const convertedType = getEquipmentTypeFromFeederType(equipmentType);
+            const convertedType =
+                equipmentType === 'TEXT_NODE'
+                    ? { equipmentType: EquipmentType.VOLTAGE_LEVEL }
+                    : getEquipmentTypeFromFeederType(equipmentType);
             if (convertedType?.equipmentType) {
                 openMenu(convertedType.equipmentType, convertedType.equipmentSubtype ?? null);
             }
