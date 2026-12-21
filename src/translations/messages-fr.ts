@@ -1147,6 +1147,7 @@ const messages_fr = {
     expand: 'Étendre',
     expandAllVoltageLevels: 'Étendre tous les postes',
     addVoltageLevelsFromFilter: "Ajouter les postes d'un filtre",
+    uploadCSVNadVoltateLevelsPosition: 'Importer en CSV les positions des postes',
     nadReplaceWithFilter: 'Remplacer les postes par un filtre',
     nadFilterMode: "L'image nodale affiche les postes correspondant à ce filtre sur le nœud courant",
     nadChangeFilter: 'Changer de filtre',

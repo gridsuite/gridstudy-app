@@ -1131,6 +1131,7 @@ const messages_en = {
     expand: 'Expand',
     expandAllVoltageLevels: 'Expand all voltage levels',
     addVoltageLevelsFromFilter: 'Add the voltage levels of a filter',
+    uploadCSVNadVoltateLevelsPosition: 'Upload CSV file with voltage levels position',
     nadReplaceWithFilter: 'Replace the voltage levels with a filter',
     nadFilterMode: 'The diagram shows the voltage levels matching this filter on the current node',
     nadChangeFilter: 'Change the filter',
