@@ -12,6 +12,7 @@ import PagedSensitivityAnalysisResult from './paged-sensitivity-analysis-result'
 import { useSelector } from 'react-redux';
 import { ComputationReportViewer } from '../common/computation-report-viewer';
 import {
+    downloadFile,
     buildValidGlobalFilters,
     ComputingType,
     EquipmentType,
@@ -52,7 +53,6 @@ import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
 import { getColumnFiltersFromStore } from '../../../redux/selectors/filter-store-selectors';
 import { getSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
 import { exportSensitivityResultsAsCsv } from 'services/study/sensitivity-analysis';
-import { downloadZipFile } from '../../../services/utils';
 
 export type SensitivityAnalysisResultTabProps = {
     studyUuid: UUID;
@@ -177,7 +177,7 @@ function SensitivityAnalysisResultTab({
         );
 
         const blob = await response.blob();
-        downloadZipFile(blob, 'sensitivity_analyse_results.zip');
+        downloadFile(blob, 'sensitivity_analyse_results.zip');
     }, [
         sortConfig,
         nOrNkIndex,
