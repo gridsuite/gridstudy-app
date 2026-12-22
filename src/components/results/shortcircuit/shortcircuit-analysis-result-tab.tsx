@@ -19,6 +19,7 @@ import { ComputationReportViewer } from '../common/computation-report-viewer';
 import { useSelector } from 'react-redux';
 import { AppState } from '../../../redux/reducer.type';
 import {
+    downloadFile,
     buildValidGlobalFilters,
     ComputingType,
     convertFilterValues,
@@ -51,7 +52,6 @@ import {
     downloadShortCircuitResultZippedCsv,
     ShortCircuitCsvExportParams,
 } from '../../../services/study/short-circuit-analysis';
-import { downloadZipFile } from '../../../services/utils';
 import { getSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
 import { ShortCircuitAnalysisAllBusesResult } from './shortcircuit-analysis-all-buses-result';
 
@@ -256,7 +256,7 @@ export const ShortCircuitAnalysisResultTab: FunctionComponent<ShortCircuitAnalys
         });
 
         const fileBlob = await response.blob();
-        downloadZipFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
+        downloadFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
     }, [tabIndex, sortConfig, csvHeader, enumValueTranslations, language, studyUuid, nodeUuid, currentRootNetworkUuid]);
 
     const handleExportError = useCallback(

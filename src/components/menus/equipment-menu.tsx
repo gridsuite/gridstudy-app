@@ -7,26 +7,14 @@
 
 import { useCallback } from 'react';
 import Menu from '@mui/material/Menu';
+import { contextMenuStyles } from 'components/menus/styles';
 import { getEventType } from '../dialogs/dynamicsimulation/event/model/event.model';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
 import DynamicSimulationEventMenuItem from './dynamic-simulation/dynamic-simulation-event-menu-item';
-import {
-    type EquipmentType,
-    type ExtendedEquipmentType,
-    type MuiStyles,
-    PARAM_DEVELOPER_MODE,
-} from '@gridsuite/commons-ui';
+import { type EquipmentType, type ExtendedEquipmentType, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
 import { BaseEquipmentMenuProps } from './base-equipment-menu';
 import { MenuBranchProps } from './operating-status-menu';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
-
-const styles = {
-    menu: {
-        minWidth: '300px',
-        maxHeight: '800px',
-        overflowY: 'visible',
-    },
-} as const satisfies MuiStyles;
 
 const withEquipmentMenu =
     (
@@ -62,7 +50,7 @@ const withEquipmentMenu =
             equipment &&
             position && (
                 <Menu
-                    sx={styles.menu}
+                    sx={contextMenuStyles.menu}
                     anchorReference="anchorPosition"
                     anchorPosition={{
                         top: position[1],

@@ -12,6 +12,7 @@ import { useIntl } from 'react-intl';
 import type { DisplayedColumnsChangedEvent, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
 import { Box, Button } from '@mui/material';
 import {
+    downloadFile,
     buildValidGlobalFilters,
     ComputingType,
     FROM_COLUMN_TO_FIELD_PCC_MIN,
@@ -25,7 +26,6 @@ import {
     TableType,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
-import { downloadZipFile } from '../../../services/utils';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
 import { exportPccMinResultsAsCsv, fetchPccMinPagedResults } from '../../../services/study/pcc-min';
 import { PagedPccMinResults, PccMinResultTabProps, SinglePccMinResultInfos } from './pcc-min-result.type';
@@ -143,7 +143,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
         );
 
         const blob = await response.blob();
-        downloadZipFile(blob, 'pccmin_results.zip');
+        downloadFile(blob, 'pccmin_results.zip');
     }, [
         studyUuid,
         nodeUuid,
