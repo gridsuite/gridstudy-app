@@ -7,24 +7,11 @@
 
 import React from 'react';
 import { Menu, Typography, ListItemIcon, ListItemText } from '@mui/material';
-import { CustomMenuItem, type MuiStyles } from '@gridsuite/commons-ui';
+import { CustomMenuItem } from '@gridsuite/commons-ui';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useIntl } from 'react-intl';
 import { AddLocationOutlined } from '@mui/icons-material';
-
-const styles = {
-    menu: {
-        minWidth: '300px',
-        maxHeight: '800px',
-        overflowY: 'visible',
-    },
-    customMenuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
+import { contextMenuStyles } from 'components/menus/styles';
 
 interface MenuAnchorPosition {
     mouseX: number;
@@ -74,15 +61,15 @@ const NodeContextMenu: React.FC<ContextMenuProps> = ({
             anchorPosition={
                 anchorPosition !== null ? { top: anchorPosition.mouseY, left: anchorPosition.mouseX } : undefined
             }
-            sx={styles.menu}
+            sx={contextMenuStyles.menu}
         >
-            <CustomMenuItem sx={styles.customMenuItem} onClick={handleExpandClick} disabled={isExpandDisabled}>
+            <CustomMenuItem sx={contextMenuStyles.menuItem} onClick={handleExpandClick} disabled={isExpandDisabled}>
                 <ListItemIcon>
                     <AddLocationOutlined />
                 </ListItemIcon>
                 <ListItemText primary={<Typography noWrap>{intl.formatMessage({ id: 'expand' })}</Typography>} />
             </CustomMenuItem>
-            <CustomMenuItem sx={styles.customMenuItem} onClick={handleHideClick}>
+            <CustomMenuItem sx={contextMenuStyles.menuItem} onClick={handleHideClick}>
                 <ListItemIcon>
                     <VisibilityOffIcon />
                 </ListItemIcon>
