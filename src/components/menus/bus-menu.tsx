@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-
+import { contextMenuStyles } from 'components/menus/menu-utils';
 import { ListItemIcon, ListItemText, Menu, Typography } from '@mui/material';
 import BoltIcon from '@mui/icons-material/Bolt';
 import { FormattedMessage } from 'react-intl';
@@ -23,7 +23,6 @@ import {
     ComputingType,
     CustomMenuItem,
     EquipmentType,
-    type MuiStyles,
     PARAM_DEVELOPER_MODE,
     RunningStatus,
     snackWithFallback,
@@ -46,20 +45,6 @@ interface BusMenuProps {
     onClose: () => void;
     setModificationInProgress: (progress: boolean) => void;
 }
-
-const styles = {
-    menu: {
-        minWidth: '300px',
-        maxHeight: '800px',
-        overflowY: 'visible',
-    },
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
 
 type EquipmentInfo = {
     id: string;
@@ -142,7 +127,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
 
     return (
         <Menu
-            sx={styles.menu}
+            sx={contextMenuStyles.menu}
             open={true}
             anchorReference="anchorPosition"
             anchorPosition={{
@@ -157,7 +142,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
-                    sx={styles.menuItem}
+                    sx={contextMenuStyles.menuItem}
                     onClick={handleClickRunShortcircuitAnalysis}
                     selected={false}
                     disabled={
@@ -191,7 +176,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
                     />
                 )}
             <CustomMenuItem
-                sx={styles.menuItem}
+                sx={contextMenuStyles.menuItem}
                 onClick={handleClickTrip}
                 selected={false}
                 disabled={!canModifyEquipment || equipmentInfos?.operatingStatus === 'FORCED_OUTAGE'}
