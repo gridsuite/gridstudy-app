@@ -1150,7 +1150,7 @@ const NetworkModificationNodeEditor = () => {
     const hasModificationsToPaste =
         networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
     const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
-    const deletionDisabled =
+    const isStashDisabled =
         selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode || isRootNode;
 
     // mod = cmd on macOS, ctrl elsewhere
@@ -1168,7 +1168,7 @@ const NetworkModificationNodeEditor = () => {
     });
     const deleteRef = useHotkeys<HTMLDivElement>('Delete', doStashModification, {
         ...hotkeyOptions,
-        enabled: !deletionDisabled,
+        enabled: !isStashDisabled,
     });
     const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
 
@@ -1559,7 +1559,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doStashModification}
                             size={'small'}
-                            disabled={deletionDisabled}
+                            disabled={isStashDisabled || selectionContainsLockedModification}
                             data-testid="DeleteModification"
                         >
                             <DeleteIcon />
