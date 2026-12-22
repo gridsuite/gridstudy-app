@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import NetworkModificationTree from './network-modification-tree';
 import CreateNodeMenu from './graph/menus/create-node-menu';
 import {
+    downloadFile,
     NotificationsUrlKeys,
     snackWithFallback,
     useNotificationsListener,
@@ -336,16 +337,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
             };
 
             const blob = new Blob([JSON.stringify(exportNodeInfos, null, 2)], { type: 'application/json' });
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'exportNode.json';
-
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(url);
+            downloadFile(blob, 'exportNode.json');
         } catch (error) {
             console.error('Error while exporting node Infos:', error);
         }

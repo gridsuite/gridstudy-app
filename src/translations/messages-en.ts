@@ -643,8 +643,6 @@ const messages_en = {
 
     DeleteRows: 'Delete',
 
-    GenerateTemplateFromFilter: 'Generate from filter',
-    GenerateFromFilterError: 'Error while generating template from filter',
     uploadMessage: ' No file selected',
 
     GeneratePrefilledModel: 'Generate prefilled model',
