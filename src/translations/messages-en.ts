@@ -537,9 +537,11 @@ const messages_en = {
     NbModificationToPaste: 'Paste {nb} modification{several} (Ctrl+V)',
     errInsufficientRightsToCut: 'Insufficient rights to cut from this location.',
     errInsufficientRightsToDelete: 'Insufficient rights to delete.',
-    networkModificationsCopied: 'Item{several} copied and placed in your clipboard.',
-    networkModificationsCut: 'Item{several} cut and placed in your clipboard.',
-    networkModificationsPasted: 'Item{several} successfully pasted.',
+    networkModificationsCopied:
+        '{count, plural,=1 {Item copied and placed in your clipboard.} other {Items copied and placed in your clipboard.}}',
+    networkModificationsCut:
+        '{count, plural,=1 {Item cut and placed in your clipboard.} other {Items cut and placed in your clipboard.}}',
+    networkModificationsPasted: '{count, plural,=1 {Item successfully pasted.} other {Items successfully pasted.}}',
     NbModificationToRestore: 'Restore {nb} modification{several}',
     energySource: 'Energy source',
     ReactivePowerRegulationText: 'Reactive regulation',

@@ -84,7 +84,7 @@ import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-lin
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { setHighlightModification } from '../../../../redux/actions';
 import TwoWindingsTransformerModificationDialog from '../../../dialogs/network-modifications/two-windings-transformer/modification/two-windings-transformer-modification-dialog';
@@ -183,7 +183,7 @@ const pasteHotkeyOptions: HotkeyOptions = {
     ...hotkeyOptions,
     ignoreEventWhen: ({ target, repeat }) => repeat || isTextInput(target),
 };
-  
+
 const isCompositeOrSharedComposite = (modification: NetworkModificationMetadata) =>
     isCompositeModification(modification) || isCompositeModification(modification.referencedInfos);
 
@@ -232,7 +232,6 @@ const NetworkModificationNodeEditor = () => {
     const [modificationUuidsToReset, setModificationUuidsToReset] = useState<UUID[]>([]);
     const [modificationToEditLabel, setModificationToEditLabel] = useState<UUID | null>(null);
     const highlightedModificationUuid = useSelector((state: AppState) => state.highlightedModificationUuid);
-    const intl = useIntl();
 
     const {
         networkModificationsToCopy,
@@ -1067,10 +1066,8 @@ const NetworkModificationNodeEditor = () => {
                 },
             });
             snackInfo({
-                messageTxt: intl.formatMessage(
-                    { id: 'networkModificationsCut' },
-                    { several: selectedNetworkModifications.length > 1 ? 's' : '' }
-                ),
+                messageId: 'networkModificationsCut',
+                messageValues: { count: selectedNetworkModifications.length },
             });
         }
     }, [
@@ -1081,7 +1078,6 @@ const NetworkModificationNodeEditor = () => {
         studyUuid,
         currentNode?.id,
         snackInfo,
-        intl,
     ]);
 
     const doCopyModifications = useCallback(() => {
@@ -1094,12 +1090,10 @@ const NetworkModificationNodeEditor = () => {
             },
         });
         snackInfo({
-            messageTxt: intl.formatMessage(
-                { id: 'networkModificationsCopied' },
-                { several: selectedNetworkModifications.length > 1 ? 's' : '' }
-            ),
+            messageId: 'networkModificationsCopied',
+            messageValues: { count: selectedNetworkModifications.length },
         });
-    }, [copyNetworkModifications, currentNode?.id, intl, selectedNetworkModifications, snackInfo, studyUuid]);
+    }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, snackInfo, studyUuid]);
 
     const doPasteModifications = useCallback(() => {
         if (!copyInfos || !studyUuid || !currentNode?.id) {
@@ -1123,10 +1117,8 @@ const NetworkModificationNodeEditor = () => {
                 .then(() => {
                     cleanClipboard(false);
                     snackInfo({
-                        messageTxt: intl.formatMessage(
-                            { id: 'networkModificationsPasted' },
-                            { several: modificationsToMoveOrCopy.length > 1 ? 's' : '' }
-                        ),
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
                     });
                 })
                 .catch((error) => {
@@ -1136,10 +1128,8 @@ const NetworkModificationNodeEditor = () => {
             copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos)
                 .then(() =>
                     snackInfo({
-                        messageTxt: intl.formatMessage(
-                            { id: 'networkModificationsPasted' },
-                            { several: modificationsToMoveOrCopy.length > 1 ? 's' : '' }
-                        ),
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
                     })
                 )
                 .catch((error) => {
@@ -1153,7 +1143,6 @@ const NetworkModificationNodeEditor = () => {
         networkModificationsToCopy,
         cleanClipboard,
         snackInfo,
-        intl,
         snackPasteForbiddenByShared,
     ]);
 

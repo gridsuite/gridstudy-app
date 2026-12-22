@@ -549,9 +549,11 @@ const messages_fr = {
     NbModificationToRestore: 'Restaurer {nb} modification{several}',
     errInsufficientRightsToCut: 'Droits insuffisants pour couper depuis cet emplacement.',
     errInsufficientRightsToDelete: 'Droits insuffisants pour supprimer.',
-    networkModificationsCopied: 'Elément{several} copié{several} et placé{several} dans votre presse-papier.',
-    networkModificationsCut: 'Elément{several} coupé{several} et placé{several} dans votre presse-papier.',
-    networkModificationsPasted: 'Elément{several} collé{several} avec succès.',
+    networkModificationsCopied:
+        '{count, plural,=1 {Elément copié et placé dans votre presse-papier.} other {Eléments copiés et placés dans votre presse-papier.}}',
+    networkModificationsCut:
+        '{count, plural,=1 {Elément coupé et placé dans votre presse-papier.} other {Eléments coupés et placés dans votre presse-papier.}}',
+    networkModificationsPasted: '{count, plural,=1 {Elément collé avec succès.} other {Eléments collés avec succès.}}',
     energySource: "Source d'énergie",
     RatioRegulationTypeText: 'Type de réglage régleur',
     PhaseRegulationTypeText: 'Type de réglage déphaseur',
