@@ -528,6 +528,7 @@ const initialState: AppState = {
     spreadsheetOptionalLoadingParameters: {
         [SpreadsheetEquipmentType.BRANCH]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.LINE]: {
             operationalLimitsGroups: false,
@@ -535,16 +536,30 @@ const initialState: AppState = {
         },
         [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.GENERATOR]: {
             regulatingTerminal: false,
             bus: false,
         },
-        [SpreadsheetEquipmentType.BUS]: {
-            networkComponents: false,
-        },
         [SpreadsheetEquipmentType.BATTERY]: {
             regulatingTerminal: false,
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.LOAD]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUSBAR_SECTION]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUS]: {
+            networkComponents: false,
         },
     },
     networkVisualizationsParameters: null,
@@ -787,10 +802,16 @@ export const reducer = createReducer(initialState, (builder) => {
         state.tables.activeTabUuid = action.tabUuid;
     });
 
-    // The workspace is loaded after the spreadsheet collection: restore the saved tab once it is known
+    // Restore the last active spreadsheet tab of the workspace. Done here because INIT_TABLE_DEFINITIONS
+    // doesn't know the workspace uuid. The definitions.length === 0 check handles the race condition
+    // where the workspace is set before the definitions are loaded (INIT_TABLE_DEFINITIONS then validates the tab).
     builder.addCase(setActiveWorkspace, (state, action) => {
         const storedTabUuid = state.studyUuid ? getActiveSpreadsheetTab(state.studyUuid, action.payload.id) : null;
-        if (storedTabUuid && state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid)) {
+        const { definitions } = state.tables;
+        if (
+            storedTabUuid &&
+            (definitions.length === 0 || state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid))
+        ) {
             state.tables.activeTabUuid = storedTabUuid;
         }
     });
