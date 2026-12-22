@@ -47,7 +47,7 @@ import { getCommonEquipmentType } from 'components/grid-layout/cards/diagrams/di
 import type { UUID } from 'node:crypto';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
 import { CurrentTreeNode } from '../graph/tree-node.type';
-import { contextMenuStyles } from './menu-utils';
+import { contextMenuStyles } from './styles';
 
 export type MenuBranchProps = {
     equipment: MapEquipment;

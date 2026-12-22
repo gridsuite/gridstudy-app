@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { contextMenuStyles } from 'components/menus/menu-utils';
+import { contextMenuStyles } from 'components/menus/styles';
 import { getEventType } from '../../dialogs/dynamicsimulation/event/model/event.model';
 import { EQUIPMENT_TYPE_LABEL_KEYS } from '../../graph/util/model-constants';
 import ListItemIcon from '@mui/material/ListItemIcon';

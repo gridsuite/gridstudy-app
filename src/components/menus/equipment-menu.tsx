@@ -7,7 +7,7 @@
 
 import { useCallback } from 'react';
 import Menu from '@mui/material/Menu';
-import { contextMenuStyles } from 'components/menus/menu-utils';
+import { contextMenuStyles } from 'components/menus/styles';
 import { getEventType } from '../dialogs/dynamicsimulation/event/model/event.model';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
 import DynamicSimulationEventMenuItem from './dynamic-simulation/dynamic-simulation-event-menu-item';

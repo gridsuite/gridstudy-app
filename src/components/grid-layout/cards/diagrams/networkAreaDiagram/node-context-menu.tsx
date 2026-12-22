@@ -11,7 +11,7 @@ import { CustomMenuItem } from '@gridsuite/commons-ui';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useIntl } from 'react-intl';
 import { AddLocationOutlined } from '@mui/icons-material';
-import { contextMenuStyles } from 'components/menus/menu-utils';
+import { contextMenuStyles } from 'components/menus/styles';
 
 interface MenuAnchorPosition {
     mouseX: number;

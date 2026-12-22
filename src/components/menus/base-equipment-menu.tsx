@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { contextMenuStyles } from 'components/menus/menu-utils';
+import { contextMenuStyles } from 'components/menus/styles';
 import EditIcon from '@mui/icons-material/Edit';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
