@@ -186,10 +186,8 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     );
 
     const handleNodeLeftClick: OnSelectNodeCallbackType = useEffectEvent((equipmentId, nodeId, mousePosition) => {
-        if (mousePosition && !latestRef.current.loadingState) {
-            if (!latestRef.current.isEditNadMode) {
-                latestRef.current.onVoltageLevelClick(equipmentId);
-            }
+        if (mousePosition && !latestRef.current.loadingState && !latestRef.current.isEditNadMode) {
+            latestRef.current.onVoltageLevelClick(equipmentId);
         }
     });
 
