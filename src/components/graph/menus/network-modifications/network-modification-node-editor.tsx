@@ -1513,7 +1513,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCutModifications}
                             size={'small'}
-                            disabled={isCutDisabled}
+                            disabled={isCutDisabled || selectionContainsLockedModification}
                             data-testid="CutModification"
                         >
                             <ContentCutIcon />
