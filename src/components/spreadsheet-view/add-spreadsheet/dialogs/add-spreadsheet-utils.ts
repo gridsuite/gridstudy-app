@@ -32,9 +32,10 @@ import {
     updateColumnFiltersAction,
     updateTableDefinition,
 } from 'redux/actions';
+import { getSpreadsheetModel } from 'services/study-config';
 import { v4 as uuid4 } from 'uuid';
 import { COLUMN_DEPENDENCIES } from '../../columns/column-creation-form';
-import { addSpreadsheetConfigToCollection, getSpreadsheetModel } from 'services/study/study-config';
+import { addSpreadsheetConfigToCollection } from 'services/study/study-config';
 import { ResetNodeAliasCallback } from '../../hooks/use-node-aliases';
 
 const createNewTableDefinition = (
@@ -128,7 +129,6 @@ const createSpreadsheetConfig = (
 });
 
 const handleSuccess = (
-    studyUuid: UUID,
     uuid: UUID,
     newTableDefinition: SpreadsheetTabDefinition,
     dispatch: Dispatch,
@@ -139,7 +139,7 @@ const handleSuccess = (
 ) => {
     newTableDefinition.uuid = uuid;
     // we need to refetch the model to get the new column uuids
-    getSpreadsheetModel(studyUuid, uuid)
+    getSpreadsheetModel(uuid)
         .then((model: SpreadsheetConfigDto) => {
             resetNodeAliases?.(true, nodeAliases);
             newTableDefinition.columns = model.columns.map((col: ColumnDefinitionDto) => ({
@@ -208,16 +208,7 @@ export const addNewSpreadsheet = ({
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
             dispatch(setActiveSpreadsheetTab(uuid));
-            handleSuccess(
-                studyUuid,
-                uuid,
-                newTableDefinition,
-                dispatch,
-                snackError,
-                open,
-                nodeAliases,
-                resetNodeAliases
-            );
+            handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {
             snackWithFallback(snackError, error, {
