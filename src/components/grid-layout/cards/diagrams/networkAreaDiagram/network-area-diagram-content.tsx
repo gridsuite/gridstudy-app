@@ -269,9 +269,11 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const handleRightClick = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
             if (latestRef.current.isEditNadMode) {
-                setSelectedVoltageLevelId(equipmentId);
-                setShouldDisplayMenu(true);
-                setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
+                if (equipmentType === EquipmentType.VOLTAGE_LEVEL) {
+                    setSelectedVoltageLevelId(equipmentId);
+                    setShouldDisplayMenu(true);
+                    setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
+                }
             } else {
                 showEquipmentMenu(svgId, equipmentId, equipmentType, mousePosition);
             }
