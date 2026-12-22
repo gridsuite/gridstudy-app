@@ -68,7 +68,7 @@ export default function useStudyPath(studyUuid: UUID | null) {
                     // interested in changes in parent directories of the study (study is moved, or any parent is moved
                     // or renamed)
                     if (
-                        getNotifiedDirectoryUuids(eventData.headers).some((uuid) =>
+                        getNotifiedDirectoryUuids(JSON.parse(eventData.payload)).some((uuid) =>
                             studyParentDirectoriesUuidsRef.current.includes(uuid)
                         )
                     ) {
