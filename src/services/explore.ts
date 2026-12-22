@@ -7,7 +7,7 @@
 
 import { ContingencyList } from './study/contingency-list';
 import type { UUID } from 'node:crypto';
-import { backendFetch, ElementType } from '@gridsuite/commons-ui';
+import { backendFetch, backendFetchJson, ElementType } from '@gridsuite/commons-ui';
 import { SpreadsheetCollection, SpreadsheetConfig } from 'components/spreadsheet-view/types/spreadsheet.type';
 
 const PREFIX_EXPLORE_SERVER_QUERIES = import.meta.env.VITE_API_GATEWAY + '/explore';
@@ -213,9 +213,17 @@ export interface DiagramConfigPosition {
 }
 
 export interface DiagramConfig {
-    scalingFactor?: number;
+    // Without the voltage levels of the filter
     voltageLevelIds: string[];
+    voltageLevelToOmitIds: string[];
     positions: DiagramConfigPosition[];
+    filterUuid?: UUID;
+    filterName?: string;
+}
+
+export function getDiagramConfig(id: UUID): Promise<DiagramConfig> {
+    console.info('Fetching diagram config ' + id);
+    return backendFetchJson(PREFIX_EXPLORE_SERVER_QUERIES + '/v1/explore/diagram-config/' + id);
 }
 
 export function createDiagramConfig(

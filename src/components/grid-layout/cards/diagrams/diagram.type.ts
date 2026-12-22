@@ -45,7 +45,6 @@ export type SubstationDiagram = DiagramBase & {
 export type NetworkAreaDiagram = DiagramBase & {
     type: DiagramType.NETWORK_AREA_DIAGRAM;
     svg: DiagramSvg | null;
-    title?: string;
     nadConfigUuid: UUID | undefined;
     // Filter mode: the diagram shows what this filter matches on the current node
     filterUuid: UUID | undefined;
@@ -53,13 +52,13 @@ export type NetworkAreaDiagram = DiagramBase & {
     filterName?: string;
     // While it is the diagram's filter, the diagram is drawn from its own voltage levels
     deletedFilterUuid?: UUID;
-    currentNadConfigUuid?: UUID;
     voltageLevelIds: string[];
     voltageLevelToExpandIds: string[];
     // Sent once, for the next drawing to add the voltage levels of this filter
     filterToAddUuid?: UUID;
     voltageLevelToOmitIds: string[];
     positions: DiagramConfigPosition[];
+    hasUnsavedEdits: boolean;
 };
 
 export type Diagram = VoltageLevelDiagram | SubstationDiagram | NetworkAreaDiagram;

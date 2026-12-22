@@ -18,10 +18,10 @@ import {
     selectPanelByType,
     selectPanels,
 } from '../../../redux/slices/workspace-selectors';
-import type { PanelState, NadPanelFields, SpreadsheetPanel } from '../types/workspace.types';
+import type { NADPanel, PanelState, SpreadsheetPanel } from '../types/workspace.types';
 import { PanelType } from '../types/workspace.types';
 import { type AppDispatch, store } from '../../../redux/store';
-import { EquipmentType } from '@gridsuite/commons-ui';
+import { EquipmentType, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { AppState } from 'redux/reducer.type';
 import {
     createNADPanel,
@@ -34,6 +34,8 @@ import {
 } from './workspace-panel-utils';
 import { getPanelConfig } from '../constants/workspace.constants';
 import { panelBackendManager } from '../utils/panel-backend-manager';
+import { getPanels, updatePanels as updatePanelsOnBackend } from '../../../services/study/workspace';
+import { type DiagramConfig, getDiagramConfig } from '../../../services/explore';
 import {
     deleteLocalStoragePanelStates,
     saveLocalStoragePanelZIndex,
@@ -45,8 +47,11 @@ const getNextZIndex = (panels: PanelState[]): number => {
     return Math.max(0, ...panels.map((p) => p.zIndex ?? 0)) + 1;
 };
 
+type NadSource = { diagramConfigUuid: UUID } | Partial<DiagramConfig>;
+
 export const useWorkspacePanelActions = () => {
     const dispatch = useDispatch<AppDispatch>();
+    const { snackError } = useSnackMessage();
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const workspaceId = useSelector(selectActiveWorkspaceId);
 
@@ -302,42 +307,51 @@ export const useWorkspacePanelActions = () => {
     );
 
     // NAD operations
-    const openNAD = useCallback(
-        ({
-            title,
-            nadConfigUuid,
-            filterUuid,
-            filterName,
-            initialVoltageLevelIds,
-        }: {
-            title?: string;
-            nadConfigUuid?: UUID;
-            filterUuid?: UUID;
-            filterName?: string;
-            initialVoltageLevelIds?: string[];
-        }) => {
-            const newPanel = createNADPanel({
-                title,
-                initialVoltageLevelIds,
-                nadConfigUuid,
-                filterUuid,
-                filterName,
-            });
-            saveAndFocusPanel(newPanel);
-            // The panel must exist server side before its diagram saves a config for it
-            panelBackendManager.flush();
+    const showNAD = useCallback(
+        (panel: NADPanel, source: NadSource, onShown?: () => void) => {
+            if (!studyUuid || !workspaceId) return;
+            const show = async () => {
+                const nadConfig =
+                    'diagramConfigUuid' in source ? await getDiagramConfig(source.diagramConfigUuid) : source;
+                await updatePanelsOnBackend(studyUuid, workspaceId, [{ ...panel, nadConfig }]);
+                // Read again for the NAD config id given by the backend
+                const [savedPanel] = await getPanels(studyUuid, workspaceId, [panel.id]);
+                saveAndFocusPanel(savedPanel, false);
+                onShown?.();
+            };
+            show().catch((error) =>
+                snackWithFallback(snackError, error, {
+                    headerId: 'diagramConfigLoadError',
+                    headerValues: { item: panel.title },
+                })
+            );
         },
-        [saveAndFocusPanel]
+        [studyUuid, workspaceId, saveAndFocusPanel, snackError]
     );
 
-    const updateNADFields = useCallback(
-        ({ panelId, fields }: { panelId: UUID; fields: Partial<NadPanelFields> }) => {
+    const openNAD = useCallback(
+        ({ title, source }: { title?: string; source: NadSource }) => showNAD(createNADPanel({ title }), source),
+        [showNAD]
+    );
+
+    const replaceNAD = useCallback(
+        ({
+            panelId,
+            title,
+            source,
+            onReplaced,
+        }: {
+            panelId: UUID;
+            title: string;
+            source: NadSource;
+            onReplaced: () => void;
+        }) => {
             const panel = selectPanel(store.getState(), panelId);
             if (!panel || !isNADPanel(panel)) return;
 
-            savePanels([{ ...panel, ...fields }], false);
+            showNAD({ ...panel, title }, source, onReplaced);
         },
-        [savePanels]
+        [showNAD]
     );
 
     const setPanelEditMode = useCallback(
@@ -386,22 +400,14 @@ export const useWorkspacePanelActions = () => {
 
             const newNadPanel = createNADPanel({
                 title: voltageLevelName,
-                initialVoltageLevelIds: [voltageLevelId],
                 position: sldPanel.position,
                 size: sldPanel.size,
             });
-
-            const updatedSld = {
-                ...sldPanel,
-                ...getDefaultAssociatedSldPositionAndSize(),
-                parentNadPanelId: newNadPanel.id,
-            };
-
-            savePanels([updatedSld]);
-            saveAndFocusPanel(newNadPanel);
-            panelBackendManager.flush();
+            showNAD(newNadPanel, { voltageLevelIds: [voltageLevelId] }, () =>
+                associateSldToNad({ sldPanelId, nadPanelId: newNadPanel.id })
+            );
         },
-        [savePanels, saveAndFocusPanel]
+        [showNAD, associateSldToNad]
     );
 
     // Associated SLD operations
@@ -487,7 +493,7 @@ export const useWorkspacePanelActions = () => {
         associateVoltageLevelWithNad,
         associateSldToNad,
         dissociateSldFromNad,
-        updateNADFields,
+        replaceNAD,
         setPanelEditMode,
         setPanelFocusMode,
         addToNadNavigationHistory,

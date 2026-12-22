@@ -62,7 +62,7 @@ export const CustomSuffixRenderer: FunctionComponent<CustomSuffixRendererProps> 
         (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
             e.stopPropagation();
             onClose?.();
-            openNAD({ title: element.id, initialVoltageLevelIds: [element.id] });
+            openNAD({ title: element.id, source: { voltageLevelIds: [element.id] } });
         },
         [openNAD, element.id, onClose]
     );

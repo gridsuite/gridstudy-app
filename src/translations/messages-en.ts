@@ -806,6 +806,7 @@ const messages_en = {
     diagramConfigUpdateMsg: 'Network area diagram {item} updated',
     diagramConfigCreationError: 'Network area diagram creation error',
     diagramConfigUpdateError: 'Error while updating network area diagram {item}',
+    diagramConfigLoadError: 'Error while loading network area diagram {item}',
     diagramConfigSave: 'Create a new network area diagram',
     diagramConfigUpdate: 'Replace an existing network area diagram',
     EditNad: 'Edit',

@@ -107,7 +107,7 @@ const SelectionCreationPanel: React.FC<SelectionCreationPanelProps> = ({
                 )
                 .filter((id): id is string => !!id);
 
-            openNAD({ title: formData.name, initialVoltageLevelIds: voltageLevelIds });
+            openNAD({ title: formData.name, source: { voltageLevelIds } });
             return;
         }
 

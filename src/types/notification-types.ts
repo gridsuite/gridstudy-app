@@ -267,8 +267,6 @@ interface WorkspacePanelsDeletedEventDataHeaders extends CommonStudyEventDataHea
 
 interface WorkspaceNadConfigUpdatedEventDataHeaders extends CommonStudyEventDataHeaders {
     updateType: NotificationType.WORKSPACE_NAD_CONFIG_UPDATED;
-    workspaceUuid: UUID;
-    panelId: UUID;
     clientId?: UUID;
 }
 
@@ -572,7 +570,7 @@ export interface WorkspacePanelsDeletedEventData extends CommonStudyEventData {
 
 export interface WorkspaceNadConfigUpdatedEventData extends CommonStudyEventData {
     headers: WorkspaceNadConfigUpdatedEventDataHeaders;
-    payload: string;
+    payload: UUID; // The NAD config saved
 }
 
 export function isComputationResultColumnFilterUpdatedNotification(

@@ -48,7 +48,7 @@ export const NadPanelContent = memo(function NadPanelContent({
         loading,
         globalError,
         editDiagram,
-        replaceNadConfig,
+        toNadConfig,
         editHistory,
         restoreHistoryState,
     } = useNadDiagram({
@@ -107,7 +107,7 @@ export const NadPanelContent = memo(function NadPanelContent({
                         visible
                         onVoltageLevelClick={handleVoltageLevelClick}
                         onEdit={editDiagram}
-                        onReplaceNad={replaceNadConfig}
+                        toNadConfig={toNadConfig}
                         editHistory={editHistory}
                         restoreHistoryState={restoreHistoryState}
                         nadPanelId={panelId}
