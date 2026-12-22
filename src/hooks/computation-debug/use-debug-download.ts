@@ -6,8 +6,13 @@
  */
 import { useCallback } from 'react';
 import type { UUID } from 'node:crypto';
-import { ComputingType, formatComputingTypeLabel, snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
-import { downloadZipFile } from '../../services/utils';
+import {
+    downloadFile,
+    ComputingType,
+    formatComputingTypeLabel,
+    snackWithFallback,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import { HttpStatusCode } from '../../utils/http-status-code';
 import { downloadDebugFileDynamicSimulation } from '../../services/dynamic-simulation';
 import { downloadDebugFileDynamicSecurityAnalysis } from '../../services/dynamic-security-analysis';
@@ -44,7 +49,7 @@ export default function useDebugDownload() {
                     }
 
                     const blob = await response.blob();
-                    downloadZipFile(blob, filename);
+                    downloadFile(blob, filename);
                 })
                 .catch((responseError) => {
                     const error = responseError as Error & { status: number };
