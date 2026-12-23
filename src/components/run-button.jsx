@@ -10,19 +10,30 @@ import PropTypes from 'prop-types';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import SplitButton from './utils/split-button';
-import RunningStatus from './utils/running-status';
-import { ComputingType } from '@gridsuite/commons-ui';
+import { ComputingType, RunningStatus } from '@gridsuite/commons-ui';
 import { useSelector } from 'react-redux';
 import { SelectOptionsDialog } from '../utils/dialogs';
-import { DialogContentText } from '@mui/material';
+import { DialogContentText, useMediaQuery } from '@mui/material';
+import { LOAD_FLOW_RUNNABLES } from './run-button.constant';
 
-const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, disabled }) => {
+/** @typedef {{ context: { runnable: string }, debug: boolean }} PendingRunButtonComputation */
+
+const RunButton = ({
+    runnables,
+    activeRunnables,
+    getStatus,
+    computationStopped,
+    disabled,
+    canRun = () => true,
+    getReachedQuota = () => undefined,
+}) => {
     const intl = useIntl();
     const isDirtyComputationParameters = useSelector((state) => state.isDirtyComputationParameters);
-    const [isLaunchingPopupOpen, setIsLaunchingPopupOpen] = useState(false);
-
-    // a transient state which is used only for a run with popup dialog
-    const [runWithDebug, setRunWithDebug] = useState(false);
+    const isBelowMd = useMediaQuery((theme) => theme.breakpoints.down('md'));
+    const isBelowLg = useMediaQuery((theme) => theme.breakpoints.down('lg'));
+    const [pendingComputation, setPendingComputation] = useState(
+        /** @type {PendingRunButtonComputation | null} */ (null)
+    );
 
     const runnablesText = useMemo(
         () => Object.fromEntries(activeRunnables.map((k) => [k, intl.formatMessage({ id: runnables[k].messageId })])),
@@ -37,28 +48,57 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
             case RunningStatus.IDLE:
                 return Object.values(runnablesText);
             case RunningStatus.RUNNING:
-                return Array.of(intl.formatMessage({ id: 'StopComputation' }));
+            case RunningStatus.PRELOADING:
             default:
                 return [];
         }
     }
 
+    // only one computation can run at a time on a node, so we can take the first running one found
+    const runningRunnable = useMemo(
+        () =>
+            activeRunnables.find((runnable) => {
+                const status = getStatus(runnable);
+                return status === RunningStatus.RUNNING || status === RunningStatus.PRELOADING;
+            }),
+        [activeRunnables, getStatus]
+    );
+
     useEffect(() => {
-        if (!activeRunnables.includes(selectedRunnable)) {
+        if (runningRunnable) {
+            // always show the running computation (ex : when switching to a node with a computation already running)
+            setSelectedRunnable(runningRunnable);
+        } else if (!activeRunnables.includes(selectedRunnable)) {
             // a computation may become unavailable when developer mode is disabled, then switch on first one
             setSelectedRunnable(activeRunnables[0]);
         }
-    }, [activeRunnables, selectedRunnable, setSelectedRunnable]);
+    }, [runningRunnable, activeRunnables, selectedRunnable]);
 
     const getRunningStatus = useCallback(() => {
         return getStatus(selectedRunnable);
     }, [selectedRunnable, getStatus]);
 
+    // the button label is shortened on small screens, the options keep the full labels
+    function getButtonText() {
+        const messageId = runnables[selectedRunnable].messageId;
+        if (isBelowMd) {
+            return intl.formatMessage({ id: `runButton.short.${messageId}` });
+        }
+        if (isBelowLg) {
+            return intl.formatMessage({ id: `runButton.medium.${messageId}` });
+        }
+        return intl.formatMessage({ id: messageId });
+    }
+
     function isButtonDisable() {
-        if (
-            selectedRunnable === 'LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS' ||
-            selectedRunnable === 'LOAD_FLOW_WITH_RATIO_TAP_CHANGERS'
-        ) {
+        if (!canRun(selectedRunnable) || getReachedQuota(selectedRunnable)) {
+            return true;
+        }
+        if (getRunningStatus() === RunningStatus.PRELOADING) {
+            return true;
+        }
+
+        if (LOAD_FLOW_RUNNABLES.includes(selectedRunnable)) {
             // We run once loadflow analysis, as it will always return the same result for one hypothesis
             return getRunningStatus() !== RunningStatus.IDLE;
         }
@@ -67,8 +107,7 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
             // Load flow button's status must be "SUCCEED"
             return (
                 getRunningStatus() === RunningStatus.RUNNING ||
-                (getStatus('LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS') !== RunningStatus.SUCCEED &&
-                    getStatus('LOAD_FLOW_WITH_RATIO_TAP_CHANGERS') !== RunningStatus.SUCCEED)
+                !LOAD_FLOW_RUNNABLES.some((runnable) => getStatus(runnable) === RunningStatus.SUCCEED)
             );
         }
 
@@ -84,8 +123,7 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
             // Load flow button's status must be "SUCCEED"
             return (
                 getRunningStatus() === RunningStatus.RUNNING ||
-                (getStatus('LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS') !== RunningStatus.SUCCEED &&
-                    getStatus('LOAD_FLOW_WITH_RATIO_TAP_CHANGERS') !== RunningStatus.SUCCEED)
+                !LOAD_FLOW_RUNNABLES.some((runnable) => getStatus(runnable) === RunningStatus.SUCCEED)
             );
         }
 
@@ -96,8 +134,7 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
     const attemptStartComputation = useCallback(
         (debug) => {
             if (isDirtyComputationParameters) {
-                setIsLaunchingPopupOpen(true);
-                setRunWithDebug(debug);
+                setPendingComputation({ context: { runnable: selectedRunnable }, debug });
             } else {
                 runnables[selectedRunnable].startComputation(debug);
             }
@@ -106,13 +143,15 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
     );
 
     const handleLaunchingPopupClose = useCallback(() => {
-        setIsLaunchingPopupOpen(false);
+        setPendingComputation(null);
     }, []);
 
     const handleLaunchingPopup = useCallback(() => {
-        setIsLaunchingPopupOpen(false);
-        runnables[selectedRunnable].startComputation(runWithDebug);
-    }, [runnables, selectedRunnable, runWithDebug]);
+        if (pendingComputation) {
+            setPendingComputation(null);
+            runnables[pendingComputation.context.runnable].startComputation(pendingComputation.debug);
+        }
+    }, [runnables, pendingComputation]);
 
     return (
         <>
@@ -123,14 +162,15 @@ const RunButton = ({ runnables, activeRunnables, getStatus, computationStopped, 
                 onClick={attemptStartComputation}
                 runningStatus={getRunningStatus()}
                 buttonDisabled={disabled || isButtonDisable()}
-                selectionDisabled={disabled}
-                text={runnablesText[selectedRunnable] || ''}
+                selectionDisabled={disabled || getRunningStatus() === RunningStatus.PRELOADING}
+                text={getButtonText()}
                 actionOnRunnable={runnables[selectedRunnable].actionOnRunnable}
                 computationStopped={computationStopped}
+                reachedQuotas={activeRunnables.map(getReachedQuota)}
             />
             <SelectOptionsDialog
                 title={''}
-                open={isLaunchingPopupOpen}
+                open={pendingComputation !== null}
                 onClose={handleLaunchingPopupClose}
                 onClick={handleLaunchingPopup}
                 child={
@@ -156,6 +196,8 @@ RunButton.propTypes = {
     getStatus: PropTypes.func.isRequired,
     computationStopped: PropTypes.bool.isRequired,
     disabled: PropTypes.bool,
+    canRun: PropTypes.func,
+    getReachedQuota: PropTypes.func,
 };
 
 export default RunButton;

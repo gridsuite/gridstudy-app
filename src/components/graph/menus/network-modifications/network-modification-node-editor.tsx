@@ -8,35 +8,49 @@
 import {
     ArrowsInputIcon,
     ComposedModificationMetadata,
-    ElementSaveDialog,
+    createRootNetworksColumns,
     ElementType,
     EquipmentType,
     ErrorMessage,
-    ExcludedNetworkModifications,
     fetchNetworkModification,
     IElementCreationDialog,
     IElementUpdateDialog,
+    isCompositeModification,
+    isReferenceModification,
     MAX_COMPOSITE_NESTING_DEPTH,
     MODIFICATION_TYPES,
+    MenuSection,
+    MenuDefinitionSubItem,
+    MenuDefinitionWithoutSubItem,
+    ModificationMoveInfos,
     ModificationType,
+    moveModifications,
+    NetworkModificationsMenu,
     NetworkModificationMetadata,
     NetworkModificationsTable,
     NotificationsUrlKeys,
     removeNullFields,
-    setModificationMetadata,
+    setModificationActivation,
+    setModificationNameAndDescription,
     snackWithFallback,
+    TabularModificationType,
+    unshareNetworkModification,
+    updateElement,
+    updateModificationApplicabilityByRootNetwork,
     useNotificationsListener,
     usePrevious,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
+import { useSnackPasteForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
 import ContentPasteIcon from '@mui/icons-material/ContentPaste';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
-import { Alert, Box, CircularProgress, Toolbar, Tooltip } from '@mui/material';
+import { Alert, Box, Divider, Toolbar, Tooltip } from '@mui/material';
 import IconButton from '@mui/material/IconButton';
+import { useForkRef } from '@mui/material/utils';
 
 import BatteryCreationDialog from 'components/dialogs/network-modifications/battery/creation/battery-creation-dialog';
 import BatteryModificationDialog from 'components/dialogs/network-modifications/battery/modification/battery-modification-dialog';
@@ -61,7 +75,6 @@ import ShuntCompensatorCreationDialog from 'components/dialogs/network-modificat
 import ShuntCompensatorModificationDialog from 'components/dialogs/network-modifications/shunt-compensator/modification/shunt-compensator-modification-dialog';
 import SubstationCreationDialog from 'components/dialogs/network-modifications/substation/creation/substation-creation-dialog';
 import SubstationModificationDialog from 'components/dialogs/network-modifications/substation/modification/substation-modification-dialog';
-import { TabularModificationType } from 'components/dialogs/network-modifications/tabular/tabular-common';
 import { TabularDialog } from 'components/dialogs/network-modifications/tabular/tabular-dialog';
 import TwoWindingsTransformerCreationDialog from 'components/dialogs/network-modifications/two-windings-transformer/creation/two-windings-transformer-creation-dialog';
 import VoltageInitModificationDialog from 'components/dialogs/network-modifications/voltage-init-modification/voltage-init-modification-dialog';
@@ -69,79 +82,80 @@ import VoltageLevelCreationDialog from 'components/dialogs/network-modifications
 import VoltageLevelModificationDialog from 'components/dialogs/network-modifications/voltage-level/modification/voltage-level-modification-dialog';
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
-import NetworkModificationsMenu from 'components/graph/menus/network-modifications/network-modifications-menu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-    addNotification,
-    removeNotificationByNode,
-    setHighlightModification,
-    setModificationsInProgress,
-} from '../../../../redux/actions';
+import { setHighlightModification } from '../../../../redux/actions';
 import TwoWindingsTransformerModificationDialog from '../../../dialogs/network-modifications/two-windings-transformer/modification/two-windings-transformer-modification-dialog';
-import { useIsAnyNodeBuilding } from '../../../utils/is-any-node-building-hook';
+import {
+    useIsBuildBlocked,
+    useIsEditBlocked,
+    useIsNodeUpdating,
+} from 'components/node-activity/hooks/use-node-activity';
 
 import { FileUpload, RestoreFromTrash } from '@mui/icons-material';
+
 import ImportModificationDialog from '../../../dialogs/import-composite/import-modification-dialog';
 import RestoreModificationDialog from 'components/dialogs/restore-modification-dialog';
 import type { UUID } from 'node:crypto';
 import { AppState } from 'redux/reducer.type';
-import { createCompositeModifications, updateCompositeModifications } from '../../../../services/explore';
-import { copyOrMoveModifications } from '../../../../services/study';
+import {
+    createCompositeModifications,
+    shareCompositeModification,
+    updateCompositeModifications,
+} from '../../../../services/explore';
 import {
     assembleModificationsIntoComposite,
-    fetchExcludedNetworkModifications,
     fetchNetworkModifications,
     stashModifications,
 } from '../../../../services/study/network-modifications';
 import {
-    MenuDefinitionSubItem,
-    MenuDefinitionWithoutSubItem,
-    MenuSection,
+    ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
     NetworkModificationCopyType,
     NetworkModificationData,
-} from './network-modification-menu.type';
+} from './network-modification.type';
 import StaticVarCompensatorCreationDialog from '../../../dialogs/network-modifications/static-var-compensator/creation/static-var-compensator-creation-dialog';
+import StaticVarCompensatorModificationDialog from '../../../dialogs/network-modifications/static-var-compensator/modification/static-var-compensator-modification-dialog';
 import ModificationByAssignmentDialog from '../../../dialogs/network-modifications/by-filter/by-assignment/modification-by-assignment-dialog';
 import ModificationByFormulaDialog from '../../../dialogs/network-modifications/by-filter/by-formula/modification-by-formula-dialog';
 import ByFilterDeletionDialog from '../../../dialogs/network-modifications/by-filter/by-filter-deletion/by-filter-deletion-dialog';
 import { LccCreationDialog } from '../../../dialogs/network-modifications/hvdc-line/lcc/creation/lcc-creation-dialog';
 import { styles } from './network-modification-node-editor-utils';
+import SaveNetworkModificationsDialog from './save-network-modifications-dialog';
 import {
     CommonStudyEventData,
     isModificationsDeleteFinishedNotification,
     isModificationsUpdateFinishedNotification,
     isNodeDeletedNotification,
-    isPendingModificationNotification,
-    ModificationsCreationInProgressEventData,
-    ModificationsDeletingInProgressEventData,
-    ModificationsRestoringInProgressEventData,
-    ModificationsStashingInProgressEventData,
-    ModificationsUpdatingInProgressEventData,
-    NotificationType,
+    isSharedElementUpdateNotification,
+    isRootNetworksUpdatedNotification,
     parseEventData,
 } from 'types/notification-types';
 import { LccModificationDialog } from '../../../dialogs/network-modifications/hvdc-line/lcc/modification/lcc-modification-dialog';
 import VoltageLevelTopologyModificationDialog from '../../../dialogs/network-modifications/voltage-level/topology-modification/voltage-level-topology-modification-dialog';
 import CreateCouplingDeviceDialog from '../../../dialogs/network-modifications/coupling-device/modification/create-coupling-device-dialog';
 import { BalancesAdjustmentDialog } from '../../../dialogs/network-modifications/balances-adjustment/balances-adjustment-dialog';
+import { NetworkReductionDialog } from '../../../dialogs/network-modifications/network-reduction/network-reduction-dialog';
 import CreateVoltageLevelTopologyDialog from '../../../dialogs/network-modifications/voltage-level/topology-creation/create-voltage-level-topology-dialog';
 import { NodeType } from 'components/graph/tree-node.type';
+import { BuildButton } from 'components/graph/nodes/build-button';
 import { LimitSetsModificationDialog } from '../../../dialogs/network-modifications/limit-sets/limit-sets-modification-dialog';
 import CreateVoltageLevelSectionDialog from '../../../dialogs/network-modifications/voltage-level/section/create-voltage-level-section-dialog';
 import MoveVoltageLevelFeederBaysDialog from '../../../dialogs/network-modifications/voltage-level/move-feeder-bays/move-voltage-level-feeder-bays-dialog';
 import { useCopiedNetworkModifications } from 'hooks/copy-paste/use-copied-network-modifications';
 import { FetchStatus } from '../../../../services/utils.type';
-import { createBaseColumns, createRootNetworksColumns } from './network-modification-table/createColumns';
+import { createBaseColumns } from './network-modification-table/createColumns';
 import { ColumnDef } from '@tanstack/react-table';
+import { copyModifications } from '../../../../services/study';
 
 const nonEditableModificationTypes = new Set([
     'EQUIPMENT_ATTRIBUTE_MODIFICATION',
     'GROOVY_SCRIPT',
     'OPERATING_STATUS_MODIFICATION',
     'COMPOSITE_MODIFICATION',
+    'MODIFICATION_REFERENCE',
 ]);
 
 const isEditableModification = (modif: NetworkModificationMetadata) => {
@@ -151,8 +165,29 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
     return !nonEditableModificationTypes.has(modif.type);
 };
 
+const isTextInput = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'checkbox';
+
+const hotkeyOptions: HotkeyOptions = {
+    enableOnFormTags: ['input'],
+    ignoreEventWhen: ({ target, repeat }) =>
+        // a held key must not trigger several server requests
+        repeat ||
+        // inputs are ignored except when this is a checkbox ie what the user will click before cutting/copying/deleting
+        isTextInput(target) ||
+        // if some text is selected, the text is copied/cut/deleted, not the modifications
+        Boolean(window.getSelection()?.toString()),
+    preventDefault: true,
+};
+
+const pasteHotkeyOptions: HotkeyOptions = {
+    ...hotkeyOptions,
+    ignoreEventWhen: ({ target, repeat }) => repeat || isTextInput(target),
+};
+
+const isCompositeOrSharedComposite = (modification: NetworkModificationMetadata) =>
+    isCompositeModification(modification) || isCompositeModification(modification.referencedInfos);
+
 const NetworkModificationNodeEditor = () => {
-    const notificationIdList = useSelector((state: AppState) => state.notificationIdList);
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const rootNetworks = useSelector((state: AppState) => state.rootNetworks);
     const createdRootNetworks = rootNetworks.filter((rn) => !rn.isCreating);
@@ -160,10 +195,9 @@ const NetworkModificationNodeEditor = () => {
     const createdRootNetworksLength = createdRootNetworks.length;
     const createdRootNetworksPreviousLength = usePrevious(createdRootNetworks.length);
     const { snackInfo, snackError } = useSnackMessage();
+    const snackPasteForbiddenByShared = useSnackPasteForbiddenByShared();
     const [modifications, setModifications] = useState<NetworkModificationMetadata[]>([]);
-    const [modificationsToExclude, setModificationsToExclude] = useState<ExcludedNetworkModifications[]>([]);
     const [saveInProgress, setSaveInProgress] = useState(false);
-    const [deleteInProgress, setDeleteInProgress] = useState(false);
     const [modificationsToRestore, setModificationsToRestore] = useState<NetworkModificationMetadata[]>([]);
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
     const isRootNode = currentNode?.type === NodeType.ROOT;
@@ -171,22 +205,16 @@ const NetworkModificationNodeEditor = () => {
     const isMonoRootStudy = useSelector((state: AppState) => state.isMonoRootStudy);
 
     const currentNodeIdRef = useRef<UUID>(null); // initial empty to get first update
-    const [pendingState, setPendingState] = useState(false);
 
     const [selectedNetworkModifications, setSelectedNetworkModifications] = useState<ComposedModificationMetadata[]>(
         []
     );
 
-    // TODO : this is temporary, until copy/paste/save is done for the shared modifications in GRD-4785 :
-    const selectionContainsShared: boolean = useMemo(() => {
-        return selectedNetworkModifications.some(
-            (modification: ComposedModificationMetadata) =>
-                modification.type === ModificationType.MODIFICATION_REFERENCE
-        );
-    }, [selectedNetworkModifications]);
-
     const [isDragging, setIsDragging] = useState(false);
     const [isAssemblyDepthExceeded, setIsAssemblyDepthExceeded] = useState(false);
+
+    // Whether the current selection reaches inside a shared modification the user can't write into.
+    const [selectionContainsLockedModification, setSelectionContainsLockedModification] = useState(false);
 
     const [editDialogOpen, setEditDialogOpen] = useState<string | undefined>(undefined);
     const [editData, setEditData] = useState<NetworkModificationData | undefined>(undefined);
@@ -195,9 +223,11 @@ const NetworkModificationNodeEditor = () => {
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [createCompositeModificationDialogOpen, setCreateCompositeModificationDialogOpen] = useState(false);
     const dispatch = useDispatch();
-    const [notificationMessageId, setNotificationMessageId] = useState('');
     const [isFetchingModifications, setIsFetchingModifications] = useState(false);
-    const [isUpdate, setIsUpdate] = useState(false);
+    const [compositeToExpand, setCompositeToExpand] = useState<UUID | null>(null);
+    const [modificationToEdit, setModificationToEdit] = useState<ComposedModificationMetadata | undefined>(undefined);
+    const isUpdate = modificationToEdit !== undefined;
+    const isReadOnly = modificationToEdit?.childFromReadOnlyShared ?? false;
     const buttonAddRef = useRef<HTMLButtonElement>(null);
     const [modificationUuidsToReset, setModificationUuidsToReset] = useState<UUID[]>([]);
     const [modificationToEditLabel, setModificationToEditLabel] = useState<UUID | null>(null);
@@ -221,13 +251,12 @@ const NetworkModificationNodeEditor = () => {
             cleanOtherTabsClipboard('copiedModificationsInvalidationMsgFromStudyClosure');
         });
     }, [cleanOtherTabsClipboard]);
-
     // TODO this is not complete.
     // We should clean Clipboard on notifications when another user edit
     // a modification on a public study which is in the clipboard.
     // We don't have precision on notifications to do this for now.
     const handleValidatedDialog = () => {
-        if (editData?.uuid && networkModificationsToCopy.includes(editData?.uuid)) {
+        if (editData?.uuid && networkModificationsToCopy.some((m) => m.uuid === editData?.uuid)) {
             cleanClipboard();
         }
     };
@@ -235,6 +264,7 @@ const NetworkModificationNodeEditor = () => {
     const handleCloseDialog = () => {
         setEditDialogOpen(undefined);
         setEditData(undefined);
+        setModificationToEdit(undefined);
     };
 
     function withDefaultParams(Dialog: React.FC<any>) {
@@ -247,6 +277,7 @@ const NetworkModificationNodeEditor = () => {
                 currentRootNetworkUuid={currentRootNetworkUuid}
                 editData={editData}
                 isUpdate={isUpdate}
+                isReadOnly={isReadOnly}
                 editDataFetchStatus={editDataFetchStatus}
                 exportCsvResetKey={`${studyUuid}-${currentNode?.id}-${currentRootNetworkUuid}`}
             />
@@ -263,6 +294,7 @@ const NetworkModificationNodeEditor = () => {
                 currentRootNetworkUuid={currentRootNetworkUuid}
                 editData={editData}
                 isUpdate={isUpdate}
+                isReadOnly={isReadOnly}
                 editDataFetchStatus={editDataFetchStatus}
                 dialogMode={dialogMode}
             />
@@ -280,6 +312,7 @@ const NetworkModificationNodeEditor = () => {
                     currentRootNetworkUuid={currentRootNetworkUuid}
                     editData={editData as EquipmentDeletionDtoWithId}
                     isUpdate={isUpdate}
+                    isReadOnly={isReadOnly}
                     editDataFetchStatus={editDataFetchStatus}
                     equipmentType={equipmentType}
                 />
@@ -294,7 +327,7 @@ const NetworkModificationNodeEditor = () => {
             // We have a single deletion modification type, but we have a deletion menu item ID per equipment type
             // (because we want to preset the equipment type in creation case)
             id: equipmentType + '_DELETION_MENU_ITEM',
-            label: 'DeleteFromMenu',
+            label: 'menu.delete',
             action: () => equipmentDeletionDialogWithDefaultParams(equipmentType),
         };
     };
@@ -314,7 +347,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.SUBSTATION_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(SubstationModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.SUBSTATION),
@@ -331,7 +364,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_MODIFICATION.type,
-                            label: 'ModifyCharacteristics',
+                            label: 'menu.modify.vl.characteristics',
                             action: () => withDefaultParams(VoltageLevelModificationDialog),
                         },
                         {
@@ -346,17 +379,17 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.CREATE_COUPLING_DEVICE.type,
-                            label: 'CREATE_COUPLING_DEVICE',
+                            label: 'CreateCouplingDevice',
                             action: () => withDefaultParams(CreateCouplingDeviceDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
-                            label: 'VOLTAGE_LEVEL_TOPOLOGY',
+                            label: 'menu.modify.vl.topology',
                             action: () => withDefaultParams(VoltageLevelTopologyModificationDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.MOVE_VOLTAGE_LEVEL_FEEDER_BAYS.type,
-                            label: 'MOVE_VOLTAGE_LEVEL_FEEDER_BAYS',
+                            label: 'MoveVoltageLevelFeederBays',
                             action: () => withDefaultParams(MoveVoltageLevelFeederBaysDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.VOLTAGE_LEVEL),
@@ -378,7 +411,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LINE_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LineModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.LINE),
@@ -386,7 +419,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'ATTACHING_LINES',
-                    label: 'AttachingLines',
+                    label: 'menu.lines.attaching',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_ATTACH_TO_VOLTAGE_LEVEL.type,
@@ -407,7 +440,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'SPLITTING_LINES',
-                    label: 'SplittingLines',
+                    label: 'menu.lines.splitting',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LINE_SPLIT_WITH_VOLTAGE_LEVEL.type,
@@ -437,7 +470,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.TWO_WINDINGS_TRANSFORMER_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(TwoWindingsTransformerModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.TWO_WINDINGS_TRANSFORMER),
@@ -445,7 +478,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'VSC',
-                    label: 'VSC',
+                    label: 'menu.VSC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.VSC_CREATION.type,
@@ -454,7 +487,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.VSC_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(VscModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.HVDC_LINE),
@@ -462,7 +495,7 @@ const NetworkModificationNodeEditor = () => {
                 },
                 {
                     id: 'LCC',
-                    label: 'LCC',
+                    label: 'menu.LCC',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.LCC_CREATION.type,
@@ -471,7 +504,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LCC_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LccModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.HVDC_LINE),
@@ -493,7 +526,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.GENERATOR_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(GeneratorModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.GENERATOR),
@@ -510,7 +543,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.BATTERY_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(BatteryModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.BATTERY),
@@ -527,7 +560,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.LOAD_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(LoadModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.LOAD),
@@ -544,7 +577,7 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.SHUNT_COMPENSATOR_MODIFICATION.type,
-                            label: 'ModifyFromMenu',
+                            label: 'menu.modify',
                             action: () => withDefaultParams(ShuntCompensatorModificationDialog),
                         },
                         equipmentDeletionSubItems(EquipmentType.SHUNT_COMPENSATOR),
@@ -559,6 +592,11 @@ const NetworkModificationNodeEditor = () => {
                             label: 'menu.create',
                             action: () => withDefaultParams(StaticVarCompensatorCreationDialog),
                         },
+                        {
+                            id: MODIFICATION_TYPES.STATIC_VAR_COMPENSATOR_MODIFICATION.type,
+                            label: 'menu.modify',
+                            action: () => withDefaultParams(StaticVarCompensatorModificationDialog),
+                        },
                         equipmentDeletionSubItems(EquipmentType.STATIC_VAR_COMPENSATOR),
                     ],
                 },
@@ -569,7 +607,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'GENERATION_AND_LOAD',
-                    label: 'GenerationAndLoad',
+                    label: 'menu.generationAndLoad',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.GENERATOR_SCALING.type,
@@ -606,7 +644,7 @@ const NetworkModificationNodeEditor = () => {
             items: [
                 {
                     id: 'MULTIPLE',
-                    label: 'MultipleEquipment',
+                    label: 'menu.multiple.equipment',
                     subItems: [
                         {
                             id: MODIFICATION_TYPES.TABULAR_CREATION.type,
@@ -616,18 +654,18 @@ const NetworkModificationNodeEditor = () => {
                         },
                         {
                             id: MODIFICATION_TYPES.TABULAR_MODIFICATION.type,
-                            label: 'BY_TABLE',
+                            label: 'menu.modifyByTable',
                             action: () =>
                                 tabularDialogWithDefaultParams(TabularDialog, TabularModificationType.MODIFICATION),
                         },
                         {
                             id: MODIFICATION_TYPES.MODIFICATION_BY_ASSIGNMENT.type,
-                            label: 'BY_FILTER',
+                            label: 'menu.modifyByFilter',
                             action: () => withDefaultParams(ModificationByAssignmentDialog),
                         },
                         {
                             id: MODIFICATION_TYPES.BY_FORMULA_MODIFICATION.type,
-                            label: 'BY_FORMULA',
+                            label: 'menu.modifyByFormula',
                             action: () => withDefaultParams(ModificationByFormulaDialog),
                         },
                         {
@@ -639,6 +677,11 @@ const NetworkModificationNodeEditor = () => {
                             id: MODIFICATION_TYPES.BY_FILTER_DELETION.type,
                             label: 'menu.deleteByFilter',
                             action: () => withDefaultParams(ByFilterDeletionDialog),
+                        },
+                        {
+                            id: MODIFICATION_TYPES.NETWORK_REDUCTION.type,
+                            label: 'NetworkReduction',
+                            action: () => withDefaultParams(NetworkReductionDialog),
                         },
                     ],
                 },
@@ -666,56 +709,6 @@ const NetworkModificationNodeEditor = () => {
         )
         .filter((item) => !('hide' in item && item.hide));
 
-    const fillNotification = useCallback(
-        (
-            eventData:
-                | ModificationsCreationInProgressEventData
-                | ModificationsUpdatingInProgressEventData
-                | ModificationsStashingInProgressEventData
-                | ModificationsRestoringInProgressEventData
-                | ModificationsDeletingInProgressEventData,
-            messageId: string
-        ) => {
-            // (work for all users)
-            // specific message id for each action type
-
-            setNotificationMessageId(messageId);
-            dispatch(addNotification([eventData.headers.parentNode ?? []]));
-        },
-        [dispatch]
-    );
-
-    const manageNotification = useCallback(
-        (
-            eventData:
-                | ModificationsCreationInProgressEventData
-                | ModificationsUpdatingInProgressEventData
-                | ModificationsStashingInProgressEventData
-                | ModificationsRestoringInProgressEventData
-                | ModificationsDeletingInProgressEventData
-        ) => {
-            let messageId;
-            switch (eventData.headers.updateType) {
-                case NotificationType.MODIFICATIONS_CREATION_IN_PROGRESS:
-                    messageId = 'network_modifications.creatingModification';
-                    break;
-                case NotificationType.MODIFICATIONS_UPDATING_IN_PROGRESS:
-                    messageId = 'network_modifications.updatingModification';
-                    break;
-                case NotificationType.MODIFICATIONS_STASHING_IN_PROGRESS:
-                    messageId = 'network_modifications.stashingModification';
-                    break;
-                case NotificationType.MODIFICATIONS_RESTORING_IN_PROGRESS:
-                    messageId = 'network_modifications.restoringModification';
-                    break;
-                default:
-                    messageId = '';
-            }
-            fillNotification(eventData, messageId);
-        },
-        [fillNotification]
-    );
-
     const dofetchNetworkModificationsToRestore = useCallback(() => {
         if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
             return;
@@ -731,67 +724,45 @@ const NetworkModificationNodeEditor = () => {
                 snackWithFallback(snackError, error);
             })
             .finally(() => {
-                setPendingState(false);
                 setIsFetchingModifications(false);
-                dispatch(setModificationsInProgress(false));
             });
-    }, [studyUuid, currentNode?.id, currentNode?.type, snackError, dispatch]);
+    }, [studyUuid, currentNode?.id, currentNode?.type, snackError]);
 
     const updateSelectedItems = useCallback((modifications: NetworkModificationMetadata[]) => {
         const toKeepIdsSet = new Set(modifications.map((e) => e.uuid));
         setSelectedNetworkModifications((oldselectedItems) => oldselectedItems.filter((s) => toKeepIdsSet.has(s.uuid)));
     }, []);
 
-    const dofetchNetworkModifications = useCallback(() => {
-        // Do not fetch modifications on the root node
-        if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
-            return;
-        }
-        setIsFetchingModifications(true);
-        fetchNetworkModifications(studyUuid, currentNode.id, false)
-            .then((res: NetworkModificationMetadata[]) => {
-                // Check if during asynchronous request currentNode has already changed
-                // otherwise accept fetch results
-                if (currentNode.id === currentNodeIdRef.current) {
+    const dofetchNetworkModifications = useCallback(
+        (isNodeSelection = false) => {
+            // Do not fetch modifications on the root node
+            if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
+                return;
+            }
+            setIsFetchingModifications(true);
+            fetchNetworkModifications(studyUuid, currentNode.id, false)
+                .then((res: NetworkModificationMetadata[]) => {
+                    // Ignore the results if currentNode has changed during the asynchronous request
+                    if (currentNode.id !== currentNodeIdRef.current) {
+                        return;
+                    }
                     const liveModifications = res.filter((networkModification) => !networkModification.stashed);
+                    const isSingleComposite =
+                        liveModifications.length === 1 && isCompositeOrSharedComposite(liveModifications[0]);
+                    setCompositeToExpand(isNodeSelection && isSingleComposite ? liveModifications[0].uuid : null);
                     updateSelectedItems(liveModifications);
                     setModifications(liveModifications);
                     setModificationsToRestore(res.filter((networkModification) => networkModification.stashed));
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error);
-            })
-            .finally(() => {
-                setPendingState(false);
-                setIsFetchingModifications(false);
-                dispatch(setModificationsInProgress(false));
-            });
-    }, [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError, dispatch]);
-
-    const dofetchExcludedNetworkModifications = useCallback(() => {
-        // Do not fetch modifications status on the root node
-        if (currentNode?.type !== 'NETWORK_MODIFICATION') {
-            return;
-        }
-        setIsFetchingModifications(true);
-        fetchExcludedNetworkModifications(studyUuid, currentNode.id)
-            .then((res: ExcludedNetworkModifications[]) => {
-                // Check if during asynchronous request currentNode has already changed
-                // otherwise accept fetch results
-                if (currentNode.id === currentNodeIdRef.current) {
-                    setModificationsToExclude(res);
-                }
-            })
-            .catch((error: Error) => {
-                snackWithFallback(snackError, error);
-            })
-            .finally(() => {
-                setPendingState(false);
-                setIsFetchingModifications(false);
-                dispatch(setModificationsInProgress(false));
-            });
-    }, [currentNode?.type, currentNode?.id, studyUuid, snackError, dispatch]);
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error);
+                })
+                .finally(() => {
+                    setIsFetchingModifications(false);
+                });
+        },
+        [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError]
+    );
 
     useEffect(() => {
         if (!currentNode) {
@@ -800,7 +771,7 @@ const NetworkModificationNodeEditor = () => {
         // first time with currentNode initialized then fetch modifications
         // (because if currentNode is not initialized, dofetchNetworkModifications silently does nothing)
         // OR next time if currentNodeId changed then fetch modifications
-        // OR when number of root networks has changed to fetch new applicabilities
+        // OR when number of root networks has changed
         const hasNodeChanged = !currentNodeIdRef.current || currentNodeIdRef.current !== currentNode.id;
         if (
             hasNodeChanged ||
@@ -809,10 +780,9 @@ const NetworkModificationNodeEditor = () => {
             currentNodeIdRef.current = currentNode.id;
             // Current node has changed then clear the modifications list
             setModifications([]);
-            setModificationsToExclude([]);
             setModificationsToRestore([]);
-            dofetchNetworkModifications();
-            dofetchExcludedNetworkModifications();
+            setCompositeToExpand(null);
+            dofetchNetworkModifications(hasNodeChanged);
         }
     }, [
         createdRootNetworksLength,
@@ -820,17 +790,36 @@ const NetworkModificationNodeEditor = () => {
         currentNode,
         dispatch,
         dofetchNetworkModifications,
-        dofetchExcludedNetworkModifications,
         modifications,
-        modificationsToExclude,
     ]);
 
     const handleNameChange = useCallback(
-        (modification: ComposedModificationMetadata, newName: string) =>
-            setModificationMetadata(studyUuid, currentNode?.id, modification.uuid, {
-                name: newName,
-                type: modification.type,
-            }),
+        (modification: ComposedModificationMetadata, newName: string) => {
+            if (isReferenceModification(modification)) {
+                return updateElement(
+                    modification.referencedId,
+                    {
+                        elementUuid: modification.referencedId,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
+            } else if (modification.parentSharedUuid) {
+                return updateElement(
+                    modification.parentSharedUuid,
+                    {
+                        elementUuid: modification.uuid,
+                        elementName: newName,
+                    },
+                    ElementType.MODIFICATION
+                );
+            } else {
+                return setModificationNameAndDescription(studyUuid, currentNode?.id, modification.uuid, {
+                    name: newName,
+                    type: modification.type,
+                });
+            }
+        },
         [studyUuid, currentNode?.id]
     );
 
@@ -850,41 +839,33 @@ const NetworkModificationNodeEditor = () => {
                 }
             }
 
-            if (isPendingModificationNotification(eventData)) {
-                if (currentNodeIdRef.current !== eventData.headers.parentNode) {
-                    return;
-                }
-                if (eventData.headers.updateType === NotificationType.MODIFICATIONS_DELETING_IN_PROGRESS) {
-                    // deleting means removing from trashcan (stashed elements) so there is no network modification
-                    setDeleteInProgress(true);
-                } else {
-                    dispatch(setModificationsInProgress(true));
-                    setPendingState(true);
-                    manageNotification(eventData);
-                }
-            }
-            // notify  finished action (success or error => we remove the loader)
-            // error handling in dialog for each equipment (snackbar with specific error showed only for current user)
+            // success or error, the modifications may have changed
             if (isModificationsUpdateFinishedNotification(eventData)) {
                 if (currentNodeIdRef.current !== eventData.headers.parentNode) {
                     return;
                 }
-                // fetch modifications because it must have changed
-                // Do not clear the modifications list, because currentNode is the concerned one
-                // this allows to append new modifications to the existing list.
                 dofetchNetworkModifications();
-                dofetchExcludedNetworkModifications();
-                dispatch(removeNotificationByNode([eventData.headers.parentNode, ...(eventData.headers.nodes ?? [])]));
             }
             if (isModificationsDeleteFinishedNotification(eventData)) {
                 if (currentNodeIdRef.current !== eventData.headers.parentNode) {
                     return;
                 }
-                setDeleteInProgress(false);
+                dofetchNetworkModifications();
+            }
+
+            // a shared (referenced) composite modification pointed at by this node was modified elsewhere
+            if (isSharedElementUpdateNotification(eventData)) {
+                if (currentNodeIdRef.current !== eventData.headers.parentNode) {
+                    return;
+                }
+                dofetchNetworkModifications();
+            }
+            // to get potentially updated network tags
+            if (isRootNetworksUpdatedNotification(eventData)) {
                 dofetchNetworkModifications();
             }
         },
-        [dispatch, dofetchNetworkModifications, manageNotification, cleanClipboard, dofetchExcludedNetworkModifications]
+        [dofetchNetworkModifications, cleanClipboard]
     );
 
     useNotificationsListener(NotificationsUrlKeys.STUDY, {
@@ -893,7 +874,9 @@ const NetworkModificationNodeEditor = () => {
 
     const [openNetworkModificationsMenu, setOpenNetworkModificationsMenu] = useState(false);
 
-    const isAnyNodeBuilding = useIsAnyNodeBuilding();
+    const isEditBlocked = useIsEditBlocked(currentNode?.id);
+    const isBuildBlocked = useIsBuildBlocked(currentNode?.id, currentNode?.data);
+    const isNodeUpdating = useIsNodeUpdating(currentNode?.id);
 
     const mapDataLoading = useSelector((state: AppState) => state.mapDataLoading);
 
@@ -921,32 +904,37 @@ const NetworkModificationNodeEditor = () => {
     }, []);
 
     const doStashModification = useCallback(() => {
-        const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
-        stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
-            .then(() => {
-                //if one of the deleted element was in the clipboard we invalidate the clipboard
-                if (
-                    networkModificationsToCopy.some((aCopiedModification) =>
-                        selectedModificationsUuid.includes(aCopiedModification)
-                    )
-                ) {
-                    cleanClipboard();
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
-            });
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToDelete' });
+        } else {
+            const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
+            stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
+                .then(() => {
+                    //if one of the deleted element was in the clipboard we invalidate the clipboard
+                    if (
+                        networkModificationsToCopy.some((aCopiedModification) =>
+                            selectedModificationsUuid.includes(aCopiedModification.uuid)
+                        )
+                    ) {
+                        cleanClipboard();
+                    }
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
+                });
+        }
     }, [
-        currentNode?.id,
-        selectedNetworkModifications,
+        selectionContainsLockedModification,
         snackError,
+        selectedNetworkModifications,
         studyUuid,
-        cleanClipboard,
+        currentNode?.id,
         networkModificationsToCopy,
+        cleanClipboard,
     ]);
 
     const doAssembleModificationsIntoComposite = useCallback(() => {
-        const selectedModUuids: UUID[] = selectedNetworkModifications.map((item) => item.uuid);
+        const selectedModUuids: UUID[] = [...new Set(selectedNetworkModifications.map((item) => item.uuid))];
         setSaveInProgress(true);
         assembleModificationsIntoComposite(studyUuid, currentNode?.id, selectedModUuids)
             .then((compositeUuid: UUID) => {
@@ -968,10 +956,23 @@ const NetworkModificationNodeEditor = () => {
         folderName,
         folderId,
     }: IElementCreationDialog) => {
-        const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
-
         setSaveInProgress(true);
-        createCompositeModifications(name, description, folderId, selectedModificationsUuid)
+        const isSingleSelection = selectedNetworkModifications.length === 1;
+        const singleModification = selectedNetworkModifications[0];
+        const isSingleCompositeOrShared =
+            isSingleSelection &&
+            (singleModification.type === MODIFICATION_TYPES.MODIFICATION_REFERENCE.type ||
+                singleModification.type === MODIFICATION_TYPES.COMPOSITE_MODIFICATION.type);
+
+        const inheritedDescription = isSingleCompositeOrShared ? singleModification.description : '';
+        const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
+        createCompositeModifications(
+            name,
+            description || inheritedDescription,
+            folderId,
+            selectedModificationsUuid,
+            rootNetworks.map((rootNetwork) => rootNetwork.tag)
+        )
             .then(() => {
                 snackInfo({
                     headerId: 'infoCreateModificationsMsg',
@@ -983,6 +984,37 @@ const NetworkModificationNodeEditor = () => {
             })
             .catch((error) => {
                 snackWithFallback(snackError, error, { headerId: 'errCreateModificationsMsg' });
+            })
+            .finally(() => {
+                setSaveInProgress(false);
+            });
+    };
+
+    const doShareCompositeModificationElement = ({
+        name,
+        description,
+        folderName,
+        folderId,
+    }: IElementCreationDialog) => {
+        const compositeToShare = selectedNetworkModifications[0];
+        // the selection may have been emptied by a refresh while the dialog was open
+        if (!compositeToShare) {
+            return;
+        }
+
+        setSaveInProgress(true);
+        shareCompositeModification(studyUuid, currentNode?.id, compositeToShare.uuid, name, description, folderId)
+            .then(() => {
+                snackInfo({
+                    headerId: 'infoShareModificationMsg',
+                    headerValues: {
+                        item: name,
+                        directory: folderName,
+                    },
+                });
+            })
+            .catch((error) => {
+                snackWithFallback(snackError, error, { headerId: 'errShareModificationMsg' });
             })
             .finally(() => {
                 setSaveInProgress(false);
@@ -1021,65 +1053,135 @@ const NetworkModificationNodeEditor = () => {
             });
     };
 
-    const selectedModificationsIds = useMemo(
-        () => selectedNetworkModifications.map((m) => m.uuid),
-        [selectedNetworkModifications]
-    );
-
     const doCutModifications = useCallback(() => {
-        cutNetworkModifications({
-            networkModificationUuids: selectedModificationsIds,
-            copyInfos: {
-                copyType: NetworkModificationCopyType.MOVE,
-                originStudyUuid: studyUuid ?? undefined,
-                originNodeUuid: currentNode?.id,
-            },
-        });
-    }, [cutNetworkModifications, currentNode?.id, selectedModificationsIds, studyUuid]);
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToCut' });
+        } else {
+            cutNetworkModifications({
+                networkModifications: selectedNetworkModifications,
+                copyInfos: {
+                    copyType: NetworkModificationCopyType.MOVE,
+                    originStudyUuid: studyUuid ?? undefined,
+                    originNodeUuid: currentNode?.id,
+                },
+            });
+            snackInfo({
+                messageId: 'networkModificationsCut',
+                messageValues: { count: selectedNetworkModifications.length },
+            });
+        }
+    }, [
+        selectionContainsLockedModification,
+        snackError,
+        cutNetworkModifications,
+        selectedNetworkModifications,
+        studyUuid,
+        currentNode?.id,
+        snackInfo,
+    ]);
 
     const doCopyModifications = useCallback(() => {
         copyNetworkModifications({
-            networkModificationUuids: selectedModificationsIds,
+            networkModifications: selectedNetworkModifications,
             copyInfos: {
                 copyType: NetworkModificationCopyType.COPY,
                 originStudyUuid: studyUuid ?? undefined,
                 originNodeUuid: currentNode?.id,
             },
         });
-    }, [copyNetworkModifications, currentNode?.id, selectedModificationsIds, studyUuid]);
+        snackInfo({
+            messageId: 'networkModificationsCopied',
+            messageValues: { count: selectedNetworkModifications.length },
+        });
+    }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, snackInfo, studyUuid]);
 
     const doPasteModifications = useCallback(() => {
         if (!copyInfos || !studyUuid || !currentNode?.id) {
             return;
         }
+        // no source hint: study-server now looks up each modification's real container itself
+        // (network-modification-server owns that data), instead of this having to guess it from
+        // whatever the table's selection happens to expose
+        const modificationsToMoveOrCopy: ModificationMoveOrCopyInfos[] = networkModificationsToCopy.map(
+            (modification) => ({
+                modificationUuid: modification.uuid,
+            })
+        );
+
         if (copyInfos.copyType === NetworkModificationCopyType.MOVE) {
-            copyOrMoveModifications(studyUuid, currentNode.id, networkModificationsToCopy, copyInfos)
+            const modifications: ModificationMoveInfos[] = networkModificationsToCopy.map((modification) => ({
+                modificationUuid: modification.uuid,
+                sourceCompositeUuid: modification.parentCompositeUuid,
+            }));
+            moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
                 .then(() => {
                     cleanClipboard(false);
+                    snackInfo({
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
+                    });
                 })
                 .catch((error) => {
-                    snackWithFallback(snackError, error, {
-                        headerId: 'errCutModificationMsg',
-                    });
+                    snackPasteForbiddenByShared(error, 'errCutModificationMsg');
                 });
         } else {
-            copyOrMoveModifications(studyUuid, currentNode.id, networkModificationsToCopy, copyInfos).catch((error) => {
-                snackWithFallback(snackError, error, {
-                    headerId: 'errDuplicateModificationMsg',
+            copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos)
+                .then(() =>
+                    snackInfo({
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
+                    })
+                )
+                .catch((error) => {
+                    snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
                 });
-            });
         }
-    }, [copyInfos, studyUuid, currentNode?.id, networkModificationsToCopy, cleanClipboard, snackError]);
+    }, [
+        copyInfos,
+        studyUuid,
+        currentNode?.id,
+        networkModificationsToCopy,
+        cleanClipboard,
+        snackInfo,
+        snackPasteForbiddenByShared,
+    ]);
+
+    const isCopyDisabled = selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || isRootNode;
+    const isCutDisabled = isCopyDisabled || !currentNode;
+    const hasModificationsToPaste =
+        networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
+    const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
+    const isStashDisabled =
+        selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode || isRootNode;
+
+    // mod = cmd on macOS, ctrl elsewhere
+    const copyRef = useHotkeys<HTMLDivElement>('mod+c', doCopyModifications, {
+        ...hotkeyOptions,
+        enabled: !isCopyDisabled,
+    });
+    const cutRef = useHotkeys<HTMLDivElement>('mod+x', doCutModifications, {
+        ...hotkeyOptions,
+        enabled: !isCutDisabled,
+    });
+    const pasteRef = useHotkeys<HTMLDivElement>('mod+v', doPasteModifications, {
+        ...pasteHotkeyOptions,
+        enabled: !isPasteDisabled,
+    });
+    const deleteRef = useHotkeys<HTMLDivElement>('Delete', doStashModification, {
+        ...hotkeyOptions,
+        enabled: !isStashDisabled,
+    });
+    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
 
     const doEditModification = useCallback(
-        (modificationUuid: UUID, modificationType: ModificationType) => {
-            setIsUpdate(true);
+        (modificationToEdit: ComposedModificationMetadata) => {
+            setModificationToEdit(modificationToEdit);
             // setting this state will trigger dialog rendering
-            setEditDialogOpen(modificationType);
+            setEditDialogOpen(modificationToEdit.type);
             // with fetching status, waiting for the edit data to be fetched
             setEditDataFetchStatus(FetchStatus.RUNNING);
 
-            const modification = fetchNetworkModification(modificationUuid);
+            const modification = fetchNetworkModification(modificationToEdit.uuid);
             modification
                 .then((res) => {
                     return res.json().then((data: NetworkModificationData) => {
@@ -1099,12 +1201,13 @@ const NetworkModificationNodeEditor = () => {
     const onItemClick = (id: string) => {
         setOpenNetworkModificationsMenu(false);
         setEditDialogOpen(id);
-        setIsUpdate(false);
+        setModificationToEdit(undefined);
     };
     const handleRowSelected = useCallback(
         (selectedRows: ComposedModificationMetadata[], isAssemblyDepthExceeded: boolean) => {
             setSelectedNetworkModifications(selectedRows);
             setIsAssemblyDepthExceeded(isAssemblyDepthExceeded);
+            setSelectionContainsLockedModification(selectedRows.some((row) => row.childFromReadOnlyShared));
         },
         [setSelectedNetworkModifications, setIsAssemblyDepthExceeded]
     );
@@ -1123,14 +1226,10 @@ const NetworkModificationNodeEditor = () => {
         return undefined;
     };
 
-    const isImpactedByNotification = useCallback(() => {
-        return notificationIdList.filter((notification) => notification === currentNode?.id).length > 0;
-    }, [notificationIdList, currentNode?.id]);
-
     const isModificationClickable = useCallback(
-        (modification: NetworkModificationMetadata) =>
-            !isAnyNodeBuilding && !mapDataLoading && !isDragging && isEditableModification(modification),
-        [isAnyNodeBuilding, mapDataLoading, isDragging]
+        (modification: ComposedModificationMetadata) =>
+            !isEditBlocked && !mapDataLoading && !isDragging && isEditableModification(modification),
+        [isEditBlocked, mapDataLoading, isDragging]
     );
 
     const columns = useMemo<ColumnDef<ComposedModificationMetadata>[]>(
@@ -1141,11 +1240,51 @@ const NetworkModificationNodeEditor = () => {
         [handleNameChange, isMonoRootStudy, rootNetworks]
     );
 
-    // If only one modification is selected and it is of type composite, saving it in gridexplore would make it take its name by default
+    // If only one modification is selected and it is of type composite,
+    // saving it in gridexplore would make it take its name and its description by default
     const defaultSaveModificationName =
         selectedNetworkModifications.length === 1
             ? (JSON.parse(selectedNetworkModifications[0]?.messageValues)?.name ?? null)
             : null;
+
+    const defaultSaveModificationDescription =
+        selectedNetworkModifications.length === 1 ? (selectedNetworkModifications[0]?.description ?? null) : null;
+
+    const canEditNode = Boolean(studyUuid && currentNode?.id);
+
+    const onMoveModifications = useCallback(
+        (moves: ModificationMoveInfos[]) => moveModifications(studyUuid, currentNode?.id, moves),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationApplicabilityByRootNetwork = useCallback(
+        (rootNetworkUuid: UUID, modificationUuid: UUID, applicable: boolean) =>
+            updateModificationApplicabilityByRootNetwork(
+                studyUuid!,
+                currentNode?.id!,
+                rootNetworkUuid,
+                modificationUuid,
+                applicable
+            ),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationActivation = useCallback(
+        (modificationUuid: UUID, active: boolean) =>
+            setModificationActivation(studyUuid, currentNode?.id, modificationUuid, active),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUpdateModificationNameAndDescription = useCallback(
+        (modificationUuid: UUID, metadata: Partial<NetworkModificationMetadata | ComposedModificationMetadata>) =>
+            setModificationNameAndDescription(studyUuid, currentNode?.id, modificationUuid, metadata),
+        [studyUuid, currentNode?.id]
+    );
+
+    const onUnshareModification = useCallback(
+        (modificationUuid: UUID) => unshareNetworkModification(studyUuid, currentNode?.id ?? null, modificationUuid),
+        [studyUuid, currentNode?.id]
+    );
 
     const renderNetworkModificationsTable = () => {
         if (isRootNode) {
@@ -1165,22 +1304,27 @@ const NetworkModificationNodeEditor = () => {
                 onRowDragStart={onRowDragStart}
                 onRowDragEnd={onRowDragEnd}
                 onSelectedRowsChange={handleRowSelected}
-                isRowDragDisabled={isImpactedByNotification() || isAnyNodeBuilding || mapDataLoading}
-                isImpactedByNotification={isImpactedByNotification}
-                notificationMessageId={notificationMessageId}
+                isRowDragDisabled={isEditBlocked || mapDataLoading}
+                // the node activity spinner replaced it, but commons-ui still requires the prop
+                isImpactedByNotification={() => false}
                 isFetchingModifications={isFetchingModifications}
-                pendingState={pendingState}
+                pendingState={isNodeUpdating}
                 columns={columns}
                 highlightedModificationUuid={highlightedModificationUuid}
                 modificationUuidsToReset={modificationUuidsToReset}
+                modificationUuidToExpand={compositeToExpand}
                 modificationToEditLabel={modificationToEditLabel}
-                studyUuid={studyUuid}
-                currentNodeId={currentNode?.id}
                 currentRootNetworkUuid={currentRootNetworkUuid ?? undefined}
                 rootNetworks={isMonoRootStudy ? undefined : rootNetworks}
-                modificationsToExclude={modificationsToExclude}
-                setModificationsToExclude={setModificationsToExclude}
-                isDisabled={isAnyNodeBuilding || mapDataLoading}
+                isDisabled={isEditBlocked || mapDataLoading}
+                onMoveModifications={canEditNode ? onMoveModifications : undefined}
+                onUpdateModificationApplicabilityByRootNetwork={
+                    canEditNode ? onUpdateModificationApplicabilityByRootNetwork : undefined
+                }
+                onUpdateModificationActivation={canEditNode ? onUpdateModificationActivation : undefined}
+                onUpdateModificationNameAndDescription={onUpdateModificationNameAndDescription}
+                onUnshareModification={onUnshareModification}
+                rowStateResetKey={currentNode?.id}
             />
         );
     };
@@ -1199,29 +1343,26 @@ const NetworkModificationNodeEditor = () => {
     const renderCreateCompositeNetworkModificationsDialog = () => {
         return (
             studyUuid && (
-                <ElementSaveDialog
+                <SaveNetworkModificationsDialog
                     open={createCompositeModificationDialogOpen}
-                    onSave={doCreateCompositeModificationsElements}
-                    OnUpdate={doUpdateCompositeModificationsElements}
                     onClose={() => setCreateCompositeModificationDialogOpen(false)}
-                    type={ElementType.MODIFICATION}
-                    titleId="CreateCompositeModification"
-                    prefixIdForGeneratedName="GeneratedModification"
-                    defaultName={defaultSaveModificationName}
                     studyUuid={studyUuid}
-                    selectorTitleId="SelectCompositeModificationTitle"
-                    createLabelId="CreateCompositeModificationLabel"
-                    updateLabelId="UpdateCompositeModificationLabel"
+                    selectedModifications={selectedNetworkModifications}
+                    defaultName={defaultSaveModificationName}
+                    defaultDescription={defaultSaveModificationDescription}
+                    onSave={doCreateCompositeModificationsElements}
+                    onSaveShared={doShareCompositeModificationElement}
+                    onUpdate={doUpdateCompositeModificationsElements}
                 />
             )
         );
     };
 
     const handleCellClick = useCallback(
-        (modification: NetworkModificationMetadata) => {
+        (modification: ComposedModificationMetadata) => {
             if (isModificationClickable(modification)) {
                 // Check if the clicked column is the 'modificationName' column
-                doEditModification(modification.uuid, modification.type);
+                doEditModification(modification);
             }
         },
         [doEditModification, isModificationClickable]
@@ -1235,22 +1376,42 @@ const NetworkModificationNodeEditor = () => {
         setIsDragging(false);
     }, []);
 
-    const isPasteButtonDisabled = useMemo(() => {
-        return networkModificationsToCopy.length <= 0 || isAnyNodeBuilding || mapDataLoading || !currentNode;
-    }, [networkModificationsToCopy.length, isAnyNodeBuilding, mapDataLoading, currentNode]);
-
     const isRestoreButtonDisabled = useMemo(() => {
-        return modificationsToRestore.length === 0 || isAnyNodeBuilding || deleteInProgress;
-    }, [modificationsToRestore.length, isAnyNodeBuilding, deleteInProgress]);
+        return modificationsToRestore.length === 0 || isEditBlocked;
+    }, [modificationsToRestore.length, isEditBlocked]);
 
-    const isCompositeNestingLimitReached = useMemo(
-        () => selectedNetworkModifications.some((row) => (row.maxDepth ?? 0) >= MAX_COMPOSITE_NESTING_DEPTH),
+    const isCompositeNestingLimitReached = useMemo(() => {
+        // A single selection gets one extra level of tolerance thanks to non wrapping behaviour when saving
+        const limit = MAX_COMPOSITE_NESTING_DEPTH + (selectedNetworkModifications.length === 1 ? 1 : 0);
+        return selectedNetworkModifications.some((row) => (row.sublevelCount ?? 0) >= limit);
+    }, [selectedNetworkModifications]);
+
+    // The selection has to come from maximum one shared modification: otherwise assembling moves
+    // modifications in or out of a shared one, possibly nesting it into itself
+    const selectionCrossesSharedModification = useMemo(
+        () => new Set(selectedNetworkModifications.map((modification) => modification.parentSharedUuid)).size > 1,
         [selectedNetworkModifications]
     );
 
     const disabledCompositeCreation: boolean = useMemo(() => {
-        return selectedNetworkModifications?.length === 0 || saveInProgress || isRootNode || isAssemblyDepthExceeded;
-    }, [selectedNetworkModifications, saveInProgress, isRootNode, isAssemblyDepthExceeded]);
+        return (
+            selectedNetworkModifications?.length === 0 ||
+            saveInProgress ||
+            isRootNode ||
+            isAssemblyDepthExceeded ||
+            isEditBlocked ||
+            selectionContainsLockedModification ||
+            selectionCrossesSharedModification
+        );
+    }, [
+        selectedNetworkModifications?.length,
+        saveInProgress,
+        isRootNode,
+        isAssemblyDepthExceeded,
+        isEditBlocked,
+        selectionContainsLockedModification,
+        selectionCrossesSharedModification,
+    ]);
 
     const disabledCompositeExport: boolean = useMemo(() => {
         return (
@@ -1259,16 +1420,33 @@ const NetworkModificationNodeEditor = () => {
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <>
+        <Box
+            ref={modificationsTableRef}
+            tabIndex={-1}
+            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
+        >
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
+                {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
+                    <>
+                        <BuildButton
+                            buildStatus={currentNode.data.localBuildStatus}
+                            studyUuid={studyUuid}
+                            currentRootNetworkUuid={currentRootNetworkUuid}
+                            nodeUuid={currentNode.id}
+                            disabled={isBuildBlocked}
+                        />
+                        <Divider orientation="vertical" flexItem sx={{ marginX: 0.5 }} />
+                    </>
+                )}
                 <Tooltip title={<FormattedMessage id={'addNetworkModification'} />}>
                     <span>
                         <IconButton
                             size={'small'}
                             ref={buttonAddRef}
                             onClick={openNetworkModificationConfiguration}
-                            disabled={isAnyNodeBuilding || mapDataLoading || isRootNode}
+                            disabled={isEditBlocked || isRootNode}
+                            data-testid="AddModification"
                         >
                             <AddIcon />
                         </IconButton>
@@ -1291,6 +1469,7 @@ const NetworkModificationNodeEditor = () => {
                             onClick={doAssembleModificationsIntoComposite}
                             size={'small'}
                             disabled={disabledCompositeCreation}
+                            data-testid="CreateComposite"
                         >
                             <ArrowsInputIcon />
                         </IconButton>
@@ -1301,7 +1480,8 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={openImportModificationsDialog}
                             size={'small'}
-                            disabled={isAnyNodeBuilding || mapDataLoading || isRootNode}
+                            disabled={isEditBlocked || mapDataLoading || isRootNode}
+                            data-testid="ImportModification"
                         >
                             <FileUpload />
                         </IconButton>
@@ -1323,7 +1503,8 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={openCreateCompositeModificationDialog}
                             size={'small'}
-                            disabled={disabledCompositeExport || selectionContainsShared}
+                            disabled={disabledCompositeExport}
+                            data-testid="SaveModification"
                         >
                             <SaveIcon />
                         </IconButton>
@@ -1334,14 +1515,8 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCutModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isAnyNodeBuilding ||
-                                mapDataLoading ||
-                                !currentNode ||
-                                isRootNode ||
-                                selectionContainsShared
-                            }
+                            disabled={isCutDisabled || selectionContainsLockedModification}
+                            data-testid="CutModification"
                         >
                             <ContentCutIcon />
                         </IconButton>
@@ -1352,13 +1527,8 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCopyModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isAnyNodeBuilding ||
-                                mapDataLoading ||
-                                isRootNode ||
-                                selectionContainsShared
-                            }
+                            disabled={isCopyDisabled}
+                            data-testid="CopyModification"
                         >
                             <ContentCopyIcon />
                         </IconButton>
@@ -1367,7 +1537,7 @@ const NetworkModificationNodeEditor = () => {
                 <Tooltip
                     title={
                         <FormattedMessage
-                            id={isPasteButtonDisabled ? 'paste' : 'NbModificationToPaste'}
+                            id={hasModificationsToPaste ? 'NbModificationToPaste' : 'paste'}
                             values={{
                                 nb: networkModificationsToCopy.length,
                                 several: networkModificationsToCopy.length > 1 ? 's' : '',
@@ -1379,7 +1549,8 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doPasteModifications}
                             size={'small'}
-                            disabled={isPasteButtonDisabled || isRootNode || selectionContainsShared}
+                            disabled={isPasteDisabled}
+                            data-testid="PasteModification"
                         >
                             <ContentPasteIcon />
                         </IconButton>
@@ -1390,48 +1561,35 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doStashModification}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isAnyNodeBuilding ||
-                                mapDataLoading ||
-                                deleteInProgress ||
-                                !currentNode ||
-                                isRootNode
-                            }
+                            disabled={isStashDisabled || selectionContainsLockedModification}
+                            data-testid="DeleteModification"
                         >
                             <DeleteIcon />
                         </IconButton>
                     </span>
                 </Tooltip>
-                {deleteInProgress ? (
-                    <Tooltip title={<FormattedMessage id={'network_modifications.deletingModification'} />}>
-                        <span>
-                            <CircularProgress size={'1em'} sx={styles.toolbarCircularProgress} />
-                        </span>
-                    </Tooltip>
-                ) : (
-                    <Tooltip
-                        title={
-                            <FormattedMessage
-                                id={isRestoreButtonDisabled ? 'restore' : 'NbModificationToRestore'}
-                                values={{
-                                    nb: modificationsToRestore.length,
-                                    several: modificationsToRestore.length > 1 ? 's' : '',
-                                }}
-                            />
-                        }
-                    >
-                        <span>
-                            <IconButton
-                                onClick={openRestoreModificationDialog}
-                                size={'small'}
-                                disabled={isRestoreButtonDisabled || isRootNode}
-                            >
-                                <RestoreFromTrash />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                )}
+                <Tooltip
+                    title={
+                        <FormattedMessage
+                            id={isRestoreButtonDisabled ? 'restore' : 'NbModificationToRestore'}
+                            values={{
+                                nb: modificationsToRestore.length,
+                                several: modificationsToRestore.length > 1 ? 's' : '',
+                            }}
+                        />
+                    }
+                >
+                    <span>
+                        <IconButton
+                            onClick={openRestoreModificationDialog}
+                            size={'small'}
+                            disabled={isRestoreButtonDisabled || isRootNode}
+                            data-testid="RestoreModification"
+                        >
+                            <RestoreFromTrash />
+                        </IconButton>
+                    </span>
+                </Tooltip>
             </Toolbar>
             {restoreDialogOpen && renderNetworkModificationsToRestoreDialog()}
             {importDialogOpen && renderImportNetworkModificationsDialog()}
@@ -1447,7 +1605,7 @@ const NetworkModificationNodeEditor = () => {
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </>
+        </Box>
     );
 };
 

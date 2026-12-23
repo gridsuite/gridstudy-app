@@ -17,6 +17,7 @@ import {
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { FunctionComponent, useCallback, useState } from 'react';
+import { Paper } from '@mui/material';
 import { useIntl } from 'react-intl';
 import { CustomSuffixRenderer } from './custom-suffix-renderer';
 import { useDisabledSearchReason } from './use-disabled-search-reason';
@@ -63,6 +64,7 @@ export const TopBarEquipmentSearchDialog: FunctionComponent<TopBarEquipmentSearc
 
         currentRootNetworkUuid,
         equipmentType: equipmentTypeFilter ?? undefined,
+        isDialogOpen: isDialogSearchOpen,
     });
     const disabledSearchReason = useDisabledSearchReason();
 
@@ -120,11 +122,25 @@ export const TopBarEquipmentSearchDialog: FunctionComponent<TopBarEquipmentSearc
         ]
     );
 
+    const onSuffixClose = useCallback(
+        (element: TagRendererProps['element']) => {
+            if (studyUuid) {
+                addToLocalStorageSearchEquipmentHistory(studyUuid, element);
+            }
+            closeDialog();
+        },
+        [closeDialog, studyUuid]
+    );
+
     const suffixRenderer = useCallback(
         (props: TagRendererProps) => (
-            <CustomSuffixRenderer disablCenterSubstation={disablCenterSubstation} {...props} onClose={closeDialog} />
+            <CustomSuffixRenderer
+                disablCenterSubstation={disablCenterSubstation}
+                {...props}
+                onClose={() => onSuffixClose(props.element)}
+            />
         ),
-        [closeDialog, disablCenterSubstation]
+        [disablCenterSubstation, onSuffixClose]
     );
 
     useSearchEvent(disableKeyboardShortcut ? () => {} : enableSearchDialog);
@@ -153,6 +169,7 @@ export const TopBarEquipmentSearchDialog: FunctionComponent<TopBarEquipmentSearc
             loadingText={intl.formatMessage({ id: 'equipmentsLoading' })}
             getOptionLabel={(equipment) => equipment.label}
             isOptionEqualToValue={(equipment1, equipment2) => equipment1.id === equipment2.id}
+            PaperComponent={Paper}
             renderInput={(displayedValue, params) => (
                 <TopBarEquipmentSearchInput
                     displayedValue={displayedValue}

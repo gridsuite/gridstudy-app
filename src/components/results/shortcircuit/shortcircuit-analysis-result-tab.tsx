@@ -7,7 +7,7 @@
 
 import { Box, LinearProgress, Tab, Tabs } from '@mui/material';
 import { FunctionComponent, SyntheticEvent, useCallback, useMemo, useState } from 'react';
-import { ShortCircuitAnalysisResultTabs, ShortCircuitAnalysisType } from './shortcircuit-analysis-result.type';
+import { ShortCircuitAnalysisResultTabs } from './shortcircuit-analysis-result.type';
 import {
     computingTypeToShortcircuitTabRedirection,
     ResultTabIndexRedirection,
@@ -19,29 +19,30 @@ import { ComputationReportViewer } from '../common/computation-report-viewer';
 import { useSelector } from 'react-redux';
 import { AppState } from '../../../redux/reducer.type';
 import {
+    downloadFile,
+    buildValidGlobalFilters,
     ComputingType,
+    convertFilterValues,
     EquipmentType,
+    FROM_COLUMN_TO_FIELD,
+    FROM_COLUMN_TO_FIELD_ONE_BUS,
     ManagedExportCsvButton,
+    mappingTabs,
+    RESULTS_LOADING_DELAY,
+    RunningStatus,
+    ShortCircuitAnalysisType,
     snackWithFallback,
+    TableType,
+    useOpenLoaderShortWait,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
-import { RunningStatus } from '../../utils/running-status';
 import { ShortCircuitAnalysisOneBusResult } from './shortcircuit-analysis-one-bus-result';
-import { ShortCircuitAnalysisAllBusesResult } from 'components/results/shortcircuit/shortcircuit-analysis-all-buses-result';
-import { useOpenLoaderShortWait } from '../../dialogs/commons/handle-loader';
-import { RESULTS_LOADING_DELAY } from '../../network/constants';
 import type { UUID } from 'node:crypto';
 import { ColDef, DisplayedColumnsChangedEvent, GridApi, GridReadyEvent, RowDataUpdatedEvent } from 'ag-grid-community';
 import GlobalFilterSelector from '../common/global-filter/global-filter-selector';
 import { useComputationGlobalFilters } from '../common/global-filter/hooks/use-computation-global-filters';
-import { PaginationType, ShortcircuitAnalysisTab, TableType } from '../../../types/custom-aggrid-types';
+import { PaginationType, ShortcircuitAnalysisTab } from '../../../types/custom-aggrid-types';
 import { usePaginationSelector } from '../../../hooks/use-pagination-selector';
-import {
-    convertFilterValues,
-    FROM_COLUMN_TO_FIELD,
-    FROM_COLUMN_TO_FIELD_ONE_BUS,
-    mappingTabs,
-} from './shortcircuit-analysis-result-content';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
 import { BranchSide } from 'components/utils/constants';
 import { getColumnFiltersFromStore } from '../../../redux/selectors/filter-store-selectors';
@@ -51,9 +52,8 @@ import {
     downloadShortCircuitResultZippedCsv,
     ShortCircuitCsvExportParams,
 } from '../../../services/study/short-circuit-analysis';
-import { downloadZipFile } from '../../../services/utils';
-import { buildValidGlobalFilters } from '../common/global-filter/utils/build-valid-global-filters';
 import { getSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
+import { ShortCircuitAnalysisAllBusesResult } from './shortcircuit-analysis-all-buses-result';
 
 interface ShortCircuitAnalysisResultTabProps {
     studyUuid: UUID;
@@ -156,7 +156,8 @@ export const ShortCircuitAnalysisResultTab: FunctionComponent<ShortCircuitAnalys
     }, [AllBusesShortCircuitStatus, OneBusShortCircuitStatus, tabIndex]);
 
     const openLoader = useOpenLoaderShortWait({
-        isLoading: shortCircuitTabIsRunning === RunningStatus.RUNNING,
+        isLoading:
+            shortCircuitTabIsRunning === RunningStatus.RUNNING || shortCircuitTabIsRunning === RunningStatus.PRELOADING,
         delay: RESULTS_LOADING_DELAY,
     });
 
@@ -255,7 +256,7 @@ export const ShortCircuitAnalysisResultTab: FunctionComponent<ShortCircuitAnalys
         });
 
         const fileBlob = await response.blob();
-        downloadZipFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
+        downloadFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
     }, [tabIndex, sortConfig, csvHeader, enumValueTranslations, language, studyUuid, nodeUuid, currentRootNetworkUuid]);
 
     const handleExportError = useCallback(

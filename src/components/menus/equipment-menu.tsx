@@ -5,31 +5,16 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import Menu from '@mui/material/Menu';
+import { contextMenuStyles } from 'components/menus/styles';
 import { getEventType } from '../dialogs/dynamicsimulation/event/model/event.model';
-import { useSelector } from 'react-redux';
-import { useIsAnyNodeBuilding } from '../utils/is-any-node-building-hook';
-import { isNodeBuilt, isNodeReadOnly } from '../graph/util/model-functions';
+import { useCanModifyEquipment } from './use-can-modify-equipment';
 import DynamicSimulationEventMenuItem from './dynamic-simulation/dynamic-simulation-event-menu-item';
-import { AppState } from 'redux/reducer.type';
-import {
-    type EquipmentType,
-    type ExtendedEquipmentType,
-    type MuiStyles,
-    PARAM_DEVELOPER_MODE,
-} from '@gridsuite/commons-ui';
+import { type EquipmentType, type ExtendedEquipmentType, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
 import { BaseEquipmentMenuProps } from './base-equipment-menu';
 import { MenuBranchProps } from './operating-status-menu';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
-
-const styles = {
-    menu: {
-        minWidth: '300px',
-        maxHeight: '800px',
-        overflowY: 'visible',
-    },
-} as const satisfies MuiStyles;
 
 const withEquipmentMenu =
     (
@@ -49,13 +34,7 @@ const withEquipmentMenu =
     }: MenuBranchProps) => {
         const [isDeveloperMode] = useParameterState(PARAM_DEVELOPER_MODE);
 
-        // to check is node editable
-        const currentNode = useSelector((state: AppState) => state.currentTreeNode);
-        const isAnyNodeBuilding = useIsAnyNodeBuilding();
-        const isNodeEditable = useMemo(
-            () => isNodeBuilt(currentNode) && !isNodeReadOnly(currentNode) && !isAnyNodeBuilding,
-            [currentNode, isAnyNodeBuilding]
-        );
+        const canModifyEquipment = useCanModifyEquipment();
 
         const handleOpenDynamicSimulationEventDialog = useCallback(
             (equipmentId: string, equipmentType: EquipmentType, dialogTitle: string) => {
@@ -71,7 +50,7 @@ const withEquipmentMenu =
             equipment &&
             position && (
                 <Menu
-                    sx={styles.menu}
+                    sx={contextMenuStyles.menu}
                     anchorReference="anchorPosition"
                     anchorPosition={{
                         top: position[1],
@@ -94,7 +73,7 @@ const withEquipmentMenu =
                             equipmentId={equipment.id}
                             equipmentType={equipmentType}
                             onOpenDynamicSimulationEventDialog={handleOpenDynamicSimulationEventDialog}
-                            disabled={!isNodeEditable}
+                            disabled={!canModifyEquipment}
                         />
                     )}
                 </Menu>

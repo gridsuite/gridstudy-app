@@ -12,15 +12,19 @@ import {
     DATA_KEY_TO_SORT_KEY,
     FUNCTION_TYPES,
     mappingTabs,
-    PAGE_OPTIONS,
     SensitivityResultTabs,
 } from './sensitivity-analysis-result-utils';
 import { ChangeEvent, MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 import {
+    buildValidGlobalFilters,
     ComputingType,
     CustomTablePagination,
+    RESULT_PAGE_OPTIONS,
+    RunningStatus,
     snackWithFallback,
+    SortWay,
+    TableType,
     useDebounce,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
@@ -29,16 +33,14 @@ import {
     fetchSensitivityAnalysisResult,
 } from '../../../services/study/sensitivity-analysis';
 import { useSelector } from 'react-redux';
-import { RunningStatus } from '../../utils/running-status';
 import { SENSITIVITY_ANALYSIS_RESULT_SORT_STORE } from '../../../utils/store-sort-filter-fields';
-import { PaginationType, SensitivityAnalysisTab, SortWay, TableType } from '../../../types/custom-aggrid-types';
+import { PaginationType, SensitivityAnalysisTab } from '../../../types/custom-aggrid-types';
 import type { UUID } from 'node:crypto';
 import { SensiKind, SENSITIVITY_AT_NODE } from './sensitivity-analysis-result.type';
 import { AppState } from '../../../redux/reducer.type';
 import { SensitivityResult, SensitivityResultFilterOptions } from '../../../services/study/sensitivity-analysis.type';
 import { usePaginationSelector } from 'hooks/use-pagination-selector';
 import { useSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
-import { buildValidGlobalFilters } from '../common/global-filter/utils/build-valid-global-filters';
 import { useComputationColumnFilters } from '../common/column-filter/use-computation-column-filters';
 
 export type PagedSensitivityAnalysisResultProps = {
@@ -143,7 +145,7 @@ function PagedSensitivityAnalysisResult({
         const sortSelector = sortConfig?.length
             ? {
                   sortKeysWithWeightAndDirection: Object.fromEntries(
-                      sortConfig.map((value) => [
+                      sortConfig.map((value: { colId: string; sort: SortWay }) => [
                           DATA_KEY_TO_SORT_KEY[value.colId as keyof typeof DATA_KEY_TO_SORT_KEY],
                           value.sort === SortWay.DESC ? -1 : 1,
                       ])
@@ -204,7 +206,7 @@ function PagedSensitivityAnalysisResult({
     const debouncedFetchResult = useDebounce(fetchResult, 1000);
 
     useEffect(() => {
-        if (sensiStatus === RunningStatus.RUNNING) {
+        if (sensiStatus === RunningStatus.RUNNING || sensiStatus === RunningStatus.PRELOADING) {
             setResult(null);
         }
         if (sensiStatus === RunningStatus.SUCCEED) {
@@ -226,7 +228,7 @@ function PagedSensitivityAnalysisResult({
                 computationSubType={mappingTabs(sensiKind, nOrNkIndex)}
             />
             <CustomTablePagination
-                rowsPerPageOptions={PAGE_OPTIONS}
+                rowsPerPageOptions={RESULT_PAGE_OPTIONS}
                 count={count}
                 rowsPerPage={typeof rowsPerPage === 'number' ? rowsPerPage : rowsPerPage.value}
                 page={page}

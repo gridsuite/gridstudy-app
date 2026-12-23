@@ -7,7 +7,133 @@
 
 import { IntlShape } from 'react-intl';
 import { ColDef } from 'ag-grid-community';
-import { makeAgGridCustomHeaderColumn } from '@gridsuite/commons-ui';
+import {
+    BooleanCellRenderer,
+    CustomAggridComparatorFilter,
+    makeAgGridCustomHeaderColumn,
+    SortParams,
+    TableType,
+} from '@gridsuite/commons-ui';
+import { createEnumColumn } from '../common/column-filter/utilis';
+import {
+    MeasurementInformationResult,
+    MeasurementInformationResultDto,
+    MeasurementType,
+    QualityCriterionResult,
+    ValidityType,
+} from './state-estimation-result.type';
+import {
+    ColumnContext,
+    FILTER_DATA_TYPES,
+    numericFilterParams,
+    textFilterParams,
+} from '../../../types/custom-aggrid-types';
+import { CustomAggridBooleanFilter } from '../../custom-aggrid/custom-aggrid-filters/custom-aggrid-boolean-filter';
+import { booleanFilterParams } from '../../custom-aggrid/custom-aggrid-filters/boolean-filter-params';
+import {
+    STATEESTIMATION_MEASUREMENTS,
+    STATEESTIMATION_RESULT_SORT_STORE,
+} from '../../../utils/store-sort-filter-fields';
+import { MeasurementIdRenderer } from './measurement-id-renderer';
+
+interface TableParams {
+    sortParams: SortParams;
+    filterParams: {
+        type: TableType;
+        tab: string;
+    };
+}
+
+const createTableParams = (tabName: string): TableParams => ({
+    sortParams: {
+        table: STATEESTIMATION_RESULT_SORT_STORE,
+        tab: tabName,
+    },
+    filterParams: {
+        type: TableType.StateEstimation,
+        tab: tabName,
+    },
+});
+
+const createColumnContext = (
+    sortParams: ColumnContext['sortParams'],
+    filterParams: TableParams['filterParams'],
+    filterDefinition: typeof textFilterParams | typeof numericFilterParams,
+    numeric = false,
+    fractionDigits?: number
+) => ({
+    ...(numeric ? { numeric: true, fractionDigits } : {}),
+    sortParams,
+    filterComponent: CustomAggridComparatorFilter,
+    filterComponentParams: {
+        filterParams: {
+            ...filterDefinition,
+            ...filterParams,
+        },
+    },
+});
+
+export const stateEstimationMeasurementColumnsDefinition = (intl: IntlShape): ColDef[] => {
+    const { sortParams, filterParams } = createTableParams(STATEESTIMATION_MEASUREMENTS);
+
+    const getEnumLabel = (value: string) => (value ? intl.formatMessage({ id: value, defaultMessage: value }) : '');
+
+    const createNumericColumn = (field: string, headerId: string): ColDef =>
+        makeAgGridCustomHeaderColumn({
+            headerName: intl.formatMessage({ id: headerId }),
+            colId: field,
+            field,
+            context: createColumnContext(sortParams, filterParams, numericFilterParams, true, 2),
+        });
+
+    return [
+        makeAgGridCustomHeaderColumn({
+            headerName: intl.formatMessage({ id: 'Equipment' }),
+            colId: 'equipmentId',
+            field: 'equipmentId',
+            context: createColumnContext(sortParams, filterParams, textFilterParams),
+            cellRenderer: MeasurementIdRenderer,
+        }),
+        createEnumColumn(
+            'measurementType',
+            'MeasurementType',
+            Object.values(MeasurementType),
+            getEnumLabel,
+            intl,
+            sortParams,
+            filterParams
+        ),
+        createEnumColumn(
+            'validityType',
+            'ValidityType',
+            Object.values(ValidityType),
+            getEnumLabel,
+            intl,
+            sortParams,
+            filterParams
+        ),
+        createNumericColumn('currentValue', 'Value'),
+        createNumericColumn('estimatedValue', 'EstimatedValue'),
+        createNumericColumn('differenceValue', 'DifferenceValue'),
+        makeAgGridCustomHeaderColumn({
+            headerName: intl.formatMessage({ id: 'OutOfBound' }),
+            colId: 'outOfBound',
+            field: 'outOfBound',
+            filterParams: booleanFilterParams,
+            context: {
+                sortParams,
+                filterComponent: CustomAggridBooleanFilter,
+                filterComponentParams: {
+                    filterParams: {
+                        dataType: FILTER_DATA_TYPES.BOOLEAN,
+                        ...filterParams,
+                    },
+                },
+            },
+            cellRenderer: BooleanCellRenderer,
+        }),
+    ];
+};
 
 export const stateEstimationQualityCriterionColumnsDefinition = (intl: IntlShape): ColDef[] => {
     return [
@@ -64,3 +190,34 @@ export const stateEstimationQualityPerRegionColumnsDefinition = (intl: IntlShape
         }),
     ];
 };
+
+export function mapQualityCriterionResults(
+    qualityCriterionResults: QualityCriterionResult[],
+    intl: IntlShape
+): QualityCriterionResult[] {
+    return qualityCriterionResults.map((qCrit: QualityCriterionResult) => {
+        return {
+            type: intl.formatMessage({ id: qCrit.type }),
+            validity: qCrit.validity,
+            value: qCrit.value,
+            threshold: qCrit.threshold,
+        };
+    });
+}
+
+export function mapMeasurementResults(
+    measurementInformationResults: MeasurementInformationResultDto[]
+): MeasurementInformationResult[] {
+    return measurementInformationResults.map((measurementInformationResult: MeasurementInformationResultDto) => {
+        return {
+            equipmentId: measurementInformationResult.equipmentId,
+            measurementType: measurementInformationResult.measurementType as MeasurementType,
+            validityType: measurementInformationResult.validityType as ValidityType,
+            currentValue: measurementInformationResult.currentValue,
+            estimatedValue: measurementInformationResult.estimatedValue,
+            differenceValue: measurementInformationResult.differenceValue,
+            outOfBound: measurementInformationResult.outOfBound,
+            locationId: measurementInformationResult.locationId,
+        };
+    });
+}

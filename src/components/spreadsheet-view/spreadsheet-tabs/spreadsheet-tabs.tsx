@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Grid2 as Grid } from '@mui/material';
+import { Grid } from '@mui/material';
 import { useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppState } from 'redux/reducer.type';
@@ -58,7 +58,6 @@ const draggableTabStyles = {
     },
     tab: {
         minWidth: 'auto',
-        minHeight: 'auto',
         px: 1,
     },
 } as const satisfies MuiStyles;
@@ -166,6 +165,7 @@ export default function SpreadsheetTabs({
                         ? JSON.stringify(columnModel.columnDependencies)
                         : undefined,
                     visible: columnModel.columnVisible,
+                    locked: columnModel.columnLocked,
                 };
                 return column;
             }),
@@ -281,6 +281,7 @@ export default function SpreadsheetTabs({
                 columnFormula: columnDef.formula,
                 columnDependencies: columnDef.dependencies,
                 columnVisible: columnDef.visible,
+                columnLocked: columnDef.locked,
             };
         });
     }, [tableDefinitionInProgress]);
@@ -288,7 +289,12 @@ export default function SpreadsheetTabs({
     return (
         <>
             <Grid container direction="row" wrap="nowrap">
-                <Grid padding={1} size="auto">
+                <Grid
+                    size="auto"
+                    sx={{
+                        padding: 1,
+                    }}
+                >
                     <AddSpreadsheetButton disabled={disabled} />
                 </Grid>
                 <Grid size="grow" sx={{ overflow: 'hidden' }}>

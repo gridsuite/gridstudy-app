@@ -99,6 +99,7 @@ export const NodeEditorHeader = () => {
                                 onClick={() => setOpenEditDialog(true)}
                                 disabled={isRootNode}
                                 sx={styles.buttonTitle}
+                                data-testid="NodeNameModificationPanel"
                             >
                                 <Typography sx={styles.nodeNameText}>{displayedLabel}</Typography>
                             </Button>
@@ -106,12 +107,14 @@ export const NodeEditorHeader = () => {
                     </Tooltip>
                 </Box>
 
-                <NetworkModificationNodeDialog
-                    open={openEditDialog}
-                    onClose={() => setOpenEditDialog(false)}
-                    titleId="editNode"
-                    node={currentTreeNode}
-                />
+                {openEditDialog && (
+                    <NetworkModificationNodeDialog
+                        open={openEditDialog}
+                        onClose={() => setOpenEditDialog(false)}
+                        titleId="editNode"
+                        node={currentTreeNode}
+                    />
+                )}
             </Box>
 
             {description && (

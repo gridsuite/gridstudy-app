@@ -5,14 +5,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Dispatch, SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { Checkbox, type CheckboxProps, MenuItem } from '@mui/material';
 import { FormattedMessage } from 'react-intl';
 
 export type PartialLoadingMenuItemProps = {
     value: boolean;
     labelId: string;
-    onChange: Dispatch<SetStateAction<boolean>>;
+    onChange: (value: boolean) => void;
 };
 
 export default function PartialLoadingMenuItem({ value, labelId, onChange }: Readonly<PartialLoadingMenuItemProps>) {
@@ -23,8 +23,8 @@ export default function PartialLoadingMenuItem({ value, labelId, onChange }: Rea
         [onChange]
     );
     const handleToggle = useCallback(() => {
-        onChange((oldValue) => !oldValue);
-    }, [onChange]);
+        onChange(!value);
+    }, [onChange, value]);
 
     return (
         <MenuItem onClick={handleToggle}>

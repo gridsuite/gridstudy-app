@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-
+import { contextMenuStyles } from 'components/menus/styles';
 import EditIcon from '@mui/icons-material/Edit';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
@@ -12,28 +12,17 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useIntl } from 'react-intl';
-import { useSelector } from 'react-redux';
 import { useNameOrId } from '../utils/equipmentInfosHandler';
 import { getCommonEquipmentType } from 'components/grid-layout/cards/diagrams/diagram-utils';
-import { isNodeReadOnly } from '../graph/util/model-functions';
 import {
     CustomMenuItem,
     CustomNestedMenuItem,
     type Equipment,
     EquipmentType,
     type ExtendedEquipmentType,
-    type MuiStyles,
 } from '@gridsuite/commons-ui';
-import { AppState } from 'redux/reducer.type';
-
-const styles = {
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
+import { useCanModifyEquipment } from './use-can-modify-equipment';
+import { EquipmentMenuHeader } from './equipment-menu-header';
 
 type HandleViewInSpreadsheet = (equipmentType: EquipmentType, equipmentId: string) => void;
 type HandleDeleteEquipment = (equipmentType: EquipmentType, equipmentId: string) => void;
@@ -56,7 +45,7 @@ const ViewInSpreadsheetItem = ({
 }) => {
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => handleViewInSpreadsheet(equipmentType, equipmentId)}
             selected={false}
         >
@@ -80,11 +69,11 @@ const DeleteEquipmentItem = ({
     itemText: string;
     handleDeleteEquipment: HandleDeleteEquipment;
 }) => {
-    const currentNode = useSelector((state: AppState) => state.currentTreeNode);
+    const canModifyEquipment = useCanModifyEquipment();
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => {
                 const commonType = getCommonEquipmentType(equipmentType);
                 if (commonType) {
@@ -92,7 +81,7 @@ const DeleteEquipmentItem = ({
                 }
             }}
             selected={false}
-            disabled={isNodeReadOnly(currentNode)}
+            disabled={!canModifyEquipment}
         >
             <ListItemIcon>
                 <DeleteIcon />
@@ -115,11 +104,11 @@ const ModifyEquipmentItem = ({
     itemText: string;
     handleOpenModificationDialog: HandleOpenModificationDialog;
 }) => {
-    const currentNode = useSelector((state: AppState) => state.currentTreeNode);
+    const canModifyEquipment = useCanModifyEquipment();
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => {
                 const commonType = getCommonEquipmentType(equipmentType);
                 if (commonType) {
@@ -127,7 +116,7 @@ const ModifyEquipmentItem = ({
                 }
             }}
             selected={false}
-            disabled={isNodeReadOnly(currentNode)}
+            disabled={!canModifyEquipment}
         >
             <ListItemIcon>
                 <EditIcon />
@@ -155,13 +144,13 @@ const ItemViewInForm = ({
         equipmentSubstype: ExtendedEquipmentType | null
     ) => void;
 }) => {
-    const currentNode = useSelector((state: AppState) => state.currentTreeNode);
+    const canModifyEquipment = useCanModifyEquipment();
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => handleOpenModificationDialog(equipmentId, equipmentType, equipmentSubtype)}
-            disabled={isNodeReadOnly(currentNode)}
+            disabled={!canModifyEquipment}
         >
             <ListItemIcon>
                 <EditIcon></EditIcon>
@@ -207,6 +196,7 @@ const BaseEquipmentMenu = ({
 
     return (
         <>
+            {equipmentType && <EquipmentMenuHeader label={getNameOrId(equipment)} equipmentType={equipmentType} />}
             {/* menus for equipment other than substation and voltage level */}
             {equipment &&
                 equipmentType &&
@@ -242,17 +232,18 @@ const BaseEquipmentMenu = ({
                         }
                     </>
                 )}
-            {/* menus for equipment generator, load and shunt compensator */}
+            {/* menus for equipment generator, load, shunt compensator and static var compensator */}
             {(equipmentType === EquipmentType.GENERATOR ||
                 equipmentType === EquipmentType.BATTERY ||
                 equipmentType === EquipmentType.SHUNT_COMPENSATOR ||
+                equipmentType === EquipmentType.STATIC_VAR_COMPENSATOR ||
                 equipmentType === EquipmentType.LOAD) && (
                 <ItemViewInForm
                     equipmentId={equipment?.id}
                     equipmentType={equipmentType}
                     equipmentSubtype={equipmentSubtype}
                     itemText={intl.formatMessage({
-                        id: 'ModifyFromMenu',
+                        id: 'menu.modify',
                     })}
                     handleOpenModificationDialog={handleOpenModificationDialog}
                 ></ItemViewInForm>
@@ -301,7 +292,7 @@ const BaseEquipmentMenu = ({
                             />
                         ))}
                     </CustomNestedMenuItem>
-                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'ModifyFromMenu' })}>
+                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'menu.modify' })}>
                         {/* menus for the substation */}
                         <ModifyEquipmentItem
                             key={equipment.id}
@@ -375,7 +366,7 @@ const BaseEquipmentMenu = ({
                             handleDeleteEquipment={handleDeleteEquipment}
                         />
                     </CustomNestedMenuItem>
-                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'ModifyFromMenu' })}>
+                    <CustomNestedMenuItem label={intl.formatMessage({ id: 'menu.modify' })}>
                         {/* menus for the substation */}
                         <ModifyEquipmentItem
                             key={equipment.substationId}

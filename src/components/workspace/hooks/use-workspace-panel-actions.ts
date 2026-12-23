@@ -18,7 +18,7 @@ import {
     selectPanelByType,
     selectPanels,
 } from '../../../redux/slices/workspace-selectors';
-import type { PanelState, PersistentNADFields, SpreadsheetPanel } from '../types/workspace.types';
+import type { PanelState, NadPanelFields, SpreadsheetPanel } from '../types/workspace.types';
 import { PanelType } from '../types/workspace.types';
 import { type AppDispatch, store } from '../../../redux/store';
 import { EquipmentType } from '@gridsuite/commons-ui';
@@ -307,11 +307,13 @@ export const useWorkspacePanelActions = () => {
             title,
             nadConfigUuid,
             filterUuid,
+            filterName,
             initialVoltageLevelIds,
         }: {
             title?: string;
             nadConfigUuid?: UUID;
             filterUuid?: UUID;
+            filterName?: string;
             initialVoltageLevelIds?: string[];
         }) => {
             const newPanel = createNADPanel({
@@ -319,27 +321,41 @@ export const useWorkspacePanelActions = () => {
                 initialVoltageLevelIds,
                 nadConfigUuid,
                 filterUuid,
-                currentFilterUuid: filterUuid,
+                filterName,
             });
             saveAndFocusPanel(newPanel);
+            // The panel must exist server side before its diagram saves a config for it
+            panelBackendManager.flush();
         },
         [saveAndFocusPanel]
     );
 
     const updateNADFields = useCallback(
-        ({
-            panelId,
-            fields,
-            syncToBackend = true,
-        }: {
-            panelId: UUID;
-            fields: Partial<PersistentNADFields>;
-            syncToBackend?: boolean;
-        }) => {
+        ({ panelId, fields }: { panelId: UUID; fields: Partial<NadPanelFields> }) => {
             const panel = selectPanel(store.getState(), panelId);
             if (!panel || !isNADPanel(panel)) return;
 
-            savePanels([{ ...panel, ...fields }], syncToBackend);
+            savePanels([{ ...panel, ...fields }], false);
+        },
+        [savePanels]
+    );
+
+    const setPanelEditMode = useCallback(
+        ({ panelId, editMode }: { panelId: UUID; editMode: boolean }) => {
+            const panel = selectPanel(store.getState(), panelId);
+            if (!panel || !!panel.editMode === editMode) return;
+            // Transient UI state - don't sync to backend
+            savePanels([{ ...panel, editMode }], false);
+        },
+        [savePanels]
+    );
+
+    const setPanelFocusMode = useCallback(
+        ({ panelId, focusMode }: { panelId: UUID; focusMode: boolean }) => {
+            const panel = selectPanel(store.getState(), panelId);
+            if (!panel || !!panel.focusMode === focusMode) return;
+            // Transient UI state - don't sync to backend
+            savePanels([{ ...panel, focusMode }], false);
         },
         [savePanels]
     );
@@ -383,6 +399,7 @@ export const useWorkspacePanelActions = () => {
 
             savePanels([updatedSld]);
             saveAndFocusPanel(newNadPanel);
+            panelBackendManager.flush();
         },
         [savePanels, saveAndFocusPanel]
     );
@@ -471,6 +488,8 @@ export const useWorkspacePanelActions = () => {
         associateSldToNad,
         dissociateSldFromNad,
         updateNADFields,
+        setPanelEditMode,
+        setPanelFocusMode,
         addToNadNavigationHistory,
         createNadAndAssociateSld,
         openToolPanel,

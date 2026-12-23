@@ -58,6 +58,16 @@ export const styles = {
             stroke: 'none',
             fill: theme.palette.text.primary,
         },
+        '& .pending-switch path': {
+            stroke: theme.palette.warning.main,
+        },
+        '& .sld-disconnector.pending-switch path': {
+            stroke: theme.palette.primary.contrastText,
+        },
+        '& .pending-switch-background': {
+            fill: theme.palette.warning.main,
+            stroke: 'none',
+        },
         '& .arrow': {
             fill: theme.palette.text.primary,
         },
@@ -65,13 +75,25 @@ export const styles = {
             stroke: theme.palette.text.primary,
         },
         '& .sld-feeder-info.sld-measurement-valid text': {
-            fill: 'black',
+            fill: 'green',
         },
         '& .sld-feeder-info.sld-measurement-invalid text': {
             fill: 'red',
         },
         '& .sld-feeder-info.sld-measurement-critical text': {
             fontWeight: 'bold',
+        },
+        '& .sld-observability-no-information': {
+            stroke: 'gray',
+        },
+        '& .sld-observability-observable': {
+            stroke: 'green',
+        },
+        '& .sld-observability-non-observable': {
+            stroke: 'red',
+        },
+        '& .sld-observability-border': {
+            stroke: 'blue',
         },
         '.legend-root': {
             display: 'inline-flex',
@@ -182,4 +204,12 @@ export const styles = {
         borderBottom: '1px solid ' + theme.palette.action.disabledBackground,
         borderRight: '1px solid ' + theme.palette.action.hover,
     }),
+    emptyDiagram: {
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        pointerEvents: 'none',
+    },
 } as const satisfies MuiStyles;

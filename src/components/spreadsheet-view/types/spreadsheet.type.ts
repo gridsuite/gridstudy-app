@@ -6,9 +6,8 @@
  */
 
 import type { UUID } from 'node:crypto';
-import type { Identifiable } from '@gridsuite/commons-ui';
-import type { GlobalFilter } from '../../results/common/global-filter/types/global-filter.type';
-import { COLUMN_TYPES, SortConfig } from '../../../types/custom-aggrid-types';
+import type { GlobalFilter, Identifiable, SortConfig } from '@gridsuite/commons-ui';
+import { COLUMN_TYPES } from '../../../types/custom-aggrid-types';
 
 // The order of the enum values is important, do not change it without checking the usage (e.g. in select options in AddEmptySpreadsheetDialog)
 export enum SpreadsheetEquipmentType {
@@ -44,7 +43,8 @@ export type EditableEquipmentType =
     | SpreadsheetEquipmentType.GENERATOR
     | SpreadsheetEquipmentType.LOAD
     | SpreadsheetEquipmentType.BATTERY
-    | SpreadsheetEquipmentType.SHUNT_COMPENSATOR;
+    | SpreadsheetEquipmentType.SHUNT_COMPENSATOR
+    | SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR;
 
 export interface SpreadsheetTabDefinition {
     uuid: UUID;
@@ -63,7 +63,7 @@ export type ColumnDefinition = {
     formula: string;
     dependencies?: string[];
     visible: boolean;
-    locked?: boolean;
+    locked: boolean;
 };
 
 export type ColumnDefinitionDto = Omit<ColumnDefinition, 'dependencies'> & {
@@ -80,6 +80,7 @@ export type ColumnDefinitionDto = Omit<ColumnDefinition, 'dependencies'> & {
 export type ColumnStateDto = {
     columnId: UUID;
     visible: boolean;
+    locked: boolean;
     order: number;
 };
 
@@ -117,15 +118,28 @@ export type SpreadsheetCollectionDto = {
 
 type BranchOptionalLoadingParameters = {
     operationalLimitsGroups: boolean;
+    bus: boolean;
+};
+
+type RegulatingEquipmentOptionalLoadingParameters = {
+    regulatingTerminal: boolean;
+    bus: boolean;
+};
+
+type BusOptionalLoadingParameters = {
+    bus: boolean;
 };
 
 export type SpreadsheetOptionalLoadingParameters = {
     [SpreadsheetEquipmentType.BRANCH]: BranchOptionalLoadingParameters;
     [SpreadsheetEquipmentType.LINE]: BranchOptionalLoadingParameters;
     [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: BranchOptionalLoadingParameters;
-    [SpreadsheetEquipmentType.GENERATOR]: {
-        regulatingTerminal: boolean;
-    };
+    [SpreadsheetEquipmentType.GENERATOR]: RegulatingEquipmentOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.BATTERY]: RegulatingEquipmentOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.LOAD]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: BusOptionalLoadingParameters;
+    [SpreadsheetEquipmentType.BUSBAR_SECTION]: BusOptionalLoadingParameters;
     [SpreadsheetEquipmentType.BUS]: {
         networkComponents: boolean;
     };

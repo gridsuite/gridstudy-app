@@ -6,18 +6,24 @@
  */
 
 import { MoreHoriz } from '@mui/icons-material';
-import { Box, Breadcrumbs as MuiBreadcrumbs, Tooltip } from '@mui/material';
+import { Box, Breadcrumbs as MuiBreadcrumbs, type Theme, Tooltip, useMediaQuery } from '@mui/material';
 import { type MuiStyles } from '@gridsuite/commons-ui';
-import { CurrentTreeNode, NodeType } from '../graph/tree-node.type';
-import { useSelector } from 'react-redux';
-import { AppState } from '../../redux/reducer.type';
-import { RootNetworkMetadata } from '../graph/menus/network-modifications/network-modification-menu.type';
-import type { UUID } from 'node:crypto';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import RootNetworkSelect from './root-network-select';
-import { useIntl } from 'react-intl';
+import CurrentSelection from './current-selection';
 
 const styles = {
+    breadcrumbs: {
+        p: 0.25,
+        mr: 1,
+        flex: 1,
+        minWidth: 0,
+        '& .MuiBreadcrumbs-ol': {
+            flexWrap: 'nowrap',
+        },
+        '& .MuiBreadcrumbs-li:not(:first-of-type):not(:last-of-type)': {
+            minWidth: 0,
+        },
+    },
     tooltipItem: {
         display: 'flex',
         alignItems: 'center',
@@ -25,6 +31,12 @@ const styles = {
     },
     breadcrumbItem: {
         maxWidth: 500,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+    },
+    parentDirectoryItem: {
+        maxWidth: 200,
         overflow: 'hidden',
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
@@ -40,29 +52,17 @@ export default function StudyPathBreadcrumbs({
     studyName,
     parentDirectoriesNames,
 }: Readonly<StudyPathBreadcrumbsProps>) {
-    const intl = useIntl();
-    const currentNode: CurrentTreeNode | null = useSelector((state: AppState) => state.currentTreeNode);
-    const currentRootNetworkUuid: UUID | null = useSelector((state: AppState) => state.currentRootNetworkUuid);
-    const rootNetworks: RootNetworkMetadata[] = useSelector((state: AppState) => state.rootNetworks);
-    const currentRootNetworkTag = rootNetworks.find((item) => item.rootNetworkUuid === currentRootNetworkUuid)?.tag;
-    const isRootNode = currentNode?.type === NodeType.ROOT;
-    const nodeLabel = isRootNode ? intl.formatMessage({ id: 'root' }) : currentNode?.data.label;
+    const nearestParentDirectoryName = parentDirectoriesNames?.at(-1);
+    const showParentDirectory = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
 
     return (
         <MuiBreadcrumbs
             aria-label="breadcrumb"
             color="text"
             separator={<KeyboardArrowRightIcon fontSize="small" />}
-            sx={{ p: 0.25 }}
+            sx={styles.breadcrumbs}
         >
             <Tooltip
-                componentsProps={{
-                    tooltip: {
-                        sx: {
-                            maxWidth: 'none', //  to override background of text is auto cut
-                        },
-                    },
-                }}
                 title={
                     <Box sx={styles.tooltipItem}>
                         {parentDirectoriesNames?.map((directoryName: string, index) => (
@@ -71,33 +71,28 @@ export default function StudyPathBreadcrumbs({
                                 <KeyboardArrowRightIcon fontSize="small" />
                             </Box>
                         ))}
-                        <Box sx={styles.tooltipItem}>
-                            {studyName}
-                            <KeyboardArrowRightIcon fontSize="small" />
-                        </Box>
-                        <Box sx={styles.tooltipItem}>{nodeLabel}</Box>
-                        {rootNetworks?.length > 1 && (
-                            <Box sx={styles.tooltipItem}>
-                                <KeyboardArrowRightIcon fontSize="small" />
-                                {currentRootNetworkTag}
-                            </Box>
-                        )}
+                        <Box sx={styles.tooltipItem}>{studyName}</Box>
                     </Box>
                 }
+                slotProps={{
+                    tooltip: {
+                        sx: {
+                            maxWidth: 'none', //  to override background of text is auto cut
+                        },
+                    },
+                }}
             >
                 <MoreHoriz sx={{ display: 'flex', alignItems: 'center' }} />
             </Tooltip>
+            {showParentDirectory && nearestParentDirectoryName && (
+                <Tooltip title={nearestParentDirectoryName}>
+                    <Box sx={styles.parentDirectoryItem}>{nearestParentDirectoryName}</Box>
+                </Tooltip>
+            )}
             <Tooltip title={studyName || ''}>
                 <Box sx={styles.breadcrumbItem}>{studyName}</Box>
             </Tooltip>
-            <Tooltip title={nodeLabel || ''}>
-                <Box sx={styles.breadcrumbItem}>{nodeLabel}</Box>
-            </Tooltip>
-            {rootNetworks && rootNetworks.length > 1 && (
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <RootNetworkSelect currentRootNetworkUuid={currentRootNetworkUuid} rootNetworks={rootNetworks} />
-                </Box>
-            )}
+            <CurrentSelection />
         </MuiBreadcrumbs>
     );
 }

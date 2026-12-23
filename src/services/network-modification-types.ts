@@ -7,218 +7,25 @@
 
 import type { UUID } from 'node:crypto';
 import { Filter } from '../components/dialogs/network-modifications/by-filter/commons/by-filter.type';
-import { ConverterStationElementModificationInfos } from '../components/dialogs/network-modifications/hvdc-line/vsc/converter-station/converter-station-type';
 import {
     AssignmentDataType,
     AssignmentFieldValue,
-    AttributeModification,
-    LineCreationDto,
     ModificationType,
-    OperationalLimitsGroupModificationInfos,
     Property,
     ReactiveCapabilityCurvePoints,
+    VoltageLevelCreationDto,
 } from '@gridsuite/commons-ui';
-import { ENABLE_OLG_MODIFICATION } from '../components/utils/field-constants';
-import { VARIATION_TYPES } from '../components/network/constants';
 
 export interface WithModificationId {
     uuid: UUID;
 }
 
-export interface HvdcAngleDroopActivePowerControlInfo {
-    isEnabled: boolean;
-    droop: number;
-    p0: number;
-}
-
-export interface HvdcOperatorActivePowerRange {
-    oprFromCS1toCS2: number;
-    oprFromCS2toCS1: number;
-}
-
-export interface VscModificationInfo {
-    id: string;
-    name: string;
-    nominalV: number;
-    r: number;
-    maxP: number;
-    hvdcOperatorActivePowerRange: HvdcOperatorActivePowerRange;
-    convertersMode: string;
-    activePowerSetpoint: number;
-    hvdcAngleDroopActivePowerControl: HvdcAngleDroopActivePowerControlInfo;
-    converterStation1: ConverterStationElementModificationInfos;
-    converterStation2: ConverterStationElementModificationInfos;
-    voltageLevelId: string;
-    busOrBusbarSectionId: string;
-    connectionDirection: string | null;
-    connectionName?: string | null;
-    connectionPosition?: string | null;
-    terminalConnected?: boolean | null;
-}
-
-export interface StaticVarCompensatorCreationInfo {
-    studyUuid: string;
+export type VoltageLevelCreationInfo = VoltageLevelCreationDto & {
+    studyUuid: UUID;
     nodeUuid: UUID;
-    staticCompensatorId: string;
-    staticCompensatorName?: string | null;
-    voltageLevelId: string;
-    busOrBusbarSectionId?: string;
-    connectionDirection?: string | null;
-    connectionName?: string | null;
-    connectionPosition?: string | null;
-    terminalConnected?: boolean | null;
-    maxSusceptance: number | null;
-    minSusceptance: number | null;
-    maxQAtNominalV: number | null;
-    minQAtNominalV: number | null;
-    regulationMode: string;
-    isRegulating: boolean;
-    voltageSetpoint: number;
-    reactivePowerSetpoint: number;
-    voltageRegulationType: string;
-    regulatingTerminalId: string | null;
-    regulatingTerminalType: string | null;
-    regulatingTerminalVlId: string | null;
-    standbyAutomatonOn: boolean;
-    standby: boolean;
-    lowVoltageSetpoint: number | null;
-    highVoltageSetpoint: number | null;
-    lowVoltageThreshold: number | null;
-    highVoltageThreshold: number | null;
-    b0: number | null;
-    q0: number | null;
-    isUpdate?: boolean;
-    modificationUuid: string;
-    properties?: Property[] | null;
-}
-
-export interface TapChangerModificationInfos {
-    enabled: AttributeModification<boolean> | null;
-    regulationType: AttributeModification<string> | null;
-    regulationSide: AttributeModification<string> | null;
-    lowTapPosition: AttributeModification<number> | null;
-    tapPosition: AttributeModification<number> | null;
-    isRegulating: AttributeModification<boolean> | null;
-    targetDeadband: AttributeModification<number> | null;
-    terminalRefConnectableId: AttributeModification<string> | null;
-    terminalRefConnectableType: AttributeModification<string> | null;
-    terminalRefConnectableVlId: AttributeModification<string> | null;
-    steps: TapChangerStepCreationInfos[] | null;
-    hasLoadTapChangingCapabilities: AttributeModification<boolean> | null;
-}
-
-export interface RatioTapChangerModificationInfos extends TapChangerModificationInfos {
-    targetV: AttributeModification<number> | null;
-}
-
-export interface PhaseTapChangerModificationInfos extends TapChangerModificationInfos {
-    regulationMode: AttributeModification<string> | null;
-    regulationValue: AttributeModification<number> | null;
-}
-
-export interface TwoWindingsTransformerModificationInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    modificationUuid?: string;
-    equipmentId: string;
-    equipmentName: AttributeModification<string> | null;
-    r: AttributeModification<number> | null;
-    x: AttributeModification<number> | null;
-    g: AttributeModification<number> | null;
-    b: AttributeModification<number> | null;
-    ratedS: AttributeModification<number> | null;
-    ratedU1: AttributeModification<number> | null;
-    ratedU2: AttributeModification<number> | null;
-    selectedOperationalLimitsGroupId1: AttributeModification<string> | null;
-    selectedOperationalLimitsGroupId2: AttributeModification<string> | null;
-    [ENABLE_OLG_MODIFICATION]: boolean;
-    voltageLevelId1?: string | null;
-    busOrBusbarSectionId1?: string | null;
-    voltageLevelId2?: string | null;
-    busOrBusbarSectionId2?: string | null;
-    connectionName1?: string | null;
-    connectionDirection1?: string | null;
-    connectionName2?: string | null;
-    connectionDirection2?: string | null;
-    connectionPosition1?: number | null;
-    connectionPosition2?: number | null;
-    terminal1Connected?: boolean | null;
-    terminal2Connected?: boolean | null;
-    properties: Property[] | null;
-    p1MeasurementValue?: number | null;
-    p1MeasurementValidity?: boolean | null;
-    q1MeasurementValue?: number | null;
-    q1MeasurementValidity?: boolean | null;
-    p2MeasurementValue?: number | null;
-    p2MeasurementValidity?: boolean | null;
-    q2MeasurementValue?: number | null;
-    q2MeasurementValidity?: boolean | null;
-    ratioTapChangerToBeEstimated?: boolean | null;
-    phaseTapChangerToBeEstimated?: boolean | null;
-
-    operationalLimitsGroupsModificationType?: string | null;
-    operationalLimitsGroups: OperationalLimitsGroupModificationInfos[] | null;
-    ratioTapChanger: RatioTapChangerModificationInfos | null;
-    phaseTapChanger: PhaseTapChangerModificationInfos | null;
-    uuid?: string;
-    activated?: boolean | null;
-}
-
-export enum SwitchKind {
-    BREAKER = 'BREAKER',
-    DISCONNECTOR = 'DISCONNECTOR',
-    LOAD_BREAK_SWITCH = 'LOAD_BREAK_SWITCH',
-}
-
-export interface VoltageLeveInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    equipmentId: string;
-    equipmentName?: string;
-    substationId?: string | null;
-    nominalV?: number | null;
-    lowVoltageLimit?: number | null;
-    highVoltageLimit?: number | null;
-    busbarCount?: number;
-    sectionCount?: number;
-    switchKinds?: SwitchKind[];
-    couplingDevices?: CouplingDeviceInfos[];
     isUpdate?: boolean;
     modificationUuid?: UUID;
-    properties: Property[] | null;
-}
-
-export interface VoltageLevelCreationInfo extends VoltageLeveInfo {
-    substationCreation?: AttachedSubstationCreationInfo | null;
-    ipMin: number | null;
-    ipMax: number | null;
-    topologyKind?: string;
-}
-
-type VariationFilter = {
-    id: string;
-    name: string;
-    specificMetadata: { type: string };
 };
-
-export type VariationType = keyof typeof VARIATION_TYPES;
-
-export interface ItemFilterType {
-    type?: string;
-    specificMetadata?: {
-        type?: string;
-        filterEquipmentsAttributes?: {
-            distributionKey?: number;
-        }[];
-    };
-}
-
-export interface Variations {
-    variationMode: string | null;
-    variationValue: number | null;
-    reactiveVariationMode: string | null;
-    filters: VariationFilter[];
-}
 
 export interface ConverterStationCreationInfos {
     equipmentId: string;
@@ -239,79 +46,12 @@ export interface ConverterStationCreationInfos {
     maxQ: number | null;
 }
 
-export interface LccShuntCompensatorInfos {
-    id: string;
-    name?: string | null;
-    maxQAtNominalV: number;
-    connectedToHvdc?: boolean | null;
-    terminalConnected?: boolean | null;
-    type?: string;
-}
-
-export interface LccShuntCompensatorModificationInfos extends LccShuntCompensatorInfos {
-    deletionMark: boolean;
-}
-
-export interface LCCCreationConverterStation {
-    type: string;
-    equipmentId: string;
-    equipmentName?: string;
-    lossFactor: number;
-    powerFactor: number;
-    voltageLevelId?: string;
-    busOrBusbarSectionId?: string;
-    connectionName?: string | null;
-    connectionDirection: string;
-    connectionPosition?: number;
-    terminalConnected?: boolean;
-    shuntCompensatorsOnSide: LccShuntCompensatorInfos[];
-}
-
-export interface VSCModificationConverterStation {
-    voltageSetpoint: AttributeModification<number> | null;
-    lossFactor: AttributeModification<number> | null;
-    reactiveCapabilityCurve: AttributeModification<boolean> | null;
-    busOrBusbarSectionId: AttributeModification<string> | null;
-    type: string;
-    minQ: AttributeModification<number> | null;
-    equipmentId: string;
-    reactiveCapabilityCurvePoints: ReactiveCapabilityCurvePoints[] | null;
-    voltageLevelId: AttributeModification<string> | null;
-    reactivePowerSetpoint: AttributeModification<number> | null;
-    equipmentName: AttributeModification<string> | null;
-    voltageRegulationOn: AttributeModification<boolean> | null;
-    maxQ: AttributeModification<number> | null;
-}
-
 export interface Assignment {
     dataType?: AssignmentDataType;
     value?: AssignmentFieldValue;
     filters: Filter[];
     editedField: string;
     propertyName?: string;
-}
-
-export interface LimitsPropertyInfos {
-    name: string;
-    value: string;
-}
-
-export interface CurrentTemporaryLimitCreationInfos {
-    name: string | null;
-    value: number | null;
-    acceptableDuration: number | null;
-}
-
-export interface CurrentLimitsInfos {
-    permanentLimit: number | null;
-    temporaryLimits: CurrentTemporaryLimitCreationInfos[] | null;
-}
-
-export interface OperationalLimitsGroupInfos {
-    id: string | null;
-    currentLimits: CurrentLimitsInfos | null;
-    applicability: string | null;
-    limitsProperties?: LimitsPropertyInfos[] | null;
 }
 
 export interface TapChangerStepCreationInfos {
@@ -323,70 +63,6 @@ export interface TapChangerStepCreationInfos {
     b: number;
     alpha?: number;
 }
-export interface TapChangerCreationInfos {
-    lowTapPosition: number;
-    tapPosition: number;
-    isRegulating: boolean;
-    targetDeadband: number | null;
-    terminalRefConnectableId: string | null;
-    terminalRefConnectableType: string | null;
-    terminalRefConnectableVlId: string | null;
-    steps: TapChangerStepCreationInfos[];
-    hasLoadTapChangingCapabilities: boolean;
-}
-
-export interface RatioTapChangerCreationInfos extends TapChangerCreationInfos {
-    targetV: number | null;
-}
-
-export interface PhaseTapChangerCreationInfos extends TapChangerCreationInfos {
-    regulationMode: string | null;
-    regulationValue: number | null;
-}
-
-export interface TwoWindingsTransformerCreationInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    isUpdate: boolean;
-    uuid: string;
-    equipmentId: string;
-    equipmentName: string | null;
-    r: number | null;
-    x: number;
-    g: number;
-    b: number;
-    ratedS: number | null;
-    ratedU1: number;
-    ratedU2: number;
-    voltageLevelId1: string;
-    busOrBusbarSectionId1: string;
-    voltageLevelId2: string;
-    busOrBusbarSectionId2: string;
-    connectionName1: string | null;
-    connectionDirection1: string | null;
-    connectionName2: string | null;
-    connectionDirection2: string | null;
-    connectionPosition1: number | null;
-    connectionPosition2: number | null;
-    connected1: boolean;
-    connected2: boolean;
-    properties: Property[] | null;
-
-    ratioTapChanger: RatioTapChangerCreationInfos | null;
-    phaseTapChanger: PhaseTapChangerCreationInfos | null;
-
-    operationalLimitsGroups: OperationalLimitsGroupInfos[] | null;
-    selectedOperationalLimitsGroupId1: string | null;
-    selectedOperationalLimitsGroupId2: string | null;
-}
-
-export interface AttachedSubstationCreationInfo {
-    type: ModificationType;
-    equipmentId: string | null;
-    equipmentName: string | null;
-    country: string | null;
-    properties: Property[] | null;
-}
 
 export interface DivideLineInfo {
     studyUuid: string;
@@ -394,62 +70,13 @@ export interface DivideLineInfo {
     modificationUuid?: UUID;
     lineToSplitId: string;
     percent: number;
-    mayNewVoltageLevelInfos: any;
+    mayNewVoltageLevelInfos: VoltageLevelCreationDto | null;
     existingVoltageLevelId: string;
     bbsOrBusId: string;
     newLine1Id: string;
     newLine1Name: string | null;
     newLine2Id: string;
     newLine2Name: string | null;
-}
-
-export interface ExtendedVoltageLevelCreationInfo extends VoltageLevelCreationInfo {
-    type: ModificationType.VOLTAGE_LEVEL_CREATION;
-}
-
-export interface AttachLineInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    uuid?: UUID;
-    lineToAttachToId: string;
-    percent: number;
-    attachmentPointId: string;
-    attachmentPointName: string | null;
-    attachmentPointDetailInformation: ExtendedVoltageLevelCreationInfo;
-    mayNewVoltageLevelInfos?: ExtendedVoltageLevelCreationInfo;
-    existingVoltageLevelId: string;
-    bbsOrBusId: string;
-    attachmentLine: LineCreationDto;
-    newLine1Id: string;
-    newLine1Name: string | null;
-    newLine2Id: string;
-    newLine2Name: string | null;
-}
-
-export interface LinesAttachToSplitLinesInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    uuid?: UUID;
-    lineToAttachTo1Id: string;
-    lineToAttachTo2Id: string;
-    attachedLineId: string;
-    voltageLevelId: string | null;
-    bbsBusId: string | null;
-    replacingLine1Id: string;
-    replacingLine1Name: string | null;
-    replacingLine2Id: string;
-    replacingLine2Name: string | null;
-}
-
-export interface DeleteAttachingLineInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    modificationUuid?: UUID;
-    lineToAttachTo1Id: string;
-    lineToAttachTo2Id: string;
-    attachedLineId: string;
-    replacingLine1Id: string;
-    replacingLine1Name: string | null;
 }
 
 export interface VscCreationInfos {
@@ -472,197 +99,10 @@ export interface VscCreationInfos {
     properties: Property[] | null;
 }
 
-export interface LCCCreationInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    id: string;
-    name?: string | null;
-    nominalV: number;
-    r: number;
-    maxP: number;
-    convertersMode: string;
-    activePowerSetpoint: number;
-    converterStation1: LCCCreationConverterStation;
-    converterStation2: LCCCreationConverterStation;
-    properties?: Property[] | null;
-    isUpdate: boolean;
-    modificationUuid?: string;
-}
-
-export interface LccConverterStationModificationInfos {
-    type: string;
-    equipmentId: string;
-    equipmentName: AttributeModification<string> | null;
-    lossFactor: AttributeModification<number> | null;
-    powerFactor: AttributeModification<number> | null;
-    shuntCompensatorsOnSide: LccShuntCompensatorModificationInfos[];
-}
-
-export interface LccModificationInfos {
-    uuid: string | null;
-    type: string;
-    equipmentId: string;
-    equipmentName: AttributeModification<string> | null;
-    nominalV: AttributeModification<number> | null;
-    r: AttributeModification<number> | null;
-    maxP: AttributeModification<number> | null;
-    convertersMode: AttributeModification<string> | null;
-    activePowerSetpoint: AttributeModification<number> | null;
-    converterStation1: LccConverterStationModificationInfos;
-    converterStation2: LccConverterStationModificationInfos;
-    properties?: Property[] | null;
-}
-
-export interface VSCModificationInfo {
-    studyUuid: string;
-    nodeUuid: UUID;
-    id: string | null;
-    name?: string | null;
-    nominalV: number;
-    r: number;
-    maxP: number;
-    operatorActivePowerLimitSide1: any;
-    operatorActivePowerLimitSide2: any;
-    convertersMode: string;
-    activePowerSetpoint: number;
-    angleDroopActivePowerControl: boolean;
-    p0: number | null;
-    droop: number | null;
-    converterStation1: VSCModificationConverterStation;
-    converterStation2: VSCModificationConverterStation;
-    properties?: Property[] | null;
-    isUpdate: boolean;
-    modificationUuid: UUID;
-}
-
-export type EquipmentAttributeModificationInfos = {
-    type: string;
-    equipmentId: string;
-    equipmentAttributeName: string;
-    equipmentAttributeValue: boolean;
-    equipmentType: string;
-};
-
-type GenerationDispatchInfos = {
-    lossCoefficient: number | null;
-    defaultOutageRate: number | null;
-    generatorsWithoutOutage: Filter[] | null;
-    generatorsWithFixedSupply: Filter[] | null;
-    generatorsFrequencyReserve:
-        | {
-              generatorsFilters: Filter[];
-              frequencyReserve: number;
-          }[]
-        | null;
-    substationsGeneratorsOrdering:
-        | {
-              substationIds: string[];
-          }[]
-        | null;
-};
-
-export type GenerationDispatchModificationInfos = GenerationDispatchInfos & {
-    studyUuid: UUID;
-    nodeUuid: UUID;
-    uuid?: UUID;
-};
-
-export interface TopologyVoltageLevelModificationInfos {
-    type: ModificationType;
-    uuid: string | null;
-    equipmentId: string;
-    equipmentAttributeModificationList: EquipmentAttributeModificationInfos[];
-}
-
-export type CouplingDeviceInfos = {
-    busbarSectionId1: string;
-    busbarSectionId2: string;
-};
-
-export interface CreateCouplingDeviceInfos {
-    type: ModificationType;
-    uuid?: string;
-    voltageLevelId: string;
-    couplingDeviceInfos: CouplingDeviceInfos;
-}
-
 export interface CreateVoltageLevelTopologyInfos {
     type: ModificationType;
     uuid?: string;
     voltageLevelId: string;
     sectionCount?: number | null;
     switchKinds?: string[] | null;
-}
-
-export interface CreateVoltageLevelSectionInfos {
-    type: ModificationType;
-    uuid?: string;
-    voltageLevelId: string;
-    busbarIndex: string | null;
-    busbarSectionId: string | null;
-    allBusbars: boolean;
-    afterBusbarSectionId: boolean;
-    leftSwitchKind: string | null;
-    rightSwitchKind: string | null;
-    switchOpen: boolean;
-}
-
-export type NetworkModificationRequestInfos = {
-    studyUuid: UUID;
-    nodeUuid: UUID;
-    modificationUuid?: UUID;
-};
-
-export enum ShiftEquipmentType {
-    LOAD = 'LOAD',
-    GENERATOR = 'GENERATOR',
-}
-
-export enum ShiftType {
-    PROPORTIONAL = 'PROPORTIONAL',
-    BALANCED = 'BALANCED',
-}
-
-export enum BalanceType {
-    PROPORTIONAL_TO_GENERATION_P = 'PROPORTIONAL_TO_GENERATION_P',
-    PROPORTIONAL_TO_GENERATION_P_MAX = 'PROPORTIONAL_TO_GENERATION_P_MAX',
-    PROPORTIONAL_TO_LOAD = 'PROPORTIONAL_TO_LOAD',
-    PROPORTIONAL_TO_CONFORM_LOAD = 'PROPORTIONAL_TO_CONFORM_LOAD',
-}
-
-export type BalancesAdjustmentZoneInfos = {
-    name: string;
-    countries: string[];
-    netPosition: number;
-    shiftEquipmentType: ShiftEquipmentType;
-    shiftType: ShiftType;
-};
-
-export type BalancesAdjustmentInfos = {
-    uuid: UUID | null;
-    maxNumberIterations: number;
-    thresholdNetPosition: number;
-    countriesToBalance: string[];
-    balanceType: BalanceType;
-    withLoadFlow: boolean;
-    loadFlowParametersId: string | null;
-    withRatioTapChangers: boolean;
-    subtractLoadFlowBalancing: boolean;
-    areas: BalancesAdjustmentZoneInfos[];
-};
-
-export interface MoveVoltageLevelFeederBaysInfos {
-    type: ModificationType;
-    uuid: string | null;
-    voltageLevelId: string;
-    feederBays: MoveFeederBayInfos[];
-}
-
-export interface MoveFeederBayInfos {
-    equipmentId: string;
-    busbarSectionId: string;
-    connectionSide: string | null;
-    connectionPosition: string | null;
-    connectionName: string | null;
-    connectionDirection: string | null;
 }

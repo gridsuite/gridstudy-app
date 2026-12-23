@@ -11,6 +11,8 @@ import {
     EquipmentType,
     FieldConstants,
     getConcatenatedProperties,
+    LOAD_TAB_FIELDS,
+    LoadDialogTab,
     LoadForm,
     LoadFormInfos,
     LoadModificationDto,
@@ -21,6 +23,7 @@ import {
     loadModificationFormToDto,
     snackWithFallback,
     useSnackMessage,
+    useTabs,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modification-form';
@@ -36,7 +39,7 @@ import {
     fetchNetworkElementInfos,
 } from '../../../../../services/study/network';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
-import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
@@ -55,6 +58,7 @@ export default function LoadModificationDialog({
     currentRootNetworkUuid,
     studyUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: LoadModificationDialogProps) {
@@ -71,6 +75,13 @@ export default function LoadModificationDialog({
     });
 
     const { reset, getValues } = formMethods;
+
+    const { errors } = formMethods.formState;
+    const useTabsReturn = useTabs<LoadDialogTab>({
+        defaultTab: LoadDialogTab.CONNECTIVITY_TAB,
+        errors,
+        tabFields: LOAD_TAB_FIELDS,
+    });
 
     const fetchBusesOrBusbarSections = useCallback(
         (voltageLevelId: string) =>
@@ -166,6 +177,7 @@ export default function LoadModificationDialog({
 
     return (
         <CustomFormProvider
+            isReadOnly={isReadOnly}
             validationSchema={loadModificationFormSchema}
             removeOptional={true}
             {...formMethods}
@@ -178,6 +190,7 @@ export default function LoadModificationDialog({
                 onSave={onSubmit}
                 maxWidth={'md'}
                 titleId="ModifyLoad"
+                onValidationError={useTabsReturn.onError}
                 open={open}
                 keepMounted={true}
                 isDataFetching={
@@ -200,6 +213,7 @@ export default function LoadModificationDialog({
                         voltageLevelOptions={voltageLevelOptions}
                         PositionDiagramPane={PositionDiagramPane}
                         fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}
+                        useTabsReturn={useTabsReturn}
                     />
                 )}
             </ModificationDialog>

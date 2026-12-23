@@ -12,6 +12,7 @@ import {
     CheckBoxList,
     NetworkModificationMetadata,
     snackWithFallback,
+    toMessageValues,
     useModificationLabelComputer,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
@@ -80,7 +81,7 @@ const RestoreModificationDialog = ({ open, onClose, modifToRestore }: RestoreMod
         return intl.formatMessage(
             { id: 'network_modifications.' + modif.messageType },
             {
-                ...modif,
+                ...toMessageValues(modif),
                 ...computeLabel(modif),
             }
         );

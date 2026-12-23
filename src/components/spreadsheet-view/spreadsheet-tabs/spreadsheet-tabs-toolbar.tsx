@@ -5,15 +5,15 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Grid2 as Grid, type Grid2Props as GridProps } from '@mui/material';
+import { Grid, type GridProps } from '@mui/material';
 import { Restore as RestoreIcon, Save as SaveIcon } from '@mui/icons-material';
 import { FormattedMessage } from 'react-intl';
 import NodesConfigButton from '../spreadsheet/spreadsheet-toolbar/nodes-config/nodes-config-button';
 import TooltipIconButton from '../../common/tooltip-icon-button';
-import PartialLoadingMenuButton from './toolbar/PartialLoadingMenuButton';
 import { spreadsheetStyles } from '../spreadsheet.style';
 
 export type SpreadsheetTabsToolbarProps = Omit<GridProps, 'item' | 'container'> & {
+    padding?: number;
     selectedTabIndex: number;
     disabled: boolean;
     onSaveClick: () => void;
@@ -30,13 +30,18 @@ export default function SpreadsheetTabsToolbar({
 }: Readonly<SpreadsheetTabsToolbarProps>) {
     return (
         <Grid container {...props}>
-            <Grid padding={padding}>
+            <Grid
+                sx={{
+                    padding: padding,
+                }}
+            >
                 <NodesConfigButton disabled={disabled} />
             </Grid>
-            <Grid padding={padding}>
-                <PartialLoadingMenuButton disabled={disabled} />
-            </Grid>
-            <Grid padding={padding}>
+            <Grid
+                sx={{
+                    padding: padding,
+                }}
+            >
                 <TooltipIconButton
                     tooltip={<FormattedMessage id="spreadsheet/collection/save/button_tooltip" />}
                     sx={spreadsheetStyles.toolbarButton}
@@ -47,7 +52,11 @@ export default function SpreadsheetTabsToolbar({
                     <SaveIcon />
                 </TooltipIconButton>
             </Grid>
-            <Grid padding={padding}>
+            <Grid
+                sx={{
+                    padding: padding,
+                }}
+            >
                 <TooltipIconButton
                     tooltip={<FormattedMessage id="spreadsheet/reset_spreadsheet_collection/button_tooltip" />}
                     sx={spreadsheetStyles.toolbarButton}

@@ -6,10 +6,15 @@
  */
 
 import { memo, useCallback } from 'react';
-import { Box, Theme } from '@mui/material';
+import { Box, Theme, useTheme } from '@mui/material';
 import { Rnd, type RndDragCallback, type RndResizeCallback } from 'react-rnd';
 import { useSelector } from 'react-redux';
-import { selectPanel } from '../../../redux/slices/workspace-selectors';
+import {
+    selectIsFocusModeActive,
+    selectPanel,
+    selectPanelEditMode,
+    selectPanelFocusMode,
+} from '../../../redux/slices/workspace-selectors';
 import { useWorkspacePanelActions } from '../hooks/use-workspace-panel-actions';
 import type { RootState } from '../../../redux/store';
 import { PANEL_CONTENT_REGISTRY } from '../panel-contents/panel-content-registry';
@@ -20,18 +25,9 @@ import type { AppState } from '../../../redux/reducer.type';
 import { getSnapZone, type SnapRect } from './utils/snap-utils';
 import { calculatePanelDimensions, positionToRelative, sizeToRelative } from './utils/coordinate-utils';
 import PanelErrorBoundary from './panel-error-boundary';
+import { getPanelBorder } from './utils/panel-border';
 
 const RESIZE_HANDLE_SIZE = 12;
-
-const getBorder = (theme: Theme, isFocused: boolean, maximized: boolean) => {
-    if (theme.palette.mode === 'light') {
-        return `1px solid ${theme.palette.grey[500]}`;
-    }
-    if (isFocused && !maximized) {
-        return `1px solid ${theme.palette.grey[100]}`;
-    }
-    return `1px solid ${theme.palette.grey[800]}`;
-};
 
 const styles = {
     panel: {
@@ -54,8 +50,6 @@ const styles = {
         overflow: 'hidden',
         position: 'relative',
         backgroundColor: theme.palette.mode === 'light' ? theme.palette.background.paper : '#292e33',
-        borderRadius: '0 0 ' + theme.spacing(2) + ' ' + theme.spacing(2),
-        borderTop: 'none',
     }),
     resizeHandles: {
         bottomRight: { width: RESIZE_HANDLE_SIZE, height: RESIZE_HANDLE_SIZE, right: 0, bottom: 0 },
@@ -72,12 +66,25 @@ interface PanelProps {
     onSnapPreview: (panelId: UUID, preview: SnapRect | null) => void;
     isFocused: boolean;
 }
+
+// Only the panel in focus mode rises above the backdrop, the other ones stay below it whatever their z-index
+const getZIndex = (theme: Theme, zIndex: number, isFocusMode: boolean, isFocusModeActive: boolean) => {
+    if (isFocusMode) {
+        return theme.zIndex.modal - 1;
+    }
+    return isFocusModeActive ? Math.min(zIndex, theme.zIndex.modal - 3) : zIndex;
+};
+
 export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview, isFocused }: PanelProps) => {
+    const theme = useTheme();
     const { updatePanelGeometry, focusPanel } = useWorkspacePanelActions();
     const panel = useSelector((state: RootState) => selectPanel(state, panelId));
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
+    const isEditing = useSelector((state: RootState) => selectPanelEditMode(state, panelId));
+    const isFocusMode = useSelector((state: RootState) => selectPanelFocusMode(state, panelId));
+    const isFocusModeActive = useSelector(selectIsFocusModeActive);
 
     const handleDrag = useCallback(
         (e: MouseEvent) => {
@@ -156,12 +163,16 @@ export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview,
             resizeHandleStyles={styles.resizeHandles}
             style={{
                 visibility: panel.minimized ? 'hidden' : 'visible',
-                zIndex: panel.zIndex ?? 0,
+                zIndex: getZIndex(theme, panel.zIndex ?? 0, isFocusMode, isFocusModeActive),
             }}
         >
             <Box
                 onPointerDown={ensureFocused}
-                sx={(theme) => ({ ...styles.panel, boxShadow: isFocused ? theme.shadows[18] : 'none' })}
+                sx={(theme) => ({
+                    ...styles.panel,
+                    boxShadow: isFocused ? theme.shadows[18] : 'none',
+                    border: getPanelBorder(theme, isFocused, panel.maximized, isEditing),
+                })}
             >
                 <PanelHeader
                     panelId={panelId}
@@ -171,13 +182,7 @@ export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview,
                     maximized={panel.maximized}
                     isFocused={isFocused}
                 />
-                <Box
-                    className="panel-content"
-                    sx={(theme) => ({
-                        ...styles.content(theme),
-                        border: getBorder(theme, isFocused, panel.maximized),
-                    })}
-                >
+                <Box className="panel-content" sx={styles.content}>
                     {studyUuid && currentRootNetworkUuid && currentNode ? (
                         <PanelErrorBoundary key={`${panelId}-${panel.type}`}>
                             {PANEL_CONTENT_REGISTRY[panel.type]({

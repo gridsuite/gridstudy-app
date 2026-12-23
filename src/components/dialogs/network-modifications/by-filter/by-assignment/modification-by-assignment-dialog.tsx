@@ -26,7 +26,7 @@ import { ModificationDialog } from '../../../commons/modificationDialog';
 import { useOpenShortWaitFetching } from '../../../commons/handle-modification-form';
 import { FORM_LOADING_DELAY } from '../../../../network/constants';
 import { modifyByAssignment } from '../../../../../services/study/network-modifications';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { UUID } from 'node:crypto';
 
 type ModificationByAssignmentDialogProps = NetworkModificationDialogProps & {
@@ -38,6 +38,7 @@ const ModificationByAssignmentDialog: FC<ModificationByAssignmentDialogProps> = 
     currentNode,
     studyUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }) => {
@@ -80,7 +81,11 @@ const ModificationByAssignmentDialog: FC<ModificationByAssignmentDialogProps> = 
     );
 
     return (
-        <CustomFormProvider validationSchema={modificationByAssignmentFormSchema} {...formMethods}>
+        <CustomFormProvider
+            isReadOnly={isReadOnly}
+            validationSchema={modificationByAssignmentFormSchema}
+            {...formMethods}
+        >
             <ModificationDialog
                 fullWidth
                 onClear={clear}
@@ -89,9 +94,11 @@ const ModificationByAssignmentDialog: FC<ModificationByAssignmentDialogProps> = 
                 open={open}
                 maxWidth={'xl'}
                 isDataFetching={isUpdate && editDataFetchStatus === FetchStatus.RUNNING}
-                PaperProps={{
-                    sx: {
-                        height: '95vh',
+                slotProps={{
+                    paper: {
+                        sx: {
+                            height: '95vh',
+                        },
                     },
                 }}
                 {...dialogProps}

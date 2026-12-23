@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Box, Button, Grid2 as Grid, Typography } from '@mui/material';
+import { Box, Button, Grid, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { fetchDirectoryElementPath, type MuiStyles, type TreeViewFinderNodeProps } from '@gridsuite/commons-ui';
@@ -61,12 +61,31 @@ export const RootNetworkCaseSelection = ({
 
     return (
         <>
-            <Grid container alignItems="center">
-                <Grid display="flex" marginLeft={1}>
+            <Grid
+                container
+                sx={{
+                    alignItems: 'center',
+                }}
+            >
+                <Grid
+                    sx={{
+                        display: 'flex',
+                        marginLeft: 1,
+                    }}
+                >
                     <FolderOutlined />
                 </Grid>
-                <Typography m={1} component="span">
-                    <Box fontWeight="fontWeightBold">
+                <Typography
+                    component="span"
+                    sx={{
+                        m: 1,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            fontWeight: 'fontWeightBold',
+                        }}
+                    >
                         {showMissingCase ? <FormattedMessage id={'rootNetwork.unknownPath'} /> : selectedItem?.path}
                     </Box>
                 </Typography>
@@ -77,7 +96,7 @@ export const RootNetworkCaseSelection = ({
                         onClick={() => setIsDialogOpen(true)}
                     >
                         {isModification ? (
-                            <FormattedMessage id={'ModifyFromMenu'} />
+                            <FormattedMessage id={'menu.modify'} />
                         ) : (
                             <FormattedMessage id={'chooseCase'} />
                         )}

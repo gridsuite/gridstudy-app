@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-
+import { contextMenuStyles } from 'components/menus/styles';
 import { getEventType } from '../../dialogs/dynamicsimulation/event/model/event.model';
 import { EQUIPMENT_TYPE_LABEL_KEYS } from '../../graph/util/model-constants';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -12,16 +12,7 @@ import OfflineBoltOutlinedIcon from '@mui/icons-material/OfflineBoltOutlined';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
 import { useIntl } from 'react-intl';
-import { EquipmentType, CustomMenuItem, type MuiStyles } from '@gridsuite/commons-ui';
-
-const styles = {
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
+import { EquipmentType, CustomMenuItem } from '@gridsuite/commons-ui';
 
 interface DynamicSimulationEventMenuItemProps {
     equipmentId: string;
@@ -39,7 +30,7 @@ const DynamicSimulationEventMenuItem = (props: DynamicSimulationEventMenuItemPro
     const { equipmentId, equipmentType, onOpenDynamicSimulationEventDialog, disabled } = props;
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() =>
                 onOpenDynamicSimulationEventDialog(
                     equipmentId,

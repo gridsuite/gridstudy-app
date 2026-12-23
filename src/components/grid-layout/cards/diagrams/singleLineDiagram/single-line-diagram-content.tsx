@@ -8,7 +8,16 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
-import { RunningStatus } from '../../../../utils/running-status';
+import {
+    ComputingType,
+    EquipmentType,
+    mergeSx,
+    PARAM_DEVELOPER_MODE,
+    RunningStatus,
+    snackWithFallback,
+    TableType,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import {
     equipmentsWithPopover,
     getEquipmentTypeFromFeederType,
@@ -28,16 +37,9 @@ import {
     SLDMetadata,
 } from '@powsybl/network-viewer';
 import { isNodeReadOnly } from '../../../../graph/util/model-functions';
-import { useIsAnyNodeBuilding } from '../../../../utils/is-any-node-building-hook';
+import { useIsEditBlocked } from 'components/node-activity/hooks/use-node-activity';
 import { darken, lighten, Theme, useTheme } from '@mui/material/styles';
-import {
-    ComputingType,
-    EquipmentType,
-    mergeSx,
-    PARAM_DEVELOPER_MODE,
-    snackWithFallback,
-    useSnackMessage,
-} from '@gridsuite/commons-ui';
+
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -51,7 +53,6 @@ import {
     setOneBusShortcircuitAnalysisContext,
     updateColumnFiltersAction,
 } from '../../../../../redux/actions';
-import { TableType } from '../../../../../types/custom-aggrid-types';
 import { AppState } from 'redux/reducer.type';
 import type { UUID } from 'node:crypto';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
@@ -63,6 +64,10 @@ import GenericEquipmentPopover from 'components/tooltips/generic-equipment-popov
 import { GenericEquipmentInfos } from 'components/tooltips/equipment-popover-type';
 import { GenericPopoverContent } from 'components/tooltips/generic-popover-content';
 import useDebugSubscription from '../../../../../hooks/computation-debug/use-debug-subscription';
+import { DialogContentText } from '@mui/material';
+import { SelectOptionsDialog } from '../../../../../utils/dialogs';
+import { SldNavigationSidebar } from '../../../../workspace/diagrams/sld/sld-navigation-sidebar';
+import { drawPendingSwitches, usePendingSwitches } from '../../../../workspace/diagrams/sld/use-pending-switches';
 
 const oneBusLoaderStyle = (theme: Theme) => ({
     display: 'flex',
@@ -86,6 +91,9 @@ interface SingleLineDiagramContentProps {
     readonly onNextVoltageLevelDiagram?: (voltageLevelId: string) => void;
     readonly onNewVoltageLevelDiagram?: (voltageLevelId: string) => void;
     readonly onSvgLoad?: (width: number, height: number) => void;
+    readonly navigationHistory?: string[];
+    readonly onNavigateFromHistory?: (voltageLevelId: string) => void;
+    readonly isAssociatedToNad?: boolean;
 }
 
 type BusMenuState = {
@@ -93,6 +101,11 @@ type BusMenuState = {
     busId: string | null;
     svgId: string | null;
     display: boolean;
+};
+
+type PendingShortCircuitAnalysis = {
+    context: { busId: string };
+    debug: boolean;
 };
 
 const defaultBusMenuState: BusMenuState = {
@@ -114,6 +127,9 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
         svg,
         svgMetadata,
         onSvgLoad,
+        navigationHistory,
+        onNavigateFromHistory,
+        isAssociatedToNad,
     } = props;
     const theme = useTheme();
     const dispatch = useDispatch();
@@ -123,8 +139,12 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
 
+    const isDirtyComputationParameters = useSelector((state: AppState) => state.isDirtyComputationParameters);
+    const [pendingShortCircuitAnalysis, setPendingShortCircuitAnalysis] = useState<PendingShortCircuitAnalysis | null>(
+        null
+    );
     const [modificationInProgress, setModificationInProgress] = useState(false);
-    const isAnyNodeBuilding = useIsAnyNodeBuilding();
+    const isEditBlocked = useIsEditBlocked(currentNode?.id);
     const [locallySwitchedBreaker, setLocallySwitchedBreaker] = useState<string>();
     const [shouldDisplayTooltip, setShouldDisplayTooltip] = useState(false);
     const [equipmentPopoverAnchorEl, setEquipmentPopoverAnchorEl] = useState<EventTarget | null>(null);
@@ -134,16 +154,23 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
     const computationStarting = useSelector((state: AppState) => state.computationStarting);
     const loadFlowStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.LOAD_FLOW]);
     const shortCircuitStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.SHORT_CIRCUIT]);
+    const autoRefresh = useSelector(
+        (state: AppState) => state.networkVisualizationsParameters?.singleLineDiagramParameters.autoRefresh
+    );
 
     const equipmentId =
         diagramParams.type === DiagramType.VOLTAGE_LEVEL ? diagramParams.voltageLevelId : diagramParams.substationId;
     const isOneBusScRunning = useSelector(
         (state: AppState) =>
-            state.computingStatus[ComputingType.SHORT_CIRCUIT_ONE_BUS] === RunningStatus.RUNNING &&
+            (state.computingStatus[ComputingType.SHORT_CIRCUIT_ONE_BUS] === RunningStatus.RUNNING ||
+                state.computingStatus[ComputingType.SHORT_CIRCUIT_ONE_BUS] === RunningStatus.PRELOADING) &&
             state.oneBusShortCircuitAnalysisContext?.equipmentId === equipmentId &&
             state.oneBusShortCircuitAnalysisContext?.nodeId === state.currentTreeNode?.id &&
             state.oneBusShortCircuitAnalysisContext?.rootNetworkUuid === state.currentRootNetworkUuid
     );
+    const { pendingSwitches, isUpdatingSwitches, togglePendingSwitch } = usePendingSwitches(svgMetadata);
+    const hasPendingSwitches = pendingSwitches.size > 0;
+
     /**
      * DIAGRAM INTERACTIVITY
      */
@@ -200,6 +227,8 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
         [modificationInProgress, studyUuid, currentNode?.id, snackError, toggleBreakerDomClasses, diagramParams]
     );
 
+    const onBreakerClick = togglePendingSwitch && !autoRefresh ? togglePendingSwitch : handleBreakerClick;
+
     const [busMenu, setBusMenu] = useState<BusMenuState>(defaultBusMenuState);
 
     const showBusMenu = useCallback(
@@ -226,13 +255,14 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
 
     const handleNextVoltageLevelClick: OnNextVoltageCallbackType = useCallback(
         (vlId, event) => {
-            if (event.ctrlKey) {
+            // With switch changes to validate, no new panel can be opened
+            if (event.ctrlKey && !hasPendingSwitches) {
                 onNewVoltageLevelDiagram?.(vlId);
             } else {
                 onNextVoltageLevelDiagram?.(vlId);
             }
         },
-        [onNewVoltageLevelDiagram, onNextVoltageLevelDiagram]
+        [hasPendingSwitches, onNewVoltageLevelDiagram, onNextVoltageLevelDiagram]
     );
 
     // --- for running in debug mode --- //
@@ -247,7 +277,7 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
             if (!currentNode || !currentRootNetworkUuid) {
                 return;
             }
-            dispatch(setComputingStatus(ComputingType.SHORT_CIRCUIT_ONE_BUS, RunningStatus.RUNNING));
+            dispatch(setComputingStatus(ComputingType.SHORT_CIRCUIT_ONE_BUS, RunningStatus.PRELOADING));
             dispatch(setOneBusShortcircuitAnalysisContext(equipmentId, currentRootNetworkUuid, currentNode.id));
             dispatch(setComputationStarting(true));
             startShortCircuitAnalysis(studyUuid, currentNode.id, currentRootNetworkUuid, busId, debug)
@@ -267,11 +297,22 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
         [dispatch, equipmentId, studyUuid, currentNode, currentRootNetworkUuid, snackError, subscribeDebug]
     );
 
+    const handleRunShortcircuitAnalysisWithConfirmation = useCallback(
+        (busId: string, debug: boolean) => {
+            if (isDirtyComputationParameters) {
+                setPendingShortCircuitAnalysis({ context: { busId }, debug });
+            } else {
+                handleRunShortcircuitAnalysis(busId, debug);
+            }
+        },
+        [handleRunShortcircuitAnalysis, isDirtyComputationParameters]
+    );
+
     const displayBusMenu = () => {
         return (
             busMenu.display && (
                 <BusMenu
-                    handleRunShortcircuitAnalysis={handleRunShortcircuitAnalysis}
+                    handleRunShortcircuitAnalysis={handleRunShortcircuitAnalysisWithConfirmation}
                     onOpenDynamicSimulationEventDialog={handleOpenDynamicSimulationEventDialog}
                     busId={busMenu.busId ?? ''}
                     position={busMenu.position}
@@ -361,7 +402,11 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
     useLayoutEffect(() => {
         if (svg && svgRef.current) {
             const isReadyForInteraction =
-                !computationStarting && !isAnyNodeBuilding && !modificationInProgress && !loadingState;
+                !computationStarting &&
+                !isEditBlocked &&
+                !modificationInProgress &&
+                !isUpdatingSwitches &&
+                !loadingState;
 
             const diagramViewer = new SingleLineDiagramViewer(
                 svgRef.current, //container
@@ -378,16 +423,16 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
                 diagramParams.type === DiagramType.VOLTAGE_LEVEL ? MAX_HEIGHT_VOLTAGE_LEVEL : MAX_HEIGHT_SUBSTATION,
 
                 // callback on the next voltage arrows
-                isReadyForInteraction ? handleNextVoltageLevelClick : null,
+                isReadyForInteraction && onNextVoltageLevelDiagram ? handleNextVoltageLevelClick : null,
 
                 // callback on the breakers
-                isReadyForInteraction && !isNodeReadOnly(currentNode) ? handleBreakerClick : null,
+                isReadyForInteraction && !isNodeReadOnly(currentNode) ? onBreakerClick : null,
 
                 // callback on the feeders
-                isReadyForInteraction ? showEquipmentMenu : null,
+                isReadyForInteraction && !hasPendingSwitches ? showEquipmentMenu : null,
 
                 // callback on the buses
-                isReadyForInteraction ? showBusMenu : null,
+                isReadyForInteraction && !hasPendingSwitches ? showBusMenu : null,
 
                 // arrows color
                 theme.palette.background.paper,
@@ -400,6 +445,8 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
             if (locallySwitchedBreaker) {
                 toggleBreakerDomClasses(locallySwitchedBreaker);
             }
+
+            drawPendingSwitches(svgRef.current, svgMetadata, pendingSwitches);
 
             // If a previous diagram was loaded and the diagram's size remained the same, we keep
             // the user's zoom and scroll state for the current render.
@@ -425,19 +472,23 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
         svg,
         svgMetadata,
         currentNode,
-        isAnyNodeBuilding,
+        isEditBlocked,
         showEquipmentMenu,
         showBusMenu,
         isDeveloperMode,
         diagramParams.type,
         theme,
         modificationInProgress,
+        isUpdatingSwitches,
         loadingState,
+        pendingSwitches,
+        hasPendingSwitches,
         locallySwitchedBreaker,
-        handleBreakerClick,
+        onBreakerClick,
         onSvgLoad,
         handleTogglePopover,
         computationStarting,
+        onNextVoltageLevelDiagram,
         handleNextVoltageLevelClick,
         toggleBreakerDomClasses,
     ]);
@@ -454,14 +505,42 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
         setLocallySwitchedBreaker,
     ]);
 
+    const handleLaunchingPopupClose = useCallback(() => {
+        setPendingShortCircuitAnalysis(null);
+    }, []);
+
+    const handleLaunchingPopup = useCallback(() => {
+        if (pendingShortCircuitAnalysis) {
+            setPendingShortCircuitAnalysis(null);
+            handleRunShortcircuitAnalysis(pendingShortCircuitAnalysis.context.busId, pendingShortCircuitAnalysis.debug);
+        }
+    }, [handleRunShortcircuitAnalysis, pendingShortCircuitAnalysis]);
+
     /**
      * RENDER
      */
-
     return (
         <>
-            <Box height={2}>
-                {(loadingState || modificationInProgress || isOneBusScRunning) && <LinearProgress />}
+            <SelectOptionsDialog
+                title=""
+                open={pendingShortCircuitAnalysis !== null}
+                onClose={handleLaunchingPopupClose}
+                onClick={handleLaunchingPopup}
+                child={
+                    <DialogContentText>
+                        <FormattedMessage id="launchComputationConfirmQuestion" />
+                    </DialogContentText>
+                }
+                validateKey="dialog.button.launch"
+            />
+            <Box
+                sx={{
+                    height: 2,
+                }}
+            >
+                {(loadingState || modificationInProgress || isUpdatingSwitches || isOneBusScRunning) && (
+                    <LinearProgress />
+                )}
                 {isOneBusScRunning && (
                     <Chip
                         label={<FormattedMessage id="ShortcircuitInProgress" />}
@@ -470,18 +549,27 @@ const SingleLineDiagramContent = memo(function SingleLineDiagramContent(props: S
                     />
                 )}
             </Box>
-            <Box
-                ref={svgRef}
-                sx={mergeSx(
-                    styles.divDiagram,
-                    styles.divSingleLineDiagram,
-                    loadFlowStatus === RunningStatus.SUCCEED ? undefined : styles.divDiagramLoadflowInvalid,
-                    shortCircuitStatus === RunningStatus.SUCCEED ? undefined : styles.divDiagramShortCircuitInvalid,
-                    // TODO - lock and strip are hidden on single line diagram temporarly
-                    !isDeveloperMode ? styles.divSingleLineDiagramHideLockAndBolt : undefined
-                )}
-                style={{ height: '100%' }}
-            />
+            <Box sx={{ display: 'flex', height: '100%' }}>
+                <Box
+                    ref={svgRef}
+                    sx={mergeSx(
+                        styles.divDiagram,
+                        styles.divSingleLineDiagram,
+                        loadFlowStatus === RunningStatus.SUCCEED ? undefined : styles.divDiagramLoadflowInvalid,
+                        shortCircuitStatus === RunningStatus.SUCCEED ? undefined : styles.divDiagramShortCircuitInvalid,
+                        // TODO - lock and strip are hidden on single line diagram temporarly
+                        !isDeveloperMode ? styles.divSingleLineDiagramHideLockAndBolt : undefined
+                    )}
+                    style={{ flex: 1, height: '100%' }}
+                />
+                <SldNavigationSidebar
+                    navigationHistory={navigationHistory}
+                    currentVoltageLevelId={equipmentId}
+                    onNavigate={onNavigateFromHistory}
+                    // The pending switches of the SLDs associated to a NAD are listed in the NAD sidebar
+                    showTopology={hasPendingSwitches && !isAssociatedToNad}
+                />
+            </Box>
             {visible && shouldDisplayTooltip && displayTooltip()}
             {renderEquipmentMenu()}
             {displayBusMenu()}

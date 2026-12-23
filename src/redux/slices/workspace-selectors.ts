@@ -139,7 +139,7 @@ export const selectNadDiagramFields = createSelector([selectPanel], (panel) => {
         title: panel.title,
         nadConfigUuid: panel.nadConfigUuid,
         filterUuid: panel.filterUuid,
-        currentFilterUuid: panel.currentFilterUuid,
+        filterName: panel.filterName,
         initialVoltageLevelIds: panel.initialVoltageLevelIds,
         voltageLevelToOmitIds: panel.voltageLevelToOmitIds,
         currentNadConfigUuid: panel.currentNadConfigUuid,
@@ -150,3 +150,11 @@ export const selectNadNavigationHistory = createSelector([selectPanel], (panel):
     if (panel?.type !== PanelType.NAD) return undefined;
     return panel.navigationHistory;
 });
+
+export const selectPanelEditMode = createSelector([selectPanel], (panel): boolean => !!panel?.editMode);
+
+export const selectPanelFocusMode = createSelector([selectPanel], (panel): boolean => !!panel?.focusMode);
+
+export const selectIsFocusModeActive = createSelector([selectPanels], (panels): boolean =>
+    panels.some((panel) => panel.focusMode)
+);

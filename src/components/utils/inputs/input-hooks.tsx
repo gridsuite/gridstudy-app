@@ -7,7 +7,7 @@
 
 import React, { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { TextField, Tooltip, TextFieldProps } from '@mui/material';
+import { TextField, Tooltip, type InputProps } from '@mui/material';
 import IconButton from '@mui/material/IconButton';
 
 import { TOOLTIP_DELAY } from '../../../utils/UIconstants';
@@ -23,9 +23,10 @@ interface UseButtonWithTooltipProps {
     handleClick: React.MouseEventHandler<HTMLButtonElement>;
     label: string;
     icon: ReactNode;
+    dataTestId?: string;
 }
 
-export const useButtonWithTooltip = ({ handleClick, label, icon }: UseButtonWithTooltipProps) => {
+export const useButtonWithTooltip = ({ handleClick, label, icon, dataTestId }: UseButtonWithTooltipProps) => {
     return useMemo(() => {
         return (
             <Tooltip
@@ -42,17 +43,17 @@ export const useButtonWithTooltip = ({ handleClick, label, icon }: UseButtonWith
                     },
                 }}
             >
-                <IconButton style={{ padding: '2px' }} onClick={handleClick}>
+                <IconButton style={{ padding: '2px' }} onClick={handleClick} data-testid={dataTestId}>
                     {icon}
                 </IconButton>
             </Tooltip>
         );
-    }, [label, handleClick, icon]);
+    }, [label, handleClick, icon, dataTestId]);
 };
 
 interface UseSimpleTextValueProps {
     defaultValue: string;
-    adornment: TextFieldProps['InputProps'];
+    adornment: InputProps;
     error: boolean;
     triggerReset: boolean;
 }
@@ -69,7 +70,7 @@ export const useSimpleTextValue = ({ defaultValue, adornment, error, triggerRese
             <TextField
                 value={value}
                 onChange={handleChangeValue}
-                {...(adornment && { InputProps: adornment })}
+                {...(adornment && { slotProps: { input: adornment } })}
                 error={error !== undefined}
                 autoFocus={true}
                 fullWidth={true}

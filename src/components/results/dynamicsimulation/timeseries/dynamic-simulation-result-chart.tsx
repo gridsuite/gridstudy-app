@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Box, Grid2 as Grid, Paper, TextField, ToggleButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, Paper, TextField, ToggleButton, Tooltip, Typography } from '@mui/material';
 import DynamicSimulationResultSeriesList from './dynamic-simulation-result-series-list';
 import { ChangeEvent, memo, useCallback, useMemo, useRef, useState } from 'react';
 import DynamicSimulationResultSeriesChart from './dynamic-simulation-result-series-chart';
@@ -345,7 +345,16 @@ function DynamicSimulationResultChart({
     return (
         <Box sx={mergeSx(styles.root, fullView ? styles.modal : undefined)}>
             <Box>
-                <Grid container sx={styles.toolBar} alignItems="center" justifyContent="center">
+                <Grid
+                    container
+                    sx={[
+                        {
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        },
+                        styles.toolBar,
+                    ]}
+                >
                     {!plotIdScale && (
                         <Grid>
                             <Paper elevation={2} sx={styles.paperOptionsGroup}>
@@ -379,10 +388,12 @@ function DynamicSimulationResultChart({
                                     type="number"
                                     value={gridLayout.numColumns}
                                     onChange={handleChangeNumColumns}
-                                    InputProps={{
-                                        inputProps: {
-                                            max: 3,
-                                            min: 1,
+                                    slotProps={{
+                                        input: {
+                                            inputProps: {
+                                                max: 3,
+                                                min: 1,
+                                            },
                                         },
                                     }}
                                 />
@@ -390,7 +401,11 @@ function DynamicSimulationResultChart({
                         </Grid>
                     )}
                     {!plotIdScale && (
-                        <Grid ml={2}>
+                        <Grid
+                            sx={{
+                                ml: 2,
+                            }}
+                        >
                             <TooltipIconButton
                                 tooltip={intl.formatMessage({
                                     id: 'DynamicSimulationAddGraph',

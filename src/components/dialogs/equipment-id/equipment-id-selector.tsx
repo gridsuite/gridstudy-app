@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import type { UUID } from 'node:crypto';
-import { Autocomplete, Box, CircularProgress, Grid2 as Grid, TextField } from '@mui/material';
+import { Autocomplete, Box, CircularProgress, Grid, TextField } from '@mui/material';
 import {
     type EquipmentType,
     type ExtendedEquipmentType,
@@ -103,15 +103,21 @@ export function EquipmentIdSelector({
             onInputChange={(_, data, reason) => handleChange(data, reason)}
             options={equipmentOptions}
             autoHighlight={autoHighlightEnabled}
-            renderInput={({ inputProps, ...rest }) => (
+            renderInput={(params) => (
                 <TextField
                     label={FieldLabel({
                         label: 'ID',
                     })}
-                    inputProps={{ ...inputProps, readOnly: readOnly }}
-                    autoFocus
                     {...filledTextField}
-                    {...rest}
+                    {...params}
+                    autoFocus
+                    slotProps={{
+                        ...params.slotProps,
+                        htmlInput: {
+                            ...params.slotProps.htmlInput,
+                            readOnly,
+                        },
+                    }}
                 />
             )}
         />

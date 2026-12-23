@@ -5,27 +5,63 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { FunctionComponent, SyntheticEvent, useMemo, useState } from 'react';
+import { FunctionComponent, SyntheticEvent, useCallback, useMemo, useRef, useState } from 'react';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Box from '@mui/material/Box';
 import { FormattedMessage, useIntl } from 'react-intl/lib';
-import { QualityCriterionResult, StateEstimationTabProps } from './state-estimation-result.type';
+import { StateEstimationTabProps } from './state-estimation-result.type';
 import { StateEstimationStatusResult } from './state-estimation-status-result';
 import { fetchStateEstimationResult } from '../../../services/study/state-estimation';
-import RunningStatus from 'components/utils/running-status';
+import { resetComputationResultFilters } from '../../../services/study/study-config';
 import { AppState } from 'redux/reducer.type';
-import { ComputingType, type MuiStyles } from '@gridsuite/commons-ui';
-import { useSelector } from 'react-redux';
-import { StateEstimationQualityResult } from './state-estimation-quality-result';
-import GlassPane from '../common/glass-pane';
 import {
+    ComputingType,
+    EquipmentType,
+    GlobalFilterType,
+    mergeSx,
+    type MuiStyles,
+    RunningStatus,
+    snackWithFallback,
+    TableType,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
+import { useSelector } from 'react-redux';
+import { AgGridReact } from 'ag-grid-react';
+import StateEstimationResultTable from './state-estimation-result-table';
+import { useComputationColumnFilters } from '../common/column-filter/use-computation-column-filters';
+import {
+    mapMeasurementResults,
+    mapQualityCriterionResults,
+    stateEstimationMeasurementColumnsDefinition,
     stateEstimationQualityCriterionColumnsDefinition,
     stateEstimationQualityPerRegionColumnsDefinition,
 } from './state-estimation-result-utils';
 import { ComputationReportViewer } from '../common/computation-report-viewer';
 import { stateEstimationResultInvalidations } from '../../computing-status/use-all-computing-status';
 import { useNodeData } from 'components/use-node-data';
+import {
+    STATEESTIMATION_MEASUREMENTS,
+    STATEESTIMATION_QUALITY_CRITERION,
+    STATEESTIMATION_QUALITY_PER_REGION,
+} from '../../../utils/store-sort-filter-fields';
+import GlobalFilterSelector from '../common/global-filter/global-filter-selector';
+import { useComputationGlobalFilters } from '../common/global-filter/hooks/use-computation-global-filters';
+import { StateEstimationMeasurements } from './state-estimation-measurements';
+import { useFilteredRowCounterInfo } from '../../utils/row-counter/use-filtered-row-counter';
+import { FilteredRowCounter } from '../../utils/row-counter/filtered-row-counter';
+
+const GLOBAL_FILTER_CATEGORIES = [
+    GlobalFilterType.VOLTAGE_LEVEL,
+    GlobalFilterType.COUNTRY,
+    GlobalFilterType.SUBSTATION_PROPERTY,
+    GlobalFilterType.SUBSTATION_OR_VL,
+];
+const GLOBAL_FILTER_EQUIPMENT_TYPES = [
+    EquipmentType.LINE,
+    EquipmentType.TWO_WINDINGS_TRANSFORMER,
+    EquipmentType.VOLTAGE_LEVEL,
+];
 
 const styles = {
     flexWrapper: {
@@ -43,6 +79,10 @@ const styles = {
     emptySpace: {
         flexGrow: 1,
     },
+    rowCounter: {
+        display: 'flex',
+        alignItems: 'center',
+    },
 } as const satisfies MuiStyles;
 
 export const StateEstimationResultTab: FunctionComponent<StateEstimationTabProps> = ({
@@ -56,6 +96,7 @@ export const StateEstimationResultTab: FunctionComponent<StateEstimationTabProps
     const stateEstimationStatus = useSelector(
         (state: AppState) => state.computingStatus[ComputingType.STATE_ESTIMATION]
     );
+    const { snackError } = useSnackMessage();
 
     const { result: stateEstimationResult, isLoading: isLoadingResult } = useNodeData({
         studyUuid,
@@ -65,11 +106,19 @@ export const StateEstimationResultTab: FunctionComponent<StateEstimationTabProps
         invalidations: stateEstimationResultInvalidations,
     });
 
-    const stateEstimationQualityColumns = useMemo(() => {
+    const { filters: measurementsColumnsFilters } = useComputationColumnFilters(
+        TableType.StateEstimation,
+        STATEESTIMATION_MEASUREMENTS
+    );
+    const globalFilters = useComputationGlobalFilters(TableType.StateEstimation);
+
+    const stateEstimationResultColumns = useMemo(() => {
         switch (tabIndex) {
             case 1:
-                return stateEstimationQualityCriterionColumnsDefinition(intl);
+                return stateEstimationMeasurementColumnsDefinition(intl);
             case 2:
+                return stateEstimationQualityCriterionColumnsDefinition(intl);
+            case 3:
                 return stateEstimationQualityPerRegionColumnsDefinition(intl);
 
             default:
@@ -89,27 +138,42 @@ export const StateEstimationResultTab: FunctionComponent<StateEstimationTabProps
         }
         return {
             ...stateEstimationResult,
-            qualityCriterionResults: stateEstimationResult.qualityCriterionResults.map(
-                (qCrit: QualityCriterionResult) => {
-                    return {
-                        type: intl.formatMessage({ id: qCrit.type }),
-                        validity: qCrit.validity,
-                        value: qCrit.value,
-                        threshold: qCrit.threshold,
-                    };
-                }
+            measurementInformationResults: mapMeasurementResults(
+                stateEstimationResult.measurementInformationResults ?? []
+            ),
+            qualityCriterionResults: mapQualityCriterionResults(
+                stateEstimationResult.qualityCriterionResults ?? [],
+                intl
             ),
         };
     }, [stateEstimationStatus, stateEstimationResult, intl]);
 
+    const measurementsGridRef = useRef<AgGridReact>(null);
+    const [isLoadingMeasurements, setIsLoadingMeasurements] = useState(true);
+
+    const measurementsRowCounterInfos = useFilteredRowCounterInfo({
+        gridRef: measurementsGridRef,
+        globalFilters,
+        columnsFilters: measurementsColumnsFilters,
+        unfilteredRowCount: result.measurementInformationResults?.length,
+        disabled: false,
+        isDataPending: isLoadingMeasurements || isLoadingResult,
+    });
+
+    const resetMeasurementsFilters = useCallback(() => {
+        resetComputationResultFilters(studyUuid, TableType.StateEstimation, STATEESTIMATION_MEASUREMENTS).catch(
+            (error) => snackWithFallback(snackError, error, { headerId: 'ComputationFiltersResetError' })
+        );
+    }, [snackError, studyUuid]);
+
     const renderReportViewer = () => {
         return (
-            <GlassPane active={isLoadingResult}>
+            <>
                 {(stateEstimationStatus === RunningStatus.SUCCEED ||
                     stateEstimationStatus === RunningStatus.FAILED) && (
                     <ComputationReportViewer reportType={ComputingType.STATE_ESTIMATION} />
                 )}
-            </GlassPane>
+            </>
         );
     };
 
@@ -118,37 +182,60 @@ export const StateEstimationResultTab: FunctionComponent<StateEstimationTabProps
             <Box sx={styles.flexWrapper}>
                 <Tabs value={tabIndex} onChange={handleTabChange} sx={styles.flexElement}>
                     <Tab label={<FormattedMessage id={'StateEstimationStatusResults'} />} />
+                    <Tab label={<FormattedMessage id={'StateEstimationMeasurementResults'} />} />
                     <Tab label={<FormattedMessage id={'StateEstimationQualityCriterionResults'} />} />
                     <Tab label={<FormattedMessage id={'StateEstimationQualityPerRegionResults'} />} />
                     <Tab label={<FormattedMessage id={'ComputationResultsLogs'} />} />
                 </Tabs>
+                <Box sx={mergeSx(styles.flexElement, tabIndex === 1 ? styles.show : styles.hide)}>
+                    <GlobalFilterSelector
+                        filterCategories={GLOBAL_FILTER_CATEGORIES}
+                        filterableEquipmentTypes={GLOBAL_FILTER_EQUIPMENT_TYPES}
+                        genericFiltersStrictMode={true}
+                        tableType={TableType.StateEstimation}
+                    />
+                    <Box sx={styles.rowCounter}>
+                        <FilteredRowCounter
+                            rowCounterInfos={measurementsRowCounterInfos}
+                            onResetFilters={resetMeasurementsFilters}
+                        />
+                    </Box>
+                </Box>
                 <Box sx={styles.emptySpace}></Box>
             </Box>
 
             {tabIndex === 0 && <StateEstimationStatusResult result={result} />}
             {tabIndex === 1 && (
-                <GlassPane active={isLoadingResult}>
-                    <StateEstimationQualityResult
-                        result={result}
-                        isLoadingResult={isLoadingResult}
-                        columnDefs={stateEstimationQualityColumns}
-                        tableName="qualityCriterionResults"
-                        exportCsvResetKey={`${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}`}
-                    />
-                </GlassPane>
+                <StateEstimationMeasurements
+                    studyUuid={studyUuid}
+                    nodeUuid={nodeUuid}
+                    rootNetworkUuid={currentRootNetworkUuid}
+                    globalFilters={globalFilters}
+                    columnDefs={stateEstimationResultColumns}
+                    gridRef={measurementsGridRef}
+                    onGridReady={measurementsRowCounterInfos.registerRowCounterEvents}
+                    onLoadingChange={setIsLoadingMeasurements}
+                />
             )}
             {tabIndex === 2 && (
-                <GlassPane active={isLoadingResult}>
-                    <StateEstimationQualityResult
-                        result={result}
-                        isLoadingResult={isLoadingResult}
-                        columnDefs={stateEstimationQualityColumns}
-                        tableName="qualityPerRegionResults"
-                        exportCsvResetKey={`${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}`}
-                    />
-                </GlassPane>
+                <StateEstimationResultTable
+                    result={result}
+                    isLoadingResult={isLoadingResult}
+                    columnDefs={stateEstimationResultColumns}
+                    tableName={STATEESTIMATION_QUALITY_CRITERION}
+                    exportCsvResetKey={`${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}`}
+                />
             )}
-            {tabIndex === 3 && renderReportViewer()}
+            {tabIndex === 3 && (
+                <StateEstimationResultTable
+                    result={result}
+                    isLoadingResult={isLoadingResult}
+                    columnDefs={stateEstimationResultColumns}
+                    tableName={STATEESTIMATION_QUALITY_PER_REGION}
+                    exportCsvResetKey={`${studyUuid}-${nodeUuid}-${currentRootNetworkUuid}`}
+                />
+            )}
+            {tabIndex === 4 && renderReportViewer()}
         </>
     );
 };

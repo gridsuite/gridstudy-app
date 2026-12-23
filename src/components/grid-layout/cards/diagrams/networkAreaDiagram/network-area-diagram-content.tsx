@@ -7,7 +7,6 @@
 
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import RunningStatus from 'components/utils/running-status';
 import {
     buildPositionsFromNadMetadata,
     equipmentsWithContextualMenu,
@@ -28,6 +27,8 @@ import {
 } from '@powsybl/network-viewer';
 import LinearProgress from '@mui/material/LinearProgress';
 import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import { FormattedMessage } from 'react-intl';
 import { AppState } from 'redux/reducer.type';
 import type { UUID } from 'node:crypto';
 import { Point } from '@svgdotjs/svg.js';
@@ -36,85 +37,79 @@ import {
     ElementType,
     EquipmentType,
     ExtendedEquipmentType,
-    HvdcType,
     IElementCreationDialog,
     IElementUpdateDialog,
     mergeSx,
+    RunningStatus,
     snackWithFallback,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import DiagramControls from './diagram-controls';
-import { createDiagramConfig, updateDiagramConfig } from 'services/explore';
+import { createDiagramConfig, type DiagramConfigPosition, updateDiagramConfig } from 'services/explore';
 import NodeContextMenu from './node-context-menu';
 import useEquipmentMenu from 'hooks/use-equipment-menu';
 import { MapEquipment } from 'components/menus/base-equipment-menu';
+import AlertCustomMessageNode from 'components/utils/alert-custom-message-node';
 import useEquipmentDialogs from 'hooks/use-equipment-dialogs';
 import { styles } from '../diagram-styles';
-import { fetchNetworkElementInfos } from 'services/study/network';
-import { EQUIPMENT_INFOS_TYPES } from 'components/utils/equipment-types';
 import GenericEquipmentPopover from 'components/tooltips/generic-equipment-popover';
 import { GenericEquipmentInfos } from 'components/tooltips/equipment-popover-type';
 import { GenericPopoverContent } from 'components/tooltips/generic-popover-content';
-import { selectActiveWorkspaceId } from 'redux/slices/workspace-selectors';
-import { getLocalStoragePanelState, saveLocalStoragePanelState } from 'redux/session-storage/workspace-local-storage';
-import { PanelType } from 'components/workspace/types/workspace.types';
+import { selectActiveWorkspaceId, selectPanel, selectPanelEditMode } from 'redux/slices/workspace-selectors';
+import { type RootState, store } from 'redux/store';
+import { useWorkspacePanelActions } from 'components/workspace/hooks/use-workspace-panel-actions';
+import { getNadPanelLocalState, saveNadPanelLocalState } from 'redux/session-storage/workspace-local-storage';
 import { DiagramAdditionalMetadata } from '../diagram.type';
+import type { NadHistory } from 'components/workspace/diagrams/nad/nad-edit-history';
+import { type NadEdit, NadEditType } from 'components/workspace/diagrams/nad/nad-edits';
 
 type NetworkAreaDiagramContentProps = {
     readonly nadPanelId: UUID;
-    readonly voltageLevelIds: string[];
-    readonly voltageLevelToExpandIds: string[];
-    readonly voltageLevelToOmitIds: string[];
     readonly showInSpreadsheet: (menu: { equipmentId: string | null; equipmentType: EquipmentType | null }) => void;
     readonly svg?: string;
     readonly svgMetadata?: DiagramMetadata;
     readonly additionalMetadata?: DiagramAdditionalMetadata;
-    readonly svgVoltageLevels?: string[];
+    readonly shownVoltageLevelIds?: string[];
     readonly hiddenVoltageBands?: string[];
     readonly hiddenInfoSelectors?: string[];
     readonly areVoltageLevelNamesHidden?: boolean;
     readonly loadingState: boolean;
-    readonly isNadCreationFromFilter: boolean;
+    readonly filterUuid?: UUID;
+    readonly filterName?: string;
+    readonly isFilterDeleted: boolean;
+    readonly hasHiddenVoltageLevels: boolean;
     readonly visible: boolean;
     readonly onVoltageLevelClick: (voltageLevelId: string) => void;
-    readonly onUpdateVoltageLevels: (params: {
-        voltageLevelIds: string[];
-        voltageLevelToExpandIds: string[];
-        voltageLevelToOmitIds: string[];
-    }) => void;
-    readonly onUpdateVoltageLevelsFromFilter: (filterUuid: UUID) => void;
-    readonly onMoveNode: (voltageLevelId: string, x: number, y: number) => void;
-    readonly onMoveTextNode: (voltageLevelId: string, shiftX: number, shiftY: number) => void;
+    readonly onEdit: (edit: NadEdit) => void;
     readonly onReplaceNad: (name: string, nadConfigUuid?: UUID, filterUuid?: UUID) => void;
-    readonly onSaveNad?: () => void;
+    readonly editHistory: NadHistory;
+    readonly restoreHistoryState: (target: number) => DiagramConfigPosition[];
 };
 
 const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props: NetworkAreaDiagramContentProps) {
     const {
         visible,
-        voltageLevelIds,
-        voltageLevelToExpandIds,
-        voltageLevelToOmitIds,
         onVoltageLevelClick,
-        onUpdateVoltageLevels,
-        onUpdateVoltageLevelsFromFilter,
-        onMoveNode,
-        onMoveTextNode,
+        onEdit,
         onReplaceNad,
+        editHistory,
+        restoreHistoryState,
         nadPanelId,
         svg,
         svgMetadata,
         additionalMetadata,
-        svgVoltageLevels,
+        shownVoltageLevelIds,
         hiddenVoltageBands,
         hiddenInfoSelectors,
         areVoltageLevelNamesHidden,
         loadingState,
-        isNadCreationFromFilter,
+        filterUuid,
+        filterName,
+        isFilterDeleted,
+        hasHiddenVoltageLevels,
         showInSpreadsheet,
-        onSaveNad,
     } = props;
-    const svgRef = useRef(null);
+    const svgRef = useRef<HTMLDivElement>(null);
     const { snackError, snackInfo } = useSnackMessage();
     const diagramViewerRef = useRef<NetworkAreaDiagramViewer | null>(null);
     const loadFlowStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.LOAD_FLOW]);
@@ -128,7 +123,9 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const [shouldDisplayMenu, setShouldDisplayMenu] = useState(false);
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
-    const [isEditNadMode, setIsEditNadMode] = useState<boolean>(false);
+    const isEditNadMode = useSelector((state: RootState) => selectPanelEditMode(state, nadPanelId));
+    const panelTitle = useSelector((state: RootState) => selectPanel(state, nadPanelId)?.title);
+    const { setPanelEditMode } = useWorkspacePanelActions();
     const workspaceId = useSelector(selectActiveWorkspaceId);
 
     // Workaround for https://github.com/react/react/issues/35187 and https://github.com/react/react/issues/35034:
@@ -143,35 +140,22 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         studyUuid,
         currentNode,
         currentRootNetworkUuid,
-        onMoveNode,
-        onMoveTextNode,
+        onEdit,
     };
     const latestRef = useRef(latestValues);
     latestRef.current = latestValues;
 
     const initialLocalStorageViewBox = useRef(
-        (() => {
-            if (!studyUuid || !workspaceId) {
-                return null;
-            }
-            const localState = getLocalStoragePanelState(studyUuid, workspaceId, nadPanelId);
-            return localState?.type === PanelType.NAD ? (localState.viewBox ?? null) : null;
-        })()
+        getNadPanelLocalState(studyUuid, workspaceId, nadPanelId)?.viewBox ?? null
     );
     // Update drag interaction without full viewer reinitialization
     if (diagramViewerRef.current) {
-        diagramViewerRef.current.enableDragInteraction = isEditNadMode;
+        diagramViewerRef.current.enableDragInteraction = isEditNadMode && !loadingState;
     }
 
-    // save nad when exiting edit mode
-    const handleSetIsEditNadMode = useCallback(
-        (newMode: boolean) => {
-            if (isEditNadMode && !newMode) {
-                onSaveNad?.();
-            }
-            setIsEditNadMode(newMode);
-        },
-        [isEditNadMode, onSaveNad]
+    const handleToggleEditNadMode = useCallback(
+        (editMode: boolean) => setPanelEditMode({ panelId: nadPanelId, editMode }),
+        [nadPanelId, setPanelEditMode]
     );
 
     const handleToggleHover: OnToggleNadHoverCallbackType = useEffectEvent(
@@ -202,14 +186,8 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     );
 
     const handleNodeLeftClick: OnSelectNodeCallbackType = useEffectEvent((equipmentId, nodeId, mousePosition) => {
-        if (mousePosition && !latestRef.current.loadingState) {
-            if (latestRef.current.isEditNadMode) {
-                setSelectedVoltageLevelId(equipmentId);
-                setShouldDisplayMenu(true);
-                setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
-            } else {
-                latestRef.current.onVoltageLevelClick(equipmentId);
-            }
+        if (mousePosition && !latestRef.current.loadingState && !latestRef.current.isEditNadMode) {
+            latestRef.current.onVoltageLevelClick(equipmentId);
         }
     });
 
@@ -217,7 +195,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         createDiagramConfig(
             {
                 scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: svgVoltageLevels ?? [],
+                voltageLevelIds: shownVoltageLevelIds ?? [],
                 positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
             },
             directoryData.name,
@@ -240,7 +218,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             data.id,
             {
                 scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: svgVoltageLevels ?? [],
+                voltageLevelIds: shownVoltageLevelIds ?? [],
                 positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
             },
             data.name,
@@ -256,6 +234,8 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             })
             .catch((error) => snackWithFallback(snackError, error, { headerId: 'diagramConfigUpdateError' }));
     };
+
+    const getPositions = () => (svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : []);
 
     const {
         handleOpenModificationDialog,
@@ -286,9 +266,23 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         onOpenDynamicSimulationEventDialog: handleOpenDynamicSimulationEventDialog,
     });
 
+    const handleRightClick = useEffectEvent(
+        (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
+            if (latestRef.current.isEditNadMode) {
+                if (equipmentType === EquipmentType.VOLTAGE_LEVEL) {
+                    setSelectedVoltageLevelId(equipmentId);
+                    setShouldDisplayMenu(true);
+                    setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
+                }
+            } else {
+                showEquipmentMenu(svgId, equipmentId, equipmentType, mousePosition);
+            }
+        }
+    );
+
     const showEquipmentMenu = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
-            if (latestRef.current.isEditNadMode || !equipmentsWithContextualMenu.includes(equipmentType)) {
+            if (!equipmentsWithContextualMenu.includes(equipmentType)) {
                 return;
             }
 
@@ -312,101 +306,57 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             };
             setShouldDisplayTooltip(false);
 
-            if (equipmentType === EquipmentType.HVDC_LINE) {
-                // need a query to know the HVDC converters type (LCC vs VSC)
-                // this section should be removed when the NAD will provide this information in the SVG metadata
-                fetchNetworkElementInfos(
-                    latestRef.current.studyUuid,
-                    latestRef.current.currentNode?.id,
-                    latestRef.current.currentRootNetworkUuid,
-                    EquipmentType.HVDC_LINE,
-                    EQUIPMENT_INFOS_TYPES.MAP.type,
-                    equipmentId,
-                    false
-                )
-                    .then((hvdcInfos) => {
-                        const equipmentSubtype =
-                            hvdcInfos?.hvdcType === HvdcType.LCC
-                                ? ExtendedEquipmentType.HVDC_LINE_LCC
-                                : ExtendedEquipmentType.HVDC_LINE_VSC;
-
-                        openMenu(EquipmentType.HVDC_LINE, equipmentSubtype);
-                    })
-                    .catch(() => {
-                        snackError({
-                            messageId: 'NetworkEquipmentNotFound',
-                            messageValues: { equipmentId: equipmentId },
-                        });
-                    });
-            } else {
-                const convertedType = getEquipmentTypeFromFeederType(equipmentType);
-
-                if (convertedType?.equipmentType) {
-                    openMenu(convertedType.equipmentType, convertedType.equipmentSubtype ?? null);
-                }
+            const convertedType = getEquipmentTypeFromFeederType(equipmentType);
+            if (convertedType?.equipmentType) {
+                openMenu(convertedType.equipmentType, convertedType.equipmentSubtype ?? null);
             }
         }
     );
 
-    const handleAddVoltageLevel = useCallback(
-        (voltageLevelIdToAdd: string) => {
-            if (voltageLevelIds.includes(voltageLevelIdToAdd)) {
-                return;
-            }
-            onUpdateVoltageLevels({
-                voltageLevelIds: [...voltageLevelIds, voltageLevelIdToAdd],
-                voltageLevelToExpandIds,
-                voltageLevelToOmitIds: voltageLevelToOmitIds.filter((id) => id !== voltageLevelIdToAdd),
-            });
-        },
-        [voltageLevelIds, voltageLevelToExpandIds, voltageLevelToOmitIds, onUpdateVoltageLevels]
-    );
-
-    const handleAddVoltageLevelsFromFilter = useCallback(
-        (filterUuid: UUID) => {
-            onUpdateVoltageLevelsFromFilter(filterUuid);
-        },
-        [onUpdateVoltageLevelsFromFilter]
-    );
-
     const handleExpandVoltageLevelId = useCallback(
-        (voltageLevelIdToExpand: string) => {
-            onUpdateVoltageLevels({
-                voltageLevelIds: voltageLevelIds.filter((id) => id !== voltageLevelIdToExpand),
-                voltageLevelToExpandIds: [...voltageLevelToExpandIds, voltageLevelIdToExpand],
-                voltageLevelToOmitIds,
-            });
-        },
-        [voltageLevelIds, voltageLevelToExpandIds, voltageLevelToOmitIds, onUpdateVoltageLevels]
+        (voltageLevelId: string) => onEdit({ type: NadEditType.EXPAND, voltageLevelId }),
+        [onEdit]
     );
-
-    const handleExpandAllVoltageLevels = useCallback(() => {
-        onUpdateVoltageLevels({
-            voltageLevelIds: [],
-            voltageLevelToExpandIds: [...voltageLevelIds],
-            voltageLevelToOmitIds,
-        });
-    }, [voltageLevelIds, voltageLevelToOmitIds, onUpdateVoltageLevels]);
 
     const handleHideVoltageLevelId = useCallback(
-        (voltageLevelIdToOmit: string) => {
-            onUpdateVoltageLevels({
-                voltageLevelIds: voltageLevelIds.filter((id) => id !== voltageLevelIdToOmit),
-                voltageLevelToExpandIds,
-                voltageLevelToOmitIds: [...voltageLevelToOmitIds, voltageLevelIdToOmit],
-            });
-        },
-        [voltageLevelIds, voltageLevelToExpandIds, voltageLevelToOmitIds, onUpdateVoltageLevels]
+        (voltageLevelId: string) => onEdit({ type: NadEditType.HIDE, voltageLevelId }),
+        [onEdit]
     );
 
     const handleMoveNode = useEffectEvent((equipmentId: string, nodeId: string, x: number, y: number) => {
-        latestRef.current.onMoveNode(equipmentId, x, y);
+        latestRef.current.onEdit({
+            type: NadEditType.MOVE_NODE,
+            voltageLevelId: equipmentId,
+            position: { xPosition: x, yPosition: y },
+        });
     });
 
     const handleMoveTextnode = useEffectEvent(
         (equipmentId: string, vlNodeId: string, textNodeId: string, shiftX: number, shiftY: number) => {
-            latestRef.current.onMoveTextNode(equipmentId, shiftX, shiftY);
+            latestRef.current.onEdit({
+                type: NadEditType.MOVE_LABEL,
+                voltageLevelId: equipmentId,
+                position: { xLabelPosition: shiftX, yLabelPosition: shiftY },
+            });
         }
+    );
+
+    // When only nodes or labels moved, they are moved back without drawing/fetching again
+    const handleRestoreHistoryState = useCallback(
+        (target: number) => {
+            const diagramViewer = diagramViewerRef.current;
+            restoreHistoryState(target).forEach(
+                ({ voltageLevelId, xPosition, yPosition, xLabelPosition, yLabelPosition }) => {
+                    if (xPosition !== undefined && yPosition !== undefined) {
+                        diagramViewer?.moveNodeToCoordinates(voltageLevelId, xPosition, yPosition);
+                    }
+                    if (xLabelPosition !== undefined && yLabelPosition !== undefined) {
+                        diagramViewer?.moveTextNodeToCoordinates(voltageLevelId, xLabelPosition, yLabelPosition, 0, 0);
+                    }
+                }
+            );
+        },
+        [restoreHistoryState]
     );
 
     const handleReplaceNadConfig = useCallback(
@@ -415,13 +365,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             // viewer reference and viewbox because we do not want to use an obsolete viewbox on the new NAD.
             diagramViewerRef.current = null;
             initialLocalStorageViewBox.current = null;
-            if (studyUuid && workspaceId) {
-                saveLocalStoragePanelState(studyUuid, workspaceId, {
-                    id: nadPanelId,
-                    type: PanelType.NAD,
-                    viewBox: undefined,
-                });
-            }
+            saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox: undefined });
             onReplaceNad(
                 elementName,
                 elementType === ElementType.DIAGRAM_CONFIG ? elementUuid : undefined,
@@ -457,15 +401,11 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     );
 
     const saveViewBoxToLocalStorage = useCallback(() => {
-        if (!diagramViewerRef.current || !studyUuid || !workspaceId) {
+        if (!diagramViewerRef.current) {
             return;
         }
         const viewBox = diagramViewerRef.current.getViewBox() ?? undefined;
-        saveLocalStoragePanelState(studyUuid, workspaceId, {
-            id: nadPanelId,
-            type: PanelType.NAD,
-            viewBox,
-        });
+        saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox });
     }, [nadPanelId, studyUuid, workspaceId]);
 
     useEffect(() => {
@@ -476,8 +416,12 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         return () => {
             globalThis.removeEventListener('workspace:switchWorkspace', saveViewBoxToLocalStorage);
             globalThis.removeEventListener('beforeunload', saveViewBoxToLocalStorage);
+            // Save viewbox on unmount (node not built, fetch error...), unless the panel was closed
+            if (selectPanel(store.getState(), nadPanelId)) {
+                saveViewBoxToLocalStorage();
+            }
         };
-    }, [saveViewBoxToLocalStorage]);
+    }, [saveViewBoxToLocalStorage, nadPanelId]);
     /**
      * DIAGRAM CONTENT BUILDING
      */
@@ -497,7 +441,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 onMoveTextNodeCallback: handleMoveTextnode,
                 onSelectNodeCallback: handleNodeLeftClick,
                 onToggleHoverCallback: handleToggleHover,
-                onRightClickCallback: showEquipmentMenu,
+                onRightClickCallback: handleRightClick,
                 initialViewBox:
                     diagramViewerRef.current?.getViewBox() ?? initialLocalStorageViewBox.current ?? undefined,
                 adaptiveTextZoom: {
@@ -517,6 +461,10 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
             // We keep a reference of the diagram viewer to get its viewbox for the next render.
             diagramViewerRef.current = diagramViewer;
+        } else if (!svg && svgRef.current) {
+            // Empty diagram: the previous one is cleared
+            svgRef.current.replaceChildren();
+            diagramViewerRef.current = null;
         }
     }, [svg, svgMetadata, nadPanelId, loadingState]);
 
@@ -571,7 +519,13 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     };
     return (
         <>
-            <Box height={2}>{loadingState && <LinearProgress />}</Box>
+            <Box
+                sx={{
+                    height: 2,
+                }}
+            >
+                {loadingState && <LinearProgress />}
+            </Box>
             {visible && shouldDisplayTooltip && displayTooltip()}
             {shouldDisplayMenu && (
                 <NodeContextMenu
@@ -581,6 +535,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                     onExpandItem={handleExpandVoltageLevelId}
                     onHideItem={handleHideVoltageLevelId}
                     selectedItemId={selectedVoltageLevelId}
+                    isExpandDisabled={isFilterDeleted}
                 />
             )}
             <Box
@@ -595,19 +550,36 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                     hiddenInfosSx
                 )}
             />
+            {!svg && !loadingState && (
+                <Box sx={styles.emptyDiagram}>
+                    {isFilterDeleted ? (
+                        <AlertCustomMessageNode message={{ descriptor: { id: 'nadDeletedFilterMessage' } }} noMargin />
+                    ) : (
+                        <Typography variant="body2" color="text.secondary">
+                            <FormattedMessage id="nadEmpty" />
+                        </Typography>
+                    )}
+                </Box>
+            )}
             <DiagramControls
                 onSave={handleSaveNadConfig}
                 onUpdate={handleUpdateNadConfig}
                 onLoad={handleReplaceNadConfig}
+                getPositions={getPositions}
+                panelTitle={panelTitle}
                 isEditNadMode={isEditNadMode}
-                onToggleEditNadMode={handleSetIsEditNadMode}
-                onExpandAllVoltageLevels={handleExpandAllVoltageLevels}
-                onAddVoltageLevel={handleAddVoltageLevel}
-                onAddVoltageLevelsFromFilter={handleAddVoltageLevelsFromFilter}
+                onToggleEditNadMode={handleToggleEditNadMode}
+                onEdit={onEdit}
                 isDiagramLoading={loadingState}
-                isNadCreationFromFilter={isNadCreationFromFilter}
-                svgVoltageLevels={svgVoltageLevels}
+                filterUuid={filterUuid}
+                filterName={filterName}
+                isFilterDeleted={isFilterDeleted}
+                hasHiddenVoltageLevels={hasHiddenVoltageLevels}
+                shownVoltageLevelIds={shownVoltageLevelIds}
                 onFocusVoltageLevel={handleFocusVoltageLevel}
+                onOpenVoltageLevel={onVoltageLevelClick}
+                editHistory={editHistory}
+                onRestoreHistoryState={handleRestoreHistoryState}
             />
             {renderEquipmentMenu()}
             {renderModificationDialog()}

@@ -5,11 +5,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { getComputationRunningStatus, RunningStatus } from 'components/utils/running-status';
+import { getComputationRunningStatus } from 'components/utils/running-status';
 import type { UUID } from 'node:crypto';
 import { RefObject, useCallback, useEffect, useRef } from 'react';
 import { useDispatch } from 'react-redux';
-import { ComputingType, NotificationsUrlKeys, useNotificationsListener } from '@gridsuite/commons-ui';
+import { ComputingType, NotificationsUrlKeys, RunningStatus, useNotificationsListener } from '@gridsuite/commons-ui';
 import { setComputingStatus, setComputingStatusParameters, setLastCompletedComputation } from '../../redux/actions';
 import { AppDispatch } from '../../redux/store';
 import { parseEventData, StudyUpdatedEventData } from '../../types/notification-types';
@@ -34,34 +34,34 @@ interface UseComputingStatusProps {
 
 function isWorthUpdate(
     updateType: string | undefined,
-    nodeUuidRef: RefObject<UUID | null>,
-    rootNetworkUuidRef: RefObject<UUID | null>,
+    nodeUuidRef: RefObject<UUID | undefined>,
+    rootNetworkUuidRef: RefObject<UUID | undefined>,
     nodeUuid: UUID,
-    currentRootNetworkUuid: UUID
+    currentRootNetworkUuid: UUID,
+    notificationNode: UUID | undefined,
+    notificationRootNetworkUuid: UUID | undefined
 ): boolean {
+    // if current root network has changed
     if (rootNetworkUuidRef.current !== currentRootNetworkUuid) {
         return true;
     }
+    // if current node has changed
     if (nodeUuidRef.current !== nodeUuid) {
         return true;
+    }
+    // if notification is about a root network that is not the current one, no need to update current node computation status
+    if (notificationRootNetworkUuid && notificationRootNetworkUuid !== currentRootNetworkUuid) {
+        return false;
+    }
+    // if notification is about a node that is not the current one, no need to update current node computation status
+    if (notificationNode && notificationNode !== nodeUuid) {
+        return false;
     }
     if (!updateType) {
         return false;
     }
     return updateType === 'all_computation_status' || updateType === 'all_computation_status_without_loadflow';
 }
-
-const shouldRequestBeCanceled = (
-    canceledRequest: boolean,
-    previousNodeUuid: UUID,
-    currentNodeUuid: UUID,
-    previousRootNetworkUuid: UUID,
-    currentRootNetworkUuid: UUID
-) => {
-    return (
-        canceledRequest || previousNodeUuid !== currentNodeUuid || previousRootNetworkUuid !== currentRootNetworkUuid
-    );
-};
 
 /**
  *  this hook loads all <computingType> state into redux at once, then updates it according to notifications for all computation
@@ -78,35 +78,30 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
     allComputingStatusFetcher,
     computingStatusParametersFetcherMap
 ) => {
-    const nodeUuidRef = useRef<UUID | null>(null);
-    const rootNetworkUuidRef = useRef<UUID | null>(null);
+    const nodeUuidRef = useRef<UUID>(undefined);
+    const rootNetworkUuidRef = useRef<UUID>(undefined);
     const dispatch = useDispatch<AppDispatch>();
+    // Monotonic id identifying the latest in-flight request. A response is only
+    // applied when its id is still the latest one, so an out-of-order response
+    // from a previous fetcher (e.g. another node, another root network, or
+    // another tab with a different result shape) cannot overwrite the current
+    // result and crash consumers.
+    const requestIdRef = useRef<number>(0);
 
     const handleComputingStatusParameters = useCallback(
-        async (computationStatus: RunningStatus, canceledRequest: boolean, computingType: ComputingType) => {
+        async (computationStatus: RunningStatus, isLatestRequest: () => boolean, computingType: ComputingType) => {
             const computingStatusParametersFetcher = computingStatusParametersFetcherMap.get(computingType);
             if (
                 computingStatusParametersFetcher &&
                 computationStatus !== RunningStatus.IDLE &&
                 isParameterizedComputingType(computingType)
             ) {
-                nodeUuidRef.current = nodeUuid;
-                rootNetworkUuidRef.current = currentRootNetworkUuid;
-
                 const computingStatusParametersResult = await computingStatusParametersFetcher?.(
                     studyUuid,
                     nodeUuid,
                     currentRootNetworkUuid
                 );
-                if (
-                    shouldRequestBeCanceled(
-                        canceledRequest,
-                        nodeUuidRef.current,
-                        nodeUuid,
-                        rootNetworkUuidRef.current,
-                        currentRootNetworkUuid
-                    )
-                ) {
+                if (!isLatestRequest()) {
                     return;
                 }
                 dispatch(
@@ -122,15 +117,14 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
 
     const updateAll = useCallback(
         async (updateType: string | undefined) => {
-            // this is used to prevent race conditions from happening
-            // if another request is sent, the previous one won't do anything
-            let canceledRequest = false;
-
+            // save context of the request for later comparison
+            nodeUuidRef.current = nodeUuid;
+            rootNetworkUuidRef.current = currentRootNetworkUuid;
+            const requestId = ++requestIdRef.current;
+            const isLatestRequest = () => requestId === requestIdRef.current;
             //upon changing node we reset the last completed computation to prevent results misredirection
             dispatch(setLastCompletedComputation());
 
-            nodeUuidRef.current = nodeUuid;
-            rootNetworkUuidRef.current = currentRootNetworkUuid;
             try {
                 // fetch computing statuses
                 const computingStatusesResult: Record<string, string> | null = await allComputingStatusFetcher(
@@ -138,15 +132,7 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
                     nodeUuid,
                     currentRootNetworkUuid
                 );
-                if (
-                    shouldRequestBeCanceled(
-                        canceledRequest,
-                        nodeUuidRef.current,
-                        nodeUuid,
-                        rootNetworkUuidRef.current,
-                        currentRootNetworkUuid
-                    )
-                ) {
+                if (!isLatestRequest()) {
                     return;
                 }
                 // if request has not been canceled for any reason
@@ -157,21 +143,19 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
                     );
                     await Promise.all(
                         Array.from(allStatusInfosMap).map(async ([computingType, statusValue]) => {
-                            if (
-                                !(
-                                    computingType === ComputingType.LOAD_FLOW &&
-                                    updateType === 'all_computation_status_without_loadflow'
-                                )
-                            ) {
+                            if (!(
+                                computingType === ComputingType.LOAD_FLOW &&
+                                updateType === 'all_computation_status_without_loadflow'
+                            )) {
                                 const status = getComputationRunningStatus(statusValue, computingType);
                                 dispatch(setComputingStatus(computingType, status));
-                                await handleComputingStatusParameters(status, canceledRequest, computingType);
+                                await handleComputingStatusParameters(status, isLatestRequest, computingType);
                             }
                         })
                     );
                 }
             } catch (e: any) {
-                if (!canceledRequest) {
+                if (isLatestRequest()) {
                     // for each status
                     for (const computingType of Object.values(ComputingType)) {
                         dispatch(setComputingStatus(computingType, RunningStatus.FAILED));
@@ -179,10 +163,6 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
                     }
                 }
             }
-
-            return () => {
-                canceledRequest = true;
-            };
         },
         [
             dispatch,
@@ -202,12 +182,16 @@ export const useAllComputingStatusAtOnce: UseComputingStatusProps = (
             const eventData = parseEventData<StudyUpdatedEventData>(event ?? null);
             const headers = eventData?.headers;
             const updateType = headers?.updateType;
+            const notificationNode = headers?.node;
+            const notificationRootNetworkUuid = headers?.rootNetworkUuid;
             const isUpdateForUs = isWorthUpdate(
                 updateType,
                 nodeUuidRef,
                 rootNetworkUuidRef,
                 nodeUuid,
-                currentRootNetworkUuid
+                currentRootNetworkUuid,
+                notificationNode,
+                notificationRootNetworkUuid
             );
             if (isUpdateForUs) {
                 updateAll(updateType);

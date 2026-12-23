@@ -21,6 +21,9 @@ import {
     getConnectivityFormData,
     LoadFormInfos,
     loadCreationFormToDto,
+    LoadDialogTab,
+    LOAD_TAB_FIELDS,
+    useTabs,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
 import {
@@ -39,7 +42,7 @@ import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modi
 
 import { createLoad } from '../../../../../services/study/network-modifications';
 import { FetchStatus } from '../../../../../services/utils.type';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import useVoltageLevelsListInfos from 'hooks/use-voltage-levels-list-infos';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
@@ -67,6 +70,7 @@ export function LoadCreationDialog({
     studyUuid,
     currentRootNetworkUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: Readonly<LoadCreationDialogProps>) {
@@ -80,6 +84,13 @@ export function LoadCreationDialog({
     });
 
     const { reset } = formMethods;
+
+    const { errors } = formMethods.formState;
+    const useTabsReturn = useTabs<LoadDialogTab>({
+        defaultTab: LoadDialogTab.CONNECTIVITY_TAB,
+        errors,
+        tabFields: LOAD_TAB_FIELDS,
+    });
 
     const fromSearchCopyToFormValues = (load: LoadFormInfos) => ({
         equipmentID: load.id + '(1)',
@@ -141,6 +152,7 @@ export function LoadCreationDialog({
 
     return (
         <CustomFormProvider
+            isReadOnly={isReadOnly}
             validationSchema={loadCreationFormSchema}
             isNodeBuilt={isNodeBuilt(currentNode)}
             {...formMethods}
@@ -152,6 +164,7 @@ export function LoadCreationDialog({
                 maxWidth={'md'}
                 titleId="CreateLoad"
                 searchCopy={searchCopy}
+                onValidationError={useTabsReturn.onError}
                 open={open}
                 isDataFetching={isUpdate && editDataFetchStatus === FetchStatus.RUNNING}
                 {...dialogProps}
@@ -160,6 +173,7 @@ export function LoadCreationDialog({
                     voltageLevelOptions={voltageLevelOptions}
                     PositionDiagramPane={PositionDiagramPane}
                     fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}
+                    useTabsReturn={useTabsReturn}
                 />
                 <EquipmentSearchDialog
                     open={searchCopy.isDialogSearchOpen}

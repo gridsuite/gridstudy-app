@@ -12,12 +12,14 @@ import PropTypes from 'prop-types';
 import NetworkModificationTree from './network-modification-tree';
 import CreateNodeMenu from './graph/menus/create-node-menu';
 import {
+    downloadFile,
     NotificationsUrlKeys,
     snackWithFallback,
     useNotificationsListener,
     useSnackMessage,
     BuildStatus,
 } from '@gridsuite/commons-ui';
+import { useSnackPasteForbiddenByShared } from 'hooks/use-snack-forbidden-by-shared';
 import { ExportNetworkDialog } from './dialogs/export-network/export-network-dialog';
 import {
     copySubtree,
@@ -30,16 +32,17 @@ import {
     stashSubtree,
     stashTreeNode,
 } from '../services/study/tree-subtree';
-import { buildNode, getUniqueNodeName, unbuildNode } from '../services/study/index';
+import {
+    buildNode,
+    getUniqueNodeName,
+    unbuildNode,
+    unshareAllReferencesInNode,
+    unshareAllReferencesInStudy,
+} from '../services/study/index';
 import { RestoreNodesDialog } from './dialogs/restore-node-dialog';
 import NetworkModificationNodeDialog from './graph/menus/network-modifications/network-modification-node-dialog';
 import { CopyType } from './network-modification.type';
-import {
-    NodeSequenceType,
-    NotificationType,
-    parseEventData,
-    PENDING_MODIFICATION_NOTIFICATION_TYPES,
-} from 'types/notification-types';
+import { NodeSequenceType, NotificationType, parseEventData } from 'types/notification-types';
 import useExportSubscription from '../hooks/use-export-subscription';
 import { exportNetworkFile } from '../services/study/network.js';
 import { useCopiedNodes } from 'hooks/copy-paste/use-copied-nodes';
@@ -47,6 +50,7 @@ import { fetchNetworkModificationsToExport } from 'services/study/network-modifi
 
 export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNetworkUuid }) => {
     const { snackError } = useSnackMessage();
+    const snackPasteForbiddenByShared = useSnackPasteForbiddenByShared();
     const [nodesToRestore, setNodesToRestore] = useState([]);
 
     const { selectionForCopy, copyNode, cutNode, cleanClipboard, cleanOtherTabsClipboard } = useCopiedNodes();
@@ -94,15 +98,6 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     break;
                 }
 
-                case NotificationType.SUBTREE_CREATED: {
-                    invalidateClipboardIfImpacted(
-                        [eventData.headers.parentNode],
-                        nodeSelectionForCopyRef.current,
-                        resetNodeClipboard
-                    );
-                    break;
-                }
-
                 case NotificationType.NODE_MOVED:
                 case NotificationType.SUBTREE_MOVED: {
                     invalidateClipboardIfImpacted(
@@ -131,17 +126,20 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     );
                     break;
                 }
-                //creating, updating or deleting modifications must invalidate the node clipboard
-                default: {
-                    if (PENDING_MODIFICATION_NOTIFICATION_TYPES.includes(eventData.headers.updateType)) {
-                        invalidateClipboardIfImpacted(
-                            [eventData.headers.parentNode],
-                            nodeSelectionForCopyRef.current,
-                            resetNodeClipboard
-                        );
-                    }
+                //a subtree insertion, and creating, updating or deleting modifications, all invalidate
+                //the node clipboard through the parent node
+                case NotificationType.SUBTREE_CREATED:
+                case NotificationType.MODIFICATIONS_UPDATE_FINISHED:
+                case NotificationType.MODIFICATIONS_DELETE_FINISHED: {
+                    invalidateClipboardIfImpacted(
+                        [eventData.headers.parentNode],
+                        nodeSelectionForCopyRef.current,
+                        resetNodeClipboard
+                    );
                     break;
                 }
+                default:
+                    break;
             }
         },
         [studyUuid, resetNodeClipboard]
@@ -168,6 +166,21 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                 .catch((error) => {
                     snackWithFallback(snackError, error, { headerId: 'NodeCreateError' });
                 });
+        },
+        [studyUuid, snackError]
+    );
+
+    const handleUnshareAllReferencesInStudy = useCallback(() => {
+        unshareAllReferencesInStudy(studyUuid).catch((error) => {
+            snackWithFallback(snackError, error, { headerId: 'UnshareError' });
+        });
+    }, [studyUuid, snackError]);
+
+    const handleUnshareAllReferencesInNode = useCallback(
+        (node) => {
+            unshareAllReferencesInNode(studyUuid, node.id).catch((error) => {
+                snackWithFallback(snackError, error, { headerId: 'UnshareError' });
+            });
         },
         [studyUuid, snackError]
     );
@@ -199,7 +212,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
             if (CopyType.NODE_CUT === nodeSelectionForCopyRef.current.copyType) {
                 cutTreeNode(studyUuid, nodeSelectionForCopyRef.current.nodeId, referenceNodeId, insertMode).catch(
                     (error) => {
-                        snackWithFallback(snackError, error, { headerId: 'NodeCreateError' });
+                        snackPasteForbiddenByShared(error, 'NodeCreateError');
                     }
                 );
                 //Do not wait for the response, after the first CUT / PASTE operation, we can't paste anymore
@@ -212,12 +225,12 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     referenceNodeId,
                     insertMode
                 ).catch((error) => {
-                    snackWithFallback(snackError, error, { headerId: 'NodeCreateError' });
+                    snackPasteForbiddenByShared(error, 'NodeCreateError');
                 });
                 //In copy/paste, we can still paste the same node later
             }
         },
-        [studyUuid, cleanClipboard, snackError]
+        [studyUuid, cleanClipboard, snackPasteForbiddenByShared]
     );
 
     const handleRemoveNode = useCallback(
@@ -324,16 +337,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
             };
 
             const blob = new Blob([JSON.stringify(exportNodeInfos, null, 2)], { type: 'application/json' });
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'exportNode.json';
-
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(url);
+            downloadFile(blob, 'exportNode.json');
         } catch (error) {
             console.error('Error while exporting node Infos:', error);
         }
@@ -351,7 +355,7 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
         (referenceNodeId) => {
             if (CopyType.SUBTREE_CUT === nodeSelectionForCopyRef.current.copyType) {
                 cutSubtree(studyUuid, nodeSelectionForCopyRef.current.nodeId, referenceNodeId).catch((error) => {
-                    snackWithFallback(snackError, error, { headerId: 'NodeCreateError' });
+                    snackPasteForbiddenByShared(error, 'NodeCreateError');
                 });
                 //Do not wait for the response, after the first CUT / PASTE operation, we can't paste anymore
                 cleanClipboard(false);
@@ -362,12 +366,12 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     nodeSelectionForCopyRef.current.nodeId,
                     referenceNodeId
                 ).catch((error) => {
-                    snackWithFallback(snackError, error, { headerId: 'NodeCreateError' });
+                    snackPasteForbiddenByShared(error, 'NodeCreateError');
                 });
                 //In copy/paste, we can still paste the same node later
             }
         },
-        [studyUuid, cleanClipboard, snackError]
+        [studyUuid, cleanClipboard, snackPasteForbiddenByShared]
     );
 
     return (
@@ -380,6 +384,8 @@ export const NetworkModificationTreePane = ({ panelId, studyUuid, currentRootNet
                     handleBuildNode={handleBuildNode}
                     handleUnbuildNode={handleUnbuildNode}
                     handleNodeCreation={handleCreateNode}
+                    handleUnshareAllReferencesInStudy={handleUnshareAllReferencesInStudy}
+                    handleUnshareAllReferencesInNode={handleUnshareAllReferencesInNode}
                     handleSecuritySequenceCreation={handleCreateSecuritySequence}
                     handleNodeRemoval={handleRemoveNode}
                     handleExportCaseOnNode={handleExportCaseOnNode}

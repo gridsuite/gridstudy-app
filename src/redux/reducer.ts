@@ -7,34 +7,47 @@
 
 import { createReducer, type Draft } from '@reduxjs/toolkit';
 import {
+    addGlobalFilterId,
+    addSelectedGlobalFiltersToTableState,
     type AuthenticationActions,
     type AuthenticationRouterErrorAction,
+    clearSelectedGlobalFiltersFromTableState,
     ComputingType,
+    EquipmentType,
+    FilterConfig,
+    getGlobalFilterId,
+    GlobalFilter,
     type Identifiable,
     LOGOUT_ERROR,
     type LogoutErrorAction,
+    markNotFoundGlobalFiltersAsDeletedInState,
+    MAX_RECENT_GLOBAL_FILTERS,
     PARAM_DEVELOPER_MODE,
     PARAM_LANGUAGE,
     PARAM_THEME,
+    RecentGlobalFilter,
+    removeSelectedGlobalFiltersFromTableState,
     RESET_AUTHENTICATION_ROUTER_ERROR,
+    RunningStatus,
     SHOW_AUTH_INFO_LOGIN,
     type ShowAuthenticationRouterLoginAction,
+    SortWay,
+    TableSortConfig,
+    TableType,
     UNAUTHORIZED_USER_INFO,
     type UnauthorizedUserAction,
     USER,
     USER_VALIDATION_ERROR,
     type UserAction,
     type UserValidationErrorAction,
-    EquipmentType,
 } from '@gridsuite/commons-ui';
+
 import {
     ADD_GLOBAL_FILTERS,
-    ADD_NOTIFICATION,
     ADD_SORT_FOR_NEW_SPREADSHEET,
     ADD_SPREADSHEET_LOADED_NODES_IDS,
     ADD_TO_GLOBAL_FILTER_OPTIONS,
     AddGlobalFiltersAction,
-    type AddNotificationAction,
     type AddSortForNewSpreadsheetAction,
     AddSpreadsheetLoadedNodesIdsAction,
     type AddToGlobalFilterOptionsAction,
@@ -105,7 +118,6 @@ import {
     REMOVE_FROM_GLOBAL_FILTER_OPTIONS,
     REMOVE_GLOBAL_FILTERS,
     REMOVE_NODE_DATA,
-    REMOVE_NOTIFICATION_BY_NODE,
     REMOVE_SPREADSHEET_LOADED_NODES_IDS,
     REMOVE_TABLE_DEFINITION,
     type RemoveColumnDefinitionAction,
@@ -113,7 +125,6 @@ import {
     type RemoveFromGlobalFilterOptionsAction,
     RemoveGlobalFiltersAction,
     type RemoveNodeDataAction,
-    type RemoveNotificationByNodeAction,
     RemoveSpreadsheetLoadedNodesIdsAction,
     type RemoveTableDefinitionAction,
     RENAME_TABLE_DEFINITION,
@@ -153,7 +164,6 @@ import {
     SENSITIVITY_ANALYSIS_RESULT_PAGINATION,
     SensitivityAnalysisResultPaginationAction,
     SET_ACTIVE_SPREADSHEET_TAB,
-    SET_ADDED_SPREADSHEET_TAB,
     SET_APP_TAB_INDEX,
     SET_BASE_VOLTAGE_LIST,
     SET_CALCULATION_SELECTIONS,
@@ -162,8 +172,8 @@ import {
     SET_COMPUTING_STATUS_INFOS,
     SET_DIRTY_COMPUTATION_PARAMETERS,
     SET_LAST_COMPLETED_COMPUTATION,
-    SET_MODIFICATIONS_IN_PROGRESS,
     SET_MONO_ROOT_STUDY,
+    SET_NODE_ACTIVITIES,
     SET_ONE_BUS_SHORTCIRCUIT_ANALYSIS_CONTEXT,
     SET_OPTIONAL_SERVICES,
     SET_PARAMS_LOADED,
@@ -172,7 +182,6 @@ import {
     SET_ROOT_NETWORKS,
     SET_SPREADSHEET_FETCHING,
     SetActiveSpreadsheetTabAction,
-    SetAddedSpreadsheetTabAction,
     type SetAppTabIndexAction,
     SetBaseVoltageListAction,
     type SetCalculationSelectionsAction,
@@ -181,8 +190,8 @@ import {
     type SetComputingStatusParametersAction,
     type SetDirtyComputationParametersAction,
     type SetLastCompletedComputationAction,
-    type SetModificationsInProgressAction,
     type SetMonoRootStudyAction,
+    SetNodeActivitiesAction,
     type SetOneBusShortcircuitAnalysisContextAction,
     type SetOptionalServicesAction,
     type SetParamsLoadedAction,
@@ -194,6 +203,7 @@ import {
     ShortcircuitAnalysisResultPaginationAction,
     TABLE_SORT,
     type TableSortAction,
+    UPDATE_ALIASED_NODES_VALIDITY,
     UPDATE_COLUMN_FILTERS,
     UPDATE_COLUMNS_DEFINITION,
     UPDATE_EQUIPMENTS,
@@ -202,6 +212,7 @@ import {
     UPDATE_SPREADSHEET_PARTIAL_DATA,
     UPDATE_TABLE_COLUMNS,
     UPDATE_TABLE_DEFINITION,
+    UpdateAliasedNodesValidityAction,
     UpdateColumnFiltersAction,
     type UpdateColumnsDefinitionsAction,
     type UpdateEquipmentsAction,
@@ -221,10 +232,10 @@ import {
     saveLocalStorageTheme,
 } from './session-storage/local-storage';
 import { getLocalStorageSyncEnabled } from './session-storage/navigation-local-storage';
+import { saveLastTreeNodeUuid } from './session-storage/last-tree-node-local-storage';
 import { PARAM_LIMIT_REDUCTION, PARAM_USE_NAME, PARAMS_LOADED } from '../utils/config-params';
 import NetworkModificationTreeModel from '../components/graph/network-modification-tree-model';
 import { getAllChildren, getNetworkModificationNode } from 'components/graph/util/model-functions';
-import { RunningStatus } from 'components/utils/running-status';
 import { OptionalServicesNames, OptionalServicesStatus } from '../components/utils/optional-services';
 import {
     ALL_BUSES,
@@ -233,6 +244,13 @@ import {
     LOADFLOW_RESULT,
     LOADFLOW_RESULT_SORT_STORE,
     LOADFLOW_VOLTAGE_LIMIT_VIOLATION,
+    LOGICAL_CONTROLS_BALANCES,
+    LOGICAL_CONTROLS_NON_ZERO_MEASUREMENTS_ON_DISCONNECTED,
+    LOGICAL_CONTROLS_ORIGIN_EXTREMITY_DEVIATIONS,
+    LOGICAL_CONTROLS_OUT_OF_BOUNDS_MEASUREMENTS,
+    LOGICAL_CONTROLS_RESULT_SORT_STORE,
+    LOGICAL_CONTROLS_VOLTAGE_DEVIATIONS,
+    LOGICAL_CONTROLS_ZERO_MEASUREMENTS_ON_CONNECTED,
     LOGS_PAGINATION_STORE_FIELD,
     ONE_BUS,
     PCCMIN_ANALYSIS_PAGINATION_STORE_FIELD,
@@ -253,6 +271,7 @@ import {
     SHORTCIRCUIT_ANALYSIS_PAGINATION_STORE_FIELD,
     SHORTCIRCUIT_ANALYSIS_RESULT_SORT_STORE,
     SPREADSHEET_SORT_STORE,
+    STATEESTIMATION_MEASUREMENTS,
     STATEESTIMATION_QUALITY_CRITERION,
     STATEESTIMATION_QUALITY_PER_REGION,
     STATEESTIMATION_RESULT_SORT_STORE,
@@ -265,13 +284,15 @@ import { CopyType } from '../components/network-modification.type';
 import { CurrentTreeNode, NetworkModificationNodeData, RootNodeData } from '../components/graph/tree-node.type';
 import { COMPUTING_AND_NETWORK_MODIFICATION_TYPE } from '../utils/report/report.constant';
 import {
-    type ColumnDefinition,
     type SpreadsheetEquipmentsByNodes,
     SpreadsheetEquipmentType,
     type SpreadsheetTabDefinition,
 } from '../components/spreadsheet-view/types/spreadsheet.type';
 import {
-    FilterConfig,
+    getMissingOptionalFields,
+    isOptionalLoadingEquipmentType,
+} from '../components/spreadsheet-view/utils/optional-loading-options';
+import {
     LogsPaginationConfig,
     PaginationConfig,
     PCCMIN_ANALYSIS_TABS,
@@ -282,29 +303,11 @@ import {
     SensitivityAnalysisTab,
     SHORTCIRCUIT_ANALYSIS_TABS,
     ShortcircuitAnalysisTab,
-    SortWay,
-    TableSortConfig,
-    TableType,
 } from '../types/custom-aggrid-types';
 import { NodeInsertModes, RootNetworkIndexationStatus } from 'types/notification-types';
 import { mapSpreadsheetEquipments } from '../utils/spreadsheet-equipments-mapper';
 import { saveStudyNavigationSync } from 'redux/session-storage/navigation-local-storage';
 import { VOLTAGE_LEVEL_ID } from '../components/utils/field-constants';
-import {
-    addGlobalFilterId,
-    getGlobalFilterId,
-} from '../components/results/common/global-filter/utils/global-filter-utils';
-import type {
-    GlobalFilter,
-    RecentGlobalFilter,
-} from '../components/results/common/global-filter/types/global-filter.type';
-import {
-    addSelectedGlobalFiltersToTableState,
-    clearSelectedGlobalFiltersFromTableState,
-    markNotFoundGlobalFiltersAsDeletedInState,
-    MAX_RECENT_GLOBAL_FILTERS,
-    removeSelectedGlobalFiltersFromTableState,
-} from '../components/results/common/global-filter/utils/global-filter-state.utils';
 
 // Types are defined in reducer.type.ts — import them directly from there
 import {
@@ -315,6 +318,8 @@ import {
     type SpreadsheetNetworkState,
     type Substation,
 } from './reducer.type';
+import { setActiveWorkspace } from './slices/workspace-slice';
+import { getActiveSpreadsheetTab } from './session-storage/active-spreadsheet-tab';
 
 function getEquipmentTypeFromUpdateType(updateType: EquipmentUpdateType): SpreadsheetEquipmentType | undefined {
     switch (updateType) {
@@ -409,6 +414,7 @@ const initialLogsFilterState: Record<string, FilterConfig[]> = {
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.DYNAMIC_MARGIN_CALCULATION]: [],
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.VOLTAGE_INITIALIZATION]: [],
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.STATE_ESTIMATION]: [],
+    [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.LOGICAL_CONTROLS]: [],
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.PCC_MIN]: [],
 };
 
@@ -424,6 +430,7 @@ const initialLogsPaginationState: LogsPaginationState = {
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.DYNAMIC_MARGIN_CALCULATION]: { ...DEFAULT_LOGS_PAGINATION },
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.VOLTAGE_INITIALIZATION]: { ...DEFAULT_LOGS_PAGINATION },
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.STATE_ESTIMATION]: { ...DEFAULT_LOGS_PAGINATION },
+    [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.LOGICAL_CONTROLS]: { ...DEFAULT_LOGS_PAGINATION },
     [COMPUTING_AND_NETWORK_MODIFICATION_TYPE.PCC_MIN]: { ...DEFAULT_LOGS_PAGINATION },
 };
 
@@ -461,14 +468,12 @@ interface TablesState {
     uuid: UUID | null;
     definitions: SpreadsheetTabDefinition[];
     activeTabUuid: UUID | null;
-    addedTable: UUID | null; // to track the last added table for setting the focus on it
 }
 
 const initialTablesState: TablesState = {
     uuid: null,
     definitions: [],
     activeTabUuid: null,
-    addedTable: null,
 };
 
 const initialState: AppState = {
@@ -489,11 +494,13 @@ const initialState: AppState = {
         allChildren: null,
     },
     copiedNetworkModifications: {
-        networkModificationUuids: [],
+        networkModifications: [],
         copyInfos: null,
     },
     tables: initialTablesState,
     nodeAliases: [],
+    nodeActivities: [],
+    aliasedNodesValidity: {},
     calculationSelections: {},
     mapEquipments: undefined,
     geoData: null,
@@ -508,8 +515,6 @@ const initialState: AppState = {
     mapDataLoading: false,
     isExplorerDrawerOpen: true,
     centerOnSubstation: undefined,
-    notificationIdList: [],
-    isModificationsInProgress: false,
     isMonoRootStudy: true,
     nadNodeMovements: [],
     nadTextNodeMovements: [],
@@ -523,15 +528,35 @@ const initialState: AppState = {
     spreadsheetOptionalLoadingParameters: {
         [SpreadsheetEquipmentType.BRANCH]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.LINE]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: {
             operationalLimitsGroups: false,
+            bus: false,
         },
         [SpreadsheetEquipmentType.GENERATOR]: {
             regulatingTerminal: false,
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BATTERY]: {
+            regulatingTerminal: false,
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.LOAD]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.SHUNT_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR]: {
+            bus: false,
+        },
+        [SpreadsheetEquipmentType.BUSBAR_SECTION]: {
+            bus: false,
         },
         [SpreadsheetEquipmentType.BUS]: {
             networkComponents: false,
@@ -550,6 +575,7 @@ const initialState: AppState = {
         [ComputingType.DYNAMIC_MARGIN_CALCULATION]: RunningStatus.IDLE,
         [ComputingType.VOLTAGE_INITIALIZATION]: RunningStatus.IDLE,
         [ComputingType.STATE_ESTIMATION]: RunningStatus.IDLE,
+        [ComputingType.LOGICAL_CONTROLS]: RunningStatus.IDLE,
         [ComputingType.PCC_MIN]: RunningStatus.IDLE,
     },
     computingStatusParameters: {
@@ -650,6 +676,12 @@ const initialState: AppState = {
             [PCCMIN_RESULT]: [{ colId: 'busId', sort: SortWay.ASC }],
         },
         [STATEESTIMATION_RESULT_SORT_STORE]: {
+            [STATEESTIMATION_MEASUREMENTS]: [
+                {
+                    colId: 'equipmentId',
+                    sort: SortWay.ASC,
+                },
+            ],
             [STATEESTIMATION_QUALITY_CRITERION]: [
                 {
                     colId: 'type',
@@ -662,6 +694,16 @@ const initialState: AppState = {
                     sort: SortWay.ASC,
                 },
             ],
+        },
+        [LOGICAL_CONTROLS_RESULT_SORT_STORE]: {
+            [LOGICAL_CONTROLS_BALANCES]: [{ colId: 'equipmentIdentifier', sort: SortWay.ASC }],
+            [LOGICAL_CONTROLS_NON_ZERO_MEASUREMENTS_ON_DISCONNECTED]: [
+                { colId: 'equipmentIdentifier', sort: SortWay.ASC },
+            ],
+            [LOGICAL_CONTROLS_ZERO_MEASUREMENTS_ON_CONNECTED]: [{ colId: 'equipmentIdentifier', sort: SortWay.ASC }],
+            [LOGICAL_CONTROLS_ORIGIN_EXTREMITY_DEVIATIONS]: [{ colId: 'equipmentIdentifier', sort: SortWay.ASC }],
+            [LOGICAL_CONTROLS_OUT_OF_BOUNDS_MEASUREMENTS]: [{ colId: 'equipmentIdentifier', sort: SortWay.ASC }],
+            [LOGICAL_CONTROLS_VOLTAGE_DEVIATIONS]: [{ colId: 'equipmentIdentifier', sort: SortWay.ASC }],
         },
     },
     tableFilters: {
@@ -710,6 +752,7 @@ export const reducer = createReducer(initialState, (builder) => {
         state.studyUuid = null;
         state.geoData = null;
         state.networkModificationTreeModel = null;
+        state.nodeActivities = [];
     });
 
     builder.addCase(MAP_EQUIPMENTS_CREATED, (state, action: MapEquipmentsCreatedAction) => {
@@ -759,8 +802,18 @@ export const reducer = createReducer(initialState, (builder) => {
         state.tables.activeTabUuid = action.tabUuid;
     });
 
-    builder.addCase(SET_ADDED_SPREADSHEET_TAB, (state, action: SetAddedSpreadsheetTabAction) => {
-        state.tables.addedTable = action.tabUuid;
+    // Restore the last active spreadsheet tab of the workspace. Done here because INIT_TABLE_DEFINITIONS
+    // doesn't know the workspace uuid. The definitions.length === 0 check handles the race condition
+    // where the workspace is set before the definitions are loaded (INIT_TABLE_DEFINITIONS then validates the tab).
+    builder.addCase(setActiveWorkspace, (state, action) => {
+        const storedTabUuid = state.studyUuid ? getActiveSpreadsheetTab(state.studyUuid, action.payload.id) : null;
+        const { definitions } = state.tables;
+        if (
+            storedTabUuid &&
+            (definitions.length === 0 || state.tables.definitions.some((tabDef) => tabDef.uuid === storedTabUuid))
+        ) {
+            state.tables.activeTabUuid = storedTabUuid;
+        }
     });
 
     builder.addCase(UPDATE_TABLE_COLUMNS, (state, action: UpdateTableColumnsAction) => {
@@ -769,15 +822,7 @@ export const reducer = createReducer(initialState, (builder) => {
             (tabDef) => tabDef.uuid === spreadsheetConfigUuid
         );
         if (existingTableDefinition) {
-            existingTableDefinition.columns = columns.map((column) => {
-                const existingColDef = existingTableDefinition.columns.find((tabDef) => tabDef.uuid === column.uuid);
-                const colDef: ColumnDefinition = {
-                    ...column,
-                    visible: column.visible ?? existingColDef?.visible ?? true,
-                    locked: existingColDef ? existingColDef.locked : false,
-                };
-                return colDef;
-            });
+            existingTableDefinition.columns = columns;
         }
     });
 
@@ -790,29 +835,13 @@ export const reducer = createReducer(initialState, (builder) => {
 
     builder.addCase(INIT_TABLE_DEFINITIONS, (state, action: InitTableDefinitionsAction) => {
         state.tables.uuid = action.collectionUuid;
-        state.tables.definitions = action.tableDefinitions.map((tabDef) => ({
-            ...tabDef,
-            columns: tabDef.columns.map((col) => ({
-                ...col,
-                visible: col.visible ?? true,
-                locked: false,
-            })),
-        }));
-        const isValidAddedTable = state.tables.addedTable
-            ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.addedTable)
+        state.tables.definitions = action.tableDefinitions;
+        const isValidActiveTab = state.tables.activeTabUuid
+            ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)
             : false;
-        if (isValidAddedTable) {
-            state.tables.activeTabUuid = state.tables.addedTable;
-        } else {
-            const isValidActiveTab = state.tables.activeTabUuid
-                ? action.tableDefinitions.some((tabDef) => tabDef.uuid === state.tables.activeTabUuid)
-                : false;
-            if (!isValidActiveTab) {
-                state.tables.activeTabUuid =
-                    action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
-            }
+        if (!isValidActiveTab) {
+            state.tables.activeTabUuid = action.tableDefinitions.length > 0 ? action.tableDefinitions[0].uuid : null;
         }
-        state.tables.addedTable = null;
         state.tableFilters.columnsFilters[TableType.Spreadsheet] = Object.values(action.tableDefinitions)
             .map((tabDef) => tabDef.uuid)
             .reduce(
@@ -879,7 +908,6 @@ export const reducer = createReducer(initialState, (builder) => {
         LOAD_NETWORK_MODIFICATION_TREE_SUCCESS,
         (state, action: LoadNetworkModificationTreeSuccessAction) => {
             state.networkModificationTreeModel = action.networkModificationTreeModel;
-            state.networkModificationTreeModel.setBuildingStatus();
             state.isNetworkModificationTreeModelUpToDate = true;
             state.reloadMapNeeded = true;
         }
@@ -993,7 +1021,6 @@ export const reducer = createReducer(initialState, (builder) => {
                 let newModel = state.networkModificationTreeModel.newSharedForUpdate();
                 newModel.updateNodes(action.networkModificationTreeNodes);
                 state.networkModificationTreeModel = newModel;
-                state.networkModificationTreeModel?.setBuildingStatus();
                 // check if current node is in the nodes updated list
                 if (action.networkModificationTreeNodes.find((node) => node.id === state.currentTreeNode?.id)) {
                     synchCurrentTreeNode(state, state.currentTreeNode?.id);
@@ -1076,6 +1103,10 @@ export const reducer = createReducer(initialState, (builder) => {
     builder.addCase(CURRENT_TREE_NODE, (state, action: CurrentTreeNodeAction) => {
         state.currentTreeNode = action.currentTreeNode;
         state.reloadMapNeeded = true;
+        // keep track of the selected node to restore it when the study is opened again (page reload for example)
+        if (state.studyUuid && action.currentTreeNode?.id) {
+            saveLastTreeNodeUuid(state.studyUuid, action.currentTreeNode.id);
+        }
     });
 
     builder.addCase(HIGHLIGHT_MODIFICATION, (state, action: HighlightModificationAction) => {
@@ -1122,20 +1153,6 @@ export const reducer = createReducer(initialState, (builder) => {
 
     builder.addCase(CENTER_ON_SUBSTATION, (state, action: CenterOnSubstationAction) => {
         state.centerOnSubstation = action.centerOnSubstation;
-    });
-
-    builder.addCase(ADD_NOTIFICATION, (state, action: AddNotificationAction) => {
-        state.notificationIdList = [...state.notificationIdList, ...action.notificationIds];
-    });
-
-    builder.addCase(REMOVE_NOTIFICATION_BY_NODE, (state, action: RemoveNotificationByNodeAction) => {
-        state.notificationIdList = [
-            ...state.notificationIdList.filter((nodeId) => !action.notificationIds.includes(nodeId)),
-        ];
-    });
-
-    builder.addCase(SET_MODIFICATIONS_IN_PROGRESS, (state, action: SetModificationsInProgressAction) => {
-        state.isModificationsInProgress = action.isModificationsInProgress;
     });
 
     builder.addCase(SET_MONO_ROOT_STUDY, (state, action: SetMonoRootStudyAction) => {
@@ -1321,43 +1338,20 @@ export const reducer = createReducer(initialState, (builder) => {
     });
 
     builder.addCase(CLEAN_EQUIPMENTS, (state, action: CleanEquipmentsAction) => {
-        if (
-            action.equipmentType !== SpreadsheetEquipmentType.BRANCH &&
-            action.equipmentType !== SpreadsheetEquipmentType.LINE &&
-            action.equipmentType !== SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER &&
-            action.equipmentType !== SpreadsheetEquipmentType.GENERATOR &&
-            action.equipmentType !== SpreadsheetEquipmentType.BUS
-        ) {
+        if (!isOptionalLoadingEquipmentType(action.equipmentType)) {
             return;
         }
-        let propsToClean;
-        switch (action.equipmentType) {
-            case SpreadsheetEquipmentType.GENERATOR:
-                propsToClean = {
-                    regulationType: undefined,
-                    regulatingTerminalVlName: undefined,
-                    regulatingTerminalConnectableId: undefined,
-                    regulatingTerminalConnectableType: undefined,
-                    regulatingTerminalVlId: undefined,
-                };
-                break;
-            case SpreadsheetEquipmentType.LINE:
-            case SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER:
-            case SpreadsheetEquipmentType.BRANCH:
-                propsToClean = {
-                    operationalLimitsGroup1: undefined,
-                    operationalLimitsGroup1Names: undefined,
-                    operationalLimitsGroup2: undefined,
-                    operationalLimitsGroup2Names: undefined,
-                };
-                break;
-            case SpreadsheetEquipmentType.BUS:
-                propsToClean = {
-                    synchronousComponentNum: undefined,
-                    connectedComponentNum: undefined,
-                };
-        }
+        // clear the fields of the optional data which is not loaded anymore
+        const missingFields = getMissingOptionalFields(
+            action.equipmentType,
+            state.spreadsheetOptionalLoadingParameters[action.equipmentType]
+        );
+        const propsToClean = Object.fromEntries([...missingFields.keys()].map((field) => [field, undefined]));
         state.spreadsheetNetwork.nodesIds.forEach((nodeId: UUID) => {
+            // nodes whose equipments are not loaded yet have nothing to clean
+            if (!state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId]) {
+                return;
+            }
             state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId] = Object.values(
                 state.spreadsheetNetwork.equipments[action.equipmentType].equipmentsByNodeId[nodeId]
             ).reduce(
@@ -1532,6 +1526,7 @@ export const reducer = createReducer(initialState, (builder) => {
     });
 
     builder.addCase(TABLE_SORT, (state, action: TableSortAction) => {
+        state.tableSort[action.table] ??= {}; //  init on the fly
         state.tableSort[action.table][action.tab] = action.sort;
     });
 
@@ -1570,7 +1565,9 @@ export const reducer = createReducer(initialState, (builder) => {
         }
         // remove sort and filter for the removed column
         if (tableDefinition && tableSort[tableDefinition.name]) {
-            tableSort[tableDefinition.name] = tableSort[tableDefinition.name].filter((sort) => sort.colId !== value);
+            tableSort[tableDefinition.name] = tableSort[tableDefinition.name].filter(
+                (sort: { colId: string }) => sort.colId !== value
+            );
         }
         if (tableDefinition && tableFilter?.[tableDefinition.uuid]) {
             tableFilter[tableDefinition.uuid] = tableFilter[tableDefinition.uuid].filter(
@@ -1629,6 +1626,12 @@ export const reducer = createReducer(initialState, (builder) => {
 
     builder.addCase(UPDATE_NODE_ALIASES, (state, action: UpdateNodeAliasesAction) => {
         state.nodeAliases = action.nodeAliases;
+    });
+    builder.addCase(SET_NODE_ACTIVITIES, (state, action: SetNodeActivitiesAction) => {
+        state.nodeActivities = action.nodeActivities;
+    });
+    builder.addCase(UPDATE_ALIASED_NODES_VALIDITY, (state, action: UpdateAliasedNodesValidityAction) => {
+        state.aliasedNodesValidity = action.aliasedNodesValidity;
     });
     builder.addCase(UPDATE_COLUMN_FILTERS, (state, action: UpdateColumnFiltersAction) => {
         const { filterType, filterSubType, filters } = action;
@@ -1770,8 +1773,12 @@ function synchCurrentTreeNode(state: Draft<AppState>, nextCurrentNodeUuid?: UUID
          * we need to sync the current tree node uuid to localStorage
          * to avoid having deleted node selected in other tabs for example.
          */
-        if (state.syncEnabled && state.studyUuid) {
-            saveStudyNavigationSync(state.studyUuid, { treeNodeUuid: nextCurrentNode.id });
+        if (state.studyUuid) {
+            saveLastTreeNodeUuid(state.studyUuid, nextCurrentNode.id);
+
+            if (state.syncEnabled) {
+                saveStudyNavigationSync(state.studyUuid, { treeNodeUuid: nextCurrentNode.id });
+            }
         }
     }
 }

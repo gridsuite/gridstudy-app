@@ -5,8 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useSelector } from 'react-redux';
-import type { AppState } from '../../../../../redux/reducer.type';
+import { useSpreadsheetOptionalLoadingParameters } from '../../../hooks/use-spreadsheet-optional-loading-parameters';
 import { SpreadsheetEquipmentType } from '../../../types/spreadsheet.type';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -34,30 +33,37 @@ const initialOptionalLoadingParameters: Record<SpreadsheetEquipmentType, boolean
 };
 
 export function useOptionalLoadingParametersForEquipments() {
-    const remoteBranchOlg = useSelector(
-        (state: AppState) =>
-            state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.BRANCH].operationalLimitsGroups
-    );
-    const remoteLineOlg = useSelector(
-        (state: AppState) =>
-            state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.LINE].operationalLimitsGroups
-    );
-    const remoteTwtOlg = useSelector(
-        (state: AppState) =>
-            state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]
-                .operationalLimitsGroups
-    );
-    const remoteGeneratorRegTerm = useSelector(
-        (state: AppState) =>
-            state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.GENERATOR].regulatingTerminal
-    );
-    const remoteBusNetworkComponents = useSelector(
-        (state: AppState) => state.spreadsheetOptionalLoadingParameters[SpreadsheetEquipmentType.BUS].networkComponents
-    );
+    const {
+        remoteBranchOlg,
+        remoteBranchBus,
+        remoteLineOlg,
+        remoteLineBus,
+        remoteTwtOlg,
+        remoteTwtBus,
+        remoteGeneratorRegTerm,
+        remoteGeneratorBus,
+        remoteBatteryRegTerm,
+        remoteBatteryBus,
+        remoteLoadBus,
+        remoteShuntBus,
+        remoteSvcBus,
+        remoteBusbarSectionBus,
+        remoteBusNetworkComponents,
+    } = useSpreadsheetOptionalLoadingParameters();
     const [branchOlg, setBranchOlg] = useState<boolean>(remoteBranchOlg);
+    const [branchBus, setBranchBus] = useState<boolean>(remoteBranchBus);
     const [lineOlg, setLineOlg] = useState<boolean>(remoteLineOlg);
+    const [lineBus, setLineBus] = useState<boolean>(remoteLineBus);
     const [twtOlg, setTwtOlg] = useState<boolean>(remoteTwtOlg);
+    const [twtBus, setTwtBus] = useState<boolean>(remoteTwtBus);
     const [generatorRegTerm, setGeneratorRegTerm] = useState<boolean>(remoteGeneratorRegTerm);
+    const [generatorBus, setGeneratorBus] = useState<boolean>(remoteGeneratorBus);
+    const [batteryRegTerm, setBatteryRegTerm] = useState<boolean>(remoteBatteryRegTerm);
+    const [batteryBus, setBatteryBus] = useState<boolean>(remoteBatteryBus);
+    const [loadBus, setLoadBus] = useState<boolean>(remoteLoadBus);
+    const [shuntBus, setShuntBus] = useState<boolean>(remoteShuntBus);
+    const [svcBus, setSvcBus] = useState<boolean>(remoteSvcBus);
+    const [busbarSectionBus, setBusbarSectionBus] = useState<boolean>(remoteBusbarSectionBus);
     const [busNetworkComponents, setBusNetworkComponents] = useState<boolean>(remoteBusNetworkComponents);
 
     const [loadOptional, setLoadOptional] = useState<OptionalLoadingParameters>(initialOptionalLoadingParameters);
@@ -76,67 +82,75 @@ export function useOptionalLoadingParametersForEquipments() {
     }, []);
 
     useEffect(() => {
-        if (remoteBranchOlg !== branchOlg && remoteBranchOlg) {
-            setLoadOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.BRANCH]: true };
-            });
-        } else if (remoteBranchOlg !== branchOlg && !remoteBranchOlg) {
-            setCleanOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.BRANCH]: true };
-            });
-        }
-        if (remoteLineOlg !== lineOlg && remoteLineOlg) {
-            setLoadOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.LINE]: true };
-            });
-        } else if (remoteLineOlg !== lineOlg && !remoteLineOlg) {
-            setCleanOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.LINE]: true };
-            });
-        }
-        if (remoteTwtOlg !== twtOlg && remoteTwtOlg) {
-            setLoadOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: true };
-            });
-        } else if (remoteTwtOlg !== twtOlg && !remoteTwtOlg) {
-            setCleanOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER]: true };
-            });
-        }
-        if (remoteGeneratorRegTerm !== generatorRegTerm && remoteGeneratorRegTerm) {
-            setLoadOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.GENERATOR]: true };
-            });
-        } else if (remoteGeneratorRegTerm !== generatorRegTerm && !remoteGeneratorRegTerm) {
-            setCleanOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.GENERATOR]: true };
-            });
-        }
-        if (remoteBusNetworkComponents !== busNetworkComponents && remoteBusNetworkComponents) {
-            setLoadOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.BUS]: true };
-            });
-        } else if (remoteBusNetworkComponents !== busNetworkComponents && !remoteBusNetworkComponents) {
-            setCleanOptional((prevState) => {
-                return { ...prevState, [SpreadsheetEquipmentType.BUS]: true };
-            });
-        }
+        const updateOptional = (type: SpreadsheetEquipmentType, previous: boolean, current: boolean) => {
+            if (previous === current) {
+                return;
+            }
+            const setOptional = current ? setLoadOptional : setCleanOptional;
+            setOptional((prevState) => ({ ...prevState, [type]: true }));
+        };
+
+        updateOptional(SpreadsheetEquipmentType.BRANCH, branchOlg, remoteBranchOlg);
+        updateOptional(SpreadsheetEquipmentType.BRANCH, branchBus, remoteBranchBus);
+        updateOptional(SpreadsheetEquipmentType.LINE, lineOlg, remoteLineOlg);
+        updateOptional(SpreadsheetEquipmentType.LINE, lineBus, remoteLineBus);
+        updateOptional(SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER, twtOlg, remoteTwtOlg);
+        updateOptional(SpreadsheetEquipmentType.TWO_WINDINGS_TRANSFORMER, twtBus, remoteTwtBus);
+        updateOptional(SpreadsheetEquipmentType.GENERATOR, generatorRegTerm, remoteGeneratorRegTerm);
+        updateOptional(SpreadsheetEquipmentType.GENERATOR, generatorBus, remoteGeneratorBus);
+        updateOptional(SpreadsheetEquipmentType.BATTERY, batteryRegTerm, remoteBatteryRegTerm);
+        updateOptional(SpreadsheetEquipmentType.BATTERY, batteryBus, remoteBatteryBus);
+        updateOptional(SpreadsheetEquipmentType.LOAD, loadBus, remoteLoadBus);
+        updateOptional(SpreadsheetEquipmentType.SHUNT_COMPENSATOR, shuntBus, remoteShuntBus);
+        updateOptional(SpreadsheetEquipmentType.STATIC_VAR_COMPENSATOR, svcBus, remoteSvcBus);
+        updateOptional(SpreadsheetEquipmentType.BUSBAR_SECTION, busbarSectionBus, remoteBusbarSectionBus);
+        updateOptional(SpreadsheetEquipmentType.BUS, busNetworkComponents, remoteBusNetworkComponents);
         setBranchOlg(remoteBranchOlg);
+        setBranchBus(remoteBranchBus);
         setLineOlg(remoteLineOlg);
+        setLineBus(remoteLineBus);
         setTwtOlg(remoteTwtOlg);
+        setTwtBus(remoteTwtBus);
         setGeneratorRegTerm(remoteGeneratorRegTerm);
+        setGeneratorBus(remoteGeneratorBus);
+        setBatteryRegTerm(remoteBatteryRegTerm);
+        setBatteryBus(remoteBatteryBus);
+        setLoadBus(remoteLoadBus);
+        setShuntBus(remoteShuntBus);
+        setSvcBus(remoteSvcBus);
+        setBusbarSectionBus(remoteBusbarSectionBus);
         setBusNetworkComponents(remoteBusNetworkComponents);
     }, [
+        batteryRegTerm,
+        batteryBus,
         branchOlg,
+        branchBus,
         busNetworkComponents,
+        busbarSectionBus,
         generatorRegTerm,
+        generatorBus,
         lineOlg,
+        lineBus,
+        loadBus,
+        remoteBatteryRegTerm,
+        remoteBatteryBus,
         remoteBranchOlg,
+        remoteBranchBus,
         remoteBusNetworkComponents,
+        remoteBusbarSectionBus,
         remoteGeneratorRegTerm,
+        remoteGeneratorBus,
         remoteLineOlg,
+        remoteLineBus,
+        remoteLoadBus,
+        remoteShuntBus,
+        remoteSvcBus,
         remoteTwtOlg,
+        remoteTwtBus,
+        shuntBus,
+        svcBus,
         twtOlg,
+        twtBus,
     ]);
 
     return {

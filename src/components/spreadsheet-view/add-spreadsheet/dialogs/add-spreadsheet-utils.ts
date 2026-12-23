@@ -15,21 +15,27 @@ import {
     SpreadsheetTabDefinition,
 } from '../../types/spreadsheet.type';
 import { Dispatch } from 'redux';
-import { snackWithFallback, UseStateBooleanReturn } from '@gridsuite/commons-ui';
+import {
+    FilterConfig,
+    GlobalFilter,
+    snackWithFallback,
+    SortConfig,
+    SortWay,
+    TableSortConfig,
+    TableType,
+    UseStateBooleanReturn,
+} from '@gridsuite/commons-ui';
 import {
     addSortForNewSpreadsheet,
     initOrUpdateGlobalFilters,
-    setAddedSpreadsheetTab,
+    setActiveSpreadsheetTab,
     updateColumnFiltersAction,
     updateTableDefinition,
 } from 'redux/actions';
-import { FilterConfig, SortConfig, SortWay, TableType } from 'types/custom-aggrid-types';
 import { getSpreadsheetModel } from 'services/study-config';
 import { v4 as uuid4 } from 'uuid';
 import { COLUMN_DEPENDENCIES } from '../../columns/column-creation-form';
-import { TableSortConfig } from '../../../../types/custom-aggrid-types';
 import { addSpreadsheetConfigToCollection } from 'services/study/study-config';
-import { GlobalFilter } from '../../../results/common/global-filter/types/global-filter.type';
 import { ResetNodeAliasCallback } from '../../hooks/use-node-aliases';
 
 const createNewTableDefinition = (
@@ -45,7 +51,6 @@ const createNewTableDefinition = (
     columns: columns.map((col) => ({
         ...col,
         visible: true,
-        locked: false,
     })),
 });
 
@@ -58,6 +63,7 @@ export const mapColDefToDto = (colDef: ColumnDefinition, colFilter?: FilterConfi
     precision: colDef.precision,
     formula: colDef.formula,
     dependencies: colDef.dependencies?.length ? JSON.stringify(colDef.dependencies) : undefined,
+    locked: colDef.locked,
     columnFilterInfos: colFilter
         ? {
               filterDataType: colFilter.dataType,
@@ -83,6 +89,7 @@ export const mapColumnsDto = (columns: ColumnDefinitionDto[]) => {
             filterValue: column.columnFilterInfos?.filterValue,
         },
         visible: column.visible,
+        locked: column.locked,
         [COLUMN_DEPENDENCIES]: column.dependencies?.length ? JSON.parse(column.dependencies) : undefined,
     }));
 };
@@ -138,8 +145,6 @@ const handleSuccess = (
             newTableDefinition.columns = model.columns.map((col: ColumnDefinitionDto) => ({
                 ...col,
                 dependencies: col?.dependencies?.length ? JSON.parse(col.dependencies) : undefined,
-                visible: col.visible,
-                locked: false,
             }));
             const columnsFilters = extractColumnsFilters(model.columns);
             const formattedGlobalFilters = model.globalFilters ?? [];
@@ -202,7 +207,7 @@ export const addNewSpreadsheet = ({
 
     addSpreadsheetConfigToCollection(studyUuid, spreadsheetsCollectionUuid, spreadsheetConfig)
         .then((uuid: UUID) => {
-            dispatch(setAddedSpreadsheetTab(uuid));
+            dispatch(setActiveSpreadsheetTab(uuid));
             handleSuccess(uuid, newTableDefinition, dispatch, snackError, open, nodeAliases, resetNodeAliases);
         })
         .catch((error) => {

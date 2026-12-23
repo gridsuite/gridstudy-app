@@ -8,19 +8,25 @@
 import { useCallback, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import { useIntl } from 'react-intl';
-import { useIsAnyNodeBuilding } from '../../utils/is-any-node-building-hook';
 import { useSelector } from 'react-redux';
-import ChildMenuItem from './create-child-menu-item';
 import { CustomDialog } from '../../utils/custom-dialog';
-import { CustomNestedMenuItem, PARAM_DEVELOPER_MODE, BuildStatus } from '@gridsuite/commons-ui';
+import { ChildMenuItem, CustomNestedMenuItem, PARAM_DEVELOPER_MODE } from '@gridsuite/commons-ui';
 import { type AppState, type NodeSelectionForCopy } from 'redux/reducer.type';
 import type { UUID } from 'node:crypto';
 import NetworkModificationTreeModel from '../network-modification-tree-model';
 import { CopyType } from 'components/network-modification.type';
-import { CurrentTreeNode, isSecurityModificationNode, NetworkModificationNodeType, NodeType } from '../tree-node.type';
+import {
+    CurrentTreeNode,
+    isSecurityModificationNode,
+    ModificationNode,
+    NetworkModificationNodeType,
+    NodeType,
+} from '../tree-node.type';
 import { NodeInsertModes } from 'types/notification-types';
-import { Divider } from '@mui/material';
+import { Alert, Divider } from '@mui/material';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
+import { useIsBuildBlocked, useIsEditBlocked } from 'components/node-activity/hooks/use-node-activity';
+import { isStatusBuilt } from '../util/model-functions';
 
 type SubMenuItem = {
     onRoot: boolean;
@@ -54,6 +60,8 @@ interface CreateNodeMenuProps {
     handleSecuritySequenceCreation: (element: CurrentTreeNode) => void;
     handleNodeRemoval: (activeNode: CurrentTreeNode) => void;
     handleClose: () => void;
+    handleUnshareAllReferencesInStudy: () => void;
+    handleUnshareAllReferencesInNode: (node: CurrentTreeNode) => void;
     handleBuildNode: (element: CurrentTreeNode) => void;
     handleUnbuildNode: (element: CurrentTreeNode) => void;
     handleExportCaseOnNode: (node: CurrentTreeNode) => void;
@@ -75,6 +83,8 @@ interface CreateNodeMenuProps {
 
 const NodeActions = {
     REMOVE_NODE: 'REMOVE_NODE',
+    UNSHARE_STUDY: 'UNSHARE_STUDY',
+    UNSHARE_NODE: 'UNSHARE_NODE',
     REMOVE_SUBTREE: 'REMOVE_SUBTREE',
     NO_ACTION: 'NO_ACTION',
 };
@@ -118,6 +128,8 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     handleSecuritySequenceCreation,
     handleNodeRemoval,
     handleExportCaseOnNode,
+    handleUnshareAllReferencesInStudy,
+    handleUnshareAllReferencesInNode,
     handleExportNodeInfos,
     activeNode,
     nodeSelectionForCopy,
@@ -133,12 +145,28 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     disableRestoreNodes,
 }) => {
     const intl = useIntl();
-    const isAnyNodeBuilding = useIsAnyNodeBuilding();
+    const isActiveNodeEditBlocked = useIsEditBlocked(activeNode?.id);
+    const isClipboardSourceEditBlocked = useIsEditBlocked(nodeSelectionForCopy?.nodeId);
+    const isActiveNodeBuildBlocked = useIsBuildBlocked(activeNode?.id, activeNode?.data);
     const mapDataLoading = useSelector((state: AppState) => state.mapDataLoading);
     const treeModel = useSelector((state: AppState) => state.networkModificationTreeModel);
     const [isDeveloperMode] = useParameterState(PARAM_DEVELOPER_MODE);
 
     const [nodeAction, setNodeAction] = useState(NodeActions.NO_ACTION);
+
+    function hasModificationReferences(): boolean {
+        if (!treeModel?.treeNodes) {
+            return false;
+        }
+        return treeModel.treeNodes.some((node) => {
+            // only modification nodes may contain references
+            if (node.type === NodeType.NETWORK_MODIFICATION) {
+                const modificationNode = node as ModificationNode;
+                return modificationNode.data?.hasReferencedModifications === true;
+            }
+            return false;
+        });
+    }
 
     function buildNode() {
         handleBuildNode(activeNode);
@@ -197,6 +225,18 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         handleClose();
     }
 
+    function unshareAllReferencesInStudy() {
+        setNodeAction(NodeActions.UNSHARE_STUDY);
+    }
+
+    function unshareAllReferencesInNode() {
+        setNodeAction(NodeActions.UNSHARE_NODE);
+    }
+
+    const activeNodeHasReferencedModifications =
+        activeNode?.type === NodeType.NETWORK_MODIFICATION &&
+        (activeNode as ModificationNode).data?.hasReferencedModifications === true;
+
     function exportNodeInfos() {
         handleExportNodeInfos(activeNode);
         handleClose();
@@ -231,22 +271,20 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         setNodeAction(NodeActions.REMOVE_SUBTREE);
     }
 
-    function isNodePastingAllowed() {
-        return (
-            !mapDataLoading &&
-            ((nodeSelectionForCopy.nodeId !== activeNode.id && nodeSelectionForCopy.copyType === CopyType.NODE_CUT) ||
-                nodeSelectionForCopy.copyType === CopyType.NODE_COPY)
-        );
+    function isNodePastingDisabled() {
+        const hasNodeToPaste =
+            (nodeSelectionForCopy.nodeId !== activeNode.id && nodeSelectionForCopy.copyType === CopyType.NODE_CUT) ||
+            nodeSelectionForCopy.copyType === CopyType.NODE_COPY;
+        return mapDataLoading || !hasNodeToPaste;
     }
 
-    function isSubtreePastingAllowed() {
-        return (
-            !mapDataLoading &&
-            ((nodeSelectionForCopy.nodeId !== activeNode.id &&
+    function isSubtreePastingDisabled() {
+        const hasSubtreeToPaste =
+            (nodeSelectionForCopy.nodeId !== activeNode.id &&
                 !nodeSelectionForCopy.allChildren?.map((child) => child.id)?.includes(activeNode.id) &&
                 nodeSelectionForCopy.copyType === CopyType.SUBTREE_CUT) ||
-                nodeSelectionForCopy.copyType === CopyType.SUBTREE_COPY)
-        );
+            nodeSelectionForCopy.copyType === CopyType.SUBTREE_COPY;
+        return mapDataLoading || !hasSubtreeToPaste;
     }
 
     function isSubtreeContentPasteable(): boolean {
@@ -255,31 +293,22 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         }
 
         const allChildren = nodeSelectionForCopy.allChildren;
-
         const areAllOfType = (type: NetworkModificationNodeType) =>
             allChildren?.every((child) => child.nodeType === type) && nodeSelectionForCopy.nodeType === type;
 
         const isAllSecurity = areAllOfType(NetworkModificationNodeType.SECURITY);
-        const isAllConstruction = areAllOfType(NetworkModificationNodeType.CONSTRUCTION);
-        const isMixed = !isAllSecurity && !isAllConstruction;
-
         const isActiveNodeRoot = activeNode.type === NodeType.ROOT;
         const isActiveNodeConstruction = !isSecurityModificationNode(activeNode);
 
+        // Rule 1: SECURITY subtree can be inserted on new branch from any node type
         if (isAllSecurity) {
-            // Rule 1: SECURITY subtree can be inserted on new branch from any node type
             return true;
         }
-
-        if (isAllConstruction || isMixed) {
-            // Rule 2: CONSTRUCTION or mixed subtree can only be inserted on new branch from ROOT or CONSTRUCTION node
-            return isActiveNodeRoot || isActiveNodeConstruction;
-        }
-
-        return false;
+        // Rule 2: CONSTRUCTION or mixed subtree can only be inserted on new branch from ROOT or CONSTRUCTION node
+        return isActiveNodeRoot || isActiveNodeConstruction;
     }
 
-    function isNodeInsertionForbidden(insertMode?: NodeInsertModes): boolean {
+    function isInsertionDisabledByNodeType(insertMode?: NodeInsertModes): boolean {
         const nodeType = nodeSelectionForCopy.nodeType;
         // Rule 1 : CONSTRUCTION cannot be inserted into SECURITY
         const isConstructionInsertionForbidden =
@@ -294,16 +323,16 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         return isConstructionInsertionForbidden || isSecurityInsertionForbidden;
     }
 
-    function isNodeRemovingAllowed() {
-        return !isAnyNodeBuilding && !mapDataLoading;
+    function isNodeRemovalDisabled() {
+        return isActiveNodeEditBlocked || mapDataLoading;
     }
 
-    function isNodeUnbuildingAllowed() {
-        return !isAnyNodeBuilding && !mapDataLoading && activeNode?.data?.globalBuildStatus?.startsWith('BUILT');
+    function isNodeUnbuildDisabled() {
+        return isActiveNodeBuildBlocked || mapDataLoading || !isStatusBuilt(activeNode?.data?.globalBuildStatus);
     }
 
-    function isNodeRestorationAllowed() {
-        return !isAnyNodeBuilding && !disableRestoreNodes;
+    function isNodeRestorationDisabled() {
+        return disableRestoreNodes || isActiveNodeEditBlocked;
     }
 
     function isNodeAlreadySelectedForCut() {
@@ -315,12 +344,39 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             nodeSelectionForCopy?.nodeId === activeNode.id && nodeSelectionForCopy?.copyType === CopyType.SUBTREE_CUT
         );
     }
+    function isCutDisabled(isAlreadySelectedForCut: boolean) {
+        // cancelling a cut only clears the clipboard, so it stays available while the node is busy
+        return !isAlreadySelectedForCut && isActiveNodeEditBlocked;
+    }
+
+    function isInsertionDisabledByActivity(insertMode: NodeInsertModes) {
+        // a new branch only appends a child : it leaves the active node and its subtree untouched
+        return insertMode !== NodeInsertModes.NewBranch && isActiveNodeEditBlocked;
+    }
+
+    function isNodePasteDisabled(insertMode: NodeInsertModes) {
+        return (
+            isNodePastingDisabled() ||
+            isInsertionDisabledByNodeType(insertMode) ||
+            isInsertionDisabledByActivity(insertMode) ||
+            // a cut moves the source node, so it has to be free too
+            (nodeSelectionForCopy?.copyType === CopyType.NODE_CUT && isClipboardSourceEditBlocked)
+        );
+    }
+
+    function isSubtreePasteDisabled() {
+        return (
+            isSubtreePastingDisabled() ||
+            !isSubtreeContentPasteable() ||
+            (nodeSelectionForCopy?.copyType === CopyType.SUBTREE_CUT && isClipboardSourceEditBlocked)
+        );
+    }
+
     function isNodeHasChildren(node: CurrentTreeNode, treeModel: NetworkModificationTreeModel | null): boolean {
         return treeModel?.treeNodes.some((item) => item.parentId === node.id) ?? false;
     }
-    function isSubtreeRemovingAllowed() {
-        // check if the subtree has children
-        return !isAnyNodeBuilding && !mapDataLoading && isNodeHasChildren(activeNode, treeModel);
+    function isSubtreeRemovalDisabled() {
+        return isActiveNodeEditBlocked || mapDataLoading || !isNodeHasChildren(activeNode, treeModel);
     }
 
     const SUBTREE_SUBMENU_ITEMS: Record<string, SubMenuItem> = {
@@ -328,7 +384,7 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             onRoot: false,
             action: () => copySubtree(),
             id: 'copyNetworkModificationSubtree',
-            disabled: isAnyNodeBuilding || !isNodeHasChildren(activeNode, treeModel),
+            disabled: !isNodeHasChildren(activeNode, treeModel),
         },
         CUT_SUBTREE: {
             onRoot: false,
@@ -336,20 +392,20 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             id: isSubtreeAlreadySelectedForCut()
                 ? 'cancelCutNetworkModificationSubtree'
                 : 'cutNetworkModificationSubtree',
-            disabled: isAnyNodeBuilding || !isNodeHasChildren(activeNode, treeModel),
+            disabled: isCutDisabled(isSubtreeAlreadySelectedForCut()) || !isNodeHasChildren(activeNode, treeModel),
         },
         PASTE_SUBTREE: {
             onRoot: true,
             action: () => pasteSubtree(),
             id: 'pasteNetworkModificationSubtree',
-            disabled: !isSubtreePastingAllowed() || !isSubtreeContentPasteable(),
+            disabled: isSubtreePasteDisabled(),
             withDivider: activeNode?.type !== NodeType.ROOT,
         },
         REMOVE_SUBTREE: {
             onRoot: false,
             action: () => removeSubtree(),
             id: 'removeNetworkModificationSubtree',
-            disabled: !isSubtreeRemovingAllowed(),
+            disabled: isSubtreeRemovalDisabled(),
         },
     };
 
@@ -358,15 +414,13 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             onRoot: false,
             action: () => buildNode(),
             id: 'buildNode',
-            disabled:
-                activeNode?.data?.globalBuildStatus?.startsWith('BUILT') ||
-                activeNode?.data?.globalBuildStatus === BuildStatus.BUILDING,
+            disabled: isStatusBuilt(activeNode?.data?.globalBuildStatus) || isActiveNodeBuildBlocked,
         },
         UNBUILD_NODE: {
             onRoot: false,
             action: () => unbuildNode(),
             id: 'unbuildNode',
-            disabled: !isNodeUnbuildingAllowed(),
+            disabled: isNodeUnbuildDisabled(),
             withDivider: true,
         },
         RENAME_NODE: {
@@ -385,29 +439,30 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             action: () =>
                 isNodeAlreadySelectedForCut() ? cancelCutNetworkModificationNode() : cutNetworkModificationNode(),
             id: isNodeAlreadySelectedForCut() ? 'cancelCutNetworkModificationNode' : 'cutNetworkModificationNode',
+            disabled: isCutDisabled(isNodeAlreadySelectedForCut()),
         },
         PASTE_MODIFICATION_NODE: {
             onRoot: true,
             id: 'pasteNetworkModificationNode',
-            disabled: !isNodePastingAllowed() || isNodeInsertionForbidden(),
+            disabled: isNodePastingDisabled() || isInsertionDisabledByNodeType(),
             subMenuItems: {
                 PASTE_NEW_BRANCH: {
                     onRoot: true,
                     action: () => pasteNetworkModificationNode(NodeInsertModes.NewBranch),
                     id: 'insertNodeInNewBranch',
-                    disabled: !isNodePastingAllowed() || isNodeInsertionForbidden(NodeInsertModes.NewBranch),
+                    disabled: isNodePasteDisabled(NodeInsertModes.NewBranch),
                 },
                 PASTE_BEFORE: {
                     onRoot: false,
                     action: () => pasteNetworkModificationNode(NodeInsertModes.Before),
                     id: 'insertNodeAbove',
-                    disabled: !isNodePastingAllowed() || isNodeInsertionForbidden(NodeInsertModes.Before),
+                    disabled: isNodePasteDisabled(NodeInsertModes.Before),
                 },
                 PASTE_AFTER: {
                     onRoot: true,
                     action: () => pasteNetworkModificationNode(NodeInsertModes.After),
                     id: 'insertNodeBelow',
-                    disabled: !isNodePastingAllowed() || isNodeInsertionForbidden(NodeInsertModes.After),
+                    disabled: isNodePasteDisabled(NodeInsertModes.After),
                 },
             },
         },
@@ -415,7 +470,7 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             onRoot: false,
             action: () => removeNode(),
             id: 'removeNode',
-            disabled: !isNodeRemovingAllowed(),
+            disabled: isNodeRemovalDisabled(),
             sectionEnd: true,
             withDivider: isSecurityModificationNode(activeNode),
         },
@@ -424,7 +479,7 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             hidden: isSecurityModificationNode(activeNode),
             action: () => restoreNodes(),
             id: 'restoreNodes',
-            disabled: !isNodeRestorationAllowed(),
+            disabled: isNodeRestorationDisabled(),
             withDivider: !isSecurityModificationNode(activeNode),
         },
 
@@ -441,18 +496,21 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
                             NetworkModificationNodeType.CONSTRUCTION
                         ),
                     id: 'insertNodeInNewBranch',
+                    disabled: isInsertionDisabledByActivity(NodeInsertModes.NewBranch),
                 },
                 INSERT_NODE_BEFORE: {
                     onRoot: false,
                     action: () =>
                         createNetworkModificationNode(NodeInsertModes.Before, NetworkModificationNodeType.CONSTRUCTION),
                     id: 'insertNodeAbove',
+                    disabled: isInsertionDisabledByActivity(NodeInsertModes.Before),
                 },
                 INSERT_NODE_AFTER: {
                     onRoot: true,
                     action: () =>
                         createNetworkModificationNode(NodeInsertModes.After, NetworkModificationNodeType.CONSTRUCTION),
                     id: 'insertNodeBelow',
+                    disabled: isInsertionDisabledByActivity(NodeInsertModes.After),
                 },
             },
         },
@@ -465,17 +523,21 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
                     action: () =>
                         createNetworkModificationNode(NodeInsertModes.NewBranch, NetworkModificationNodeType.SECURITY),
                     id: 'insertNodeInNewBranch',
+                    disabled: isInsertionDisabledByActivity(NodeInsertModes.NewBranch),
                 },
                 INSERT_NODE_BEFORE: {
                     onRoot: false,
-                    disabled: !isSecurityModificationNode(activeNode),
+                    disabled:
+                        !isSecurityModificationNode(activeNode) ||
+                        isInsertionDisabledByActivity(NodeInsertModes.Before),
                     action: () =>
                         createNetworkModificationNode(NodeInsertModes.Before, NetworkModificationNodeType.SECURITY),
                     id: 'insertNodeAbove',
                 },
                 INSERT_NODE_AFTER: {
                     onRoot: true,
-                    disabled: !isSecurityModificationNode(activeNode),
+                    disabled:
+                        !isSecurityModificationNode(activeNode) || isInsertionDisabledByActivity(NodeInsertModes.After),
                     action: () =>
                         createNetworkModificationNode(NodeInsertModes.After, NetworkModificationNodeType.SECURITY),
                     id: 'insertNodeBelow',
@@ -503,11 +565,25 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             hidden: !isDeveloperMode,
             withDivider: true,
         },
+        UNSHARE_NODE: {
+            onRoot: false,
+            action: () => unshareAllReferencesInNode(),
+            id: 'unshareReferencesInNode',
+            disabled: isActiveNodeEditBlocked,
+            hidden: !activeNodeHasReferencedModifications,
+        },
+        UNSHARE: {
+            onRoot: true,
+            action: () => unshareAllReferencesInStudy(),
+            id: 'unshareReferencesInStudy',
+            disabled: activeNode?.type !== NodeType.ROOT || !hasModificationReferences(),
+            hidden: activeNode?.type !== NodeType.ROOT,
+        },
         EXPORT_NETWORK_ON_NODE: {
             onRoot: true,
             action: () => exportCaseOnNode(),
             id: 'exportCaseOnNode',
-            disabled: activeNode?.type !== NodeType.ROOT && !activeNode?.data?.globalBuildStatus?.startsWith('BUILT'),
+            disabled: activeNode?.type !== NodeType.ROOT && !isStatusBuilt(activeNode?.data?.globalBuildStatus),
         },
     };
 
@@ -538,15 +614,53 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
         [intl, activeNode?.type]
     );
 
+    const ACTION_TO_CONFIRMATION_MESSAGE: Record<string, string> = {
+        [NodeActions.REMOVE_SUBTREE]: 'deleteSubTreeConfirmation',
+        [NodeActions.UNSHARE_STUDY]: 'unshareStudyConfirmation',
+        [NodeActions.UNSHARE_NODE]: 'unshareNodeConfirmation',
+        [NodeActions.REMOVE_NODE]: 'deleteNodeConfirmation',
+        [NodeActions.NO_ACTION]: 'deleteNodeConfirmation',
+    };
+
+    const VALIDATE_BUTTON_LABEL: Record<string, string> = {
+        [NodeActions.UNSHARE_STUDY]: 'unshareReferencesInStudy',
+        [NodeActions.UNSHARE_NODE]: 'unshareReferencesInNode',
+    };
+
     const content = intl.formatMessage(
         {
-            id: nodeAction === NodeActions.REMOVE_SUBTREE ? 'deleteSubTreeConfirmation' : 'deleteNodeConfirmation',
+            id: ACTION_TO_CONFIRMATION_MESSAGE[nodeAction] ?? 'deleteNodeConfirmation',
         },
         {
             nodeName: activeNode?.data?.label,
             nodesNumber: getNodesFromSubTree(treeModel, activeNode.id),
         }
     );
+
+    function deletionContainsSharedModifications(): boolean {
+        if (nodeAction !== NodeActions.REMOVE_NODE && nodeAction !== NodeActions.REMOVE_SUBTREE) {
+            return false;
+        }
+        // activeNode is captured when the menu opens, so read the up-to-date node from the tree model
+        const currentNode = treeModel?.treeNodes.find((node) => node.id === activeNode.id) ?? activeNode;
+        const nodes: CurrentTreeNode[] = [currentNode];
+        if (nodeAction === NodeActions.REMOVE_SUBTREE && treeModel) {
+            getNodeChildren(treeModel, [activeNode.id], nodes);
+        }
+
+        return nodes.some(
+            (node) =>
+                node.type === NodeType.NETWORK_MODIFICATION &&
+                (node as ModificationNode).data?.hasReferencedModifications === true
+        );
+    }
+
+    const renderWarning = deletionContainsSharedModifications() && (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+            {intl.formatMessage({ id: 'deleteSharedModificationsWarning' })}
+        </Alert>
+    );
+
     const handleOnClose = useCallback(() => {
         setNodeAction(NodeActions.NO_ACTION);
         handleClose();
@@ -555,11 +669,23 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
     const handleOnValidate = useCallback(() => {
         if (nodeAction === NodeActions.REMOVE_NODE) {
             handleNodeRemoval(activeNode);
+        } else if (nodeAction === NodeActions.UNSHARE_STUDY) {
+            handleUnshareAllReferencesInStudy();
+        } else if (nodeAction === NodeActions.UNSHARE_NODE) {
+            handleUnshareAllReferencesInNode(activeNode);
         } else {
             handleRemovalSubtree(activeNode);
         }
         handleOnClose();
-    }, [handleOnClose, handleNodeRemoval, handleRemovalSubtree, activeNode, nodeAction]);
+    }, [
+        handleOnClose,
+        handleNodeRemoval,
+        handleRemovalSubtree,
+        handleUnshareAllReferencesInStudy,
+        handleUnshareAllReferencesInNode,
+        activeNode,
+        nodeAction,
+    ]);
 
     return (
         <>
@@ -577,9 +703,14 @@ const CreateNodeMenu: React.FC<CreateNodeMenuProps> = ({
             </Menu>
             {nodeAction !== NodeActions.NO_ACTION && (
                 <CustomDialog
-                    content={content}
+                    content={
+                        <>
+                            {content}
+                            {renderWarning}
+                        </>
+                    }
                     onValidate={handleOnValidate}
-                    validateButtonLabel="button.delete"
+                    validateButtonLabel={VALIDATE_BUTTON_LABEL[nodeAction] ?? 'button.delete'}
                     onClose={handleOnClose}
                 />
             )}

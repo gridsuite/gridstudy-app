@@ -19,17 +19,21 @@ import {
     getAllLimitsFormData,
     getConnectivityFormData,
     getLineCharacteristicsFormData,
+    LINE_TAB_FIELDS,
     LineCreationDto,
     lineCreationDtoToForm,
+    LineCreationDtoWithId,
     lineCreationEmptyFormData,
     LineCreationFormData,
     lineCreationFormSchema,
     lineCreationFormToDto,
+    LineDialogTab,
     LineForm,
     LineFormInfos,
     LineSegmentsFormData,
     snackWithFallback,
     useSnackMessage,
+    useTabs,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
 
@@ -44,14 +48,14 @@ import { useOpenShortWaitFetching } from 'components/dialogs/commons/handle-modi
 import { createLine } from '../../../../../services/study/network-modifications';
 import { formatCompleteCurrentLimit } from '../../../../utils/utils';
 import { isNodeBuilt } from 'components/graph/util/model-functions';
-import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import { fetchBusesOrBusbarSectionsForVoltageLevel } from '../../../../../services/study/network';
 import LineTypeSegmentDialog from '../../../line-types-catalog/line-type-segment-dialog';
 
 type LineCreationDialogProps = NetworkModificationDialogProps & {
-    editData?: LineCreationDto;
+    editData?: LineCreationDtoWithId;
     onCreateLine: typeof createLine;
     displayConnectivity?: boolean;
 };
@@ -76,6 +80,7 @@ const LineCreationDialog = ({
     onCreateLine = createLine,
     displayConnectivity = true,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: Readonly<LineCreationDialogProps>) => {
@@ -95,6 +100,13 @@ const LineCreationDialog = ({
     });
 
     const { reset, setValue, watch } = formMethods;
+
+    const { errors } = formMethods.formState;
+    const useTabsReturn = useTabs<LineDialogTab>({
+        defaultTab: displayConnectivity ? LineDialogTab.CONNECTIVITY_TAB : LineDialogTab.CHARACTERISTICS_TAB,
+        errors,
+        tabFields: LINE_TAB_FIELDS,
+    });
 
     const watchSegments = watch(FieldConstants.LINE_SEGMENTS) as LineSegmentsFormData;
 
@@ -237,6 +249,7 @@ const LineCreationDialog = ({
         <CustomFormProvider
             isNodeBuilt={isNodeBuilt(currentNode)}
             validationSchema={lineCreationFormSchema(displayConnectivity)}
+            isReadOnly={isReadOnly}
             {...formMethods}
         >
             <ModificationDialog
@@ -254,6 +267,7 @@ const LineCreationDialog = ({
                         },
                     },
                 }}
+                onValidationError={useTabsReturn.onError}
                 open={open}
                 isDataFetching={isUpdate && editDataFetchStatus === FetchStatus.RUNNING}
                 {...dialogProps}
@@ -263,6 +277,7 @@ const LineCreationDialog = ({
                     PositionDiagramPane={PositionDiagramPane}
                     fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}
                     withConnectivity={displayConnectivity}
+                    useTabsReturn={useTabsReturn}
                 />
                 <EquipmentSearchDialog
                     open={searchCopy.isDialogSearchOpen}

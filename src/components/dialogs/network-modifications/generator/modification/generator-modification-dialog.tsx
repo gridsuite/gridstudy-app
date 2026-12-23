@@ -24,6 +24,9 @@ import {
     generatorModificationDtoToForm,
     generatorModificationFormToDto,
     GeneratorModificationForm,
+    GENERATOR_TAB_FIELDS,
+    GeneratorDialogTab,
+    useTabs,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useOpenShortWaitFetching } from '../../../commons/handle-modification-form';
@@ -38,7 +41,7 @@ import { FetchStatus } from '../../../../../services/utils.type';
 import { isNodeBuilt } from '../../../../graph/util/model-functions';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
-import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from '../../../../graph/menus/network-modifications/network-modification.type';
 import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-with-dirty-tracking';
 import { WithModificationId } from '../../../../../services/network-modification-types';
 import { fetchVoltageLevelEquipments } from '../../../../../services/study/network-map';
@@ -56,6 +59,7 @@ export default function GeneratorModificationDialog({
     currentRootNetworkUuid,
     studyUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: Readonly<GeneratorModificationDialogProps>) {
@@ -89,6 +93,13 @@ export default function GeneratorModificationDialog({
     });
 
     const { reset, getValues } = formMethods;
+
+    const { errors } = formMethods.formState;
+    const useTabsReturn = useTabs<GeneratorDialogTab>({
+        defaultTab: GeneratorDialogTab.CONNECTIVITY_TAB,
+        errors,
+        tabFields: GENERATOR_TAB_FIELDS,
+    });
 
     const fromEditDataToFormValues = useCallback(
         (editData: GeneratorModificationDto) => {
@@ -152,6 +163,9 @@ export default function GeneratorModificationDialog({
                     .then((value: GeneratorFormInfos) => {
                         if (value) {
                             const previousReactiveCapabilityCurveTable = value?.reactiveCapabilityCurvePoints;
+                            const previousMinMaxReactiveLimits = value?.minMaxReactiveLimits;
+                            const hasPreviousReactiveLimits =
+                                !!previousMinMaxReactiveLimits || !!previousReactiveCapabilityCurveTable;
 
                             setGeneratorToModify({
                                 ...value,
@@ -160,13 +174,23 @@ export default function GeneratorModificationDialog({
                             reset(
                                 (formValues) => ({
                                     ...formValues,
-                                    ...(!isUpdate && previousReactiveCapabilityCurveTable
+                                    ...(!isUpdate && hasPreviousReactiveLimits
                                         ? {
                                               [FieldConstants.REACTIVE_LIMITS]: {
                                                   ...formValues[FieldConstants.REACTIVE_LIMITS],
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]: 'CURVE',
-                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                      previousReactiveCapabilityCurveTable,
+                                                  [FieldConstants.REACTIVE_CAPABILITY_CURVE_CHOICE]:
+                                                      previousMinMaxReactiveLimits ? 'MINMAX' : 'CURVE',
+                                                  ...(previousMinMaxReactiveLimits
+                                                      ? {
+                                                            [FieldConstants.MINIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.minQ ?? null,
+                                                            [FieldConstants.MAXIMUM_REACTIVE_POWER]:
+                                                                previousMinMaxReactiveLimits.maxQ ?? null,
+                                                        }
+                                                      : {
+                                                            [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
+                                                                previousReactiveCapabilityCurveTable,
+                                                        }),
                                               },
                                           }
                                         : {}),
@@ -221,6 +245,7 @@ export default function GeneratorModificationDialog({
 
     return (
         <CustomFormProvider
+            isReadOnly={isReadOnly}
             validationSchema={generatorModificationFormSchema}
             removeOptional={true}
             {...formMethods}
@@ -232,8 +257,9 @@ export default function GeneratorModificationDialog({
                 onClear={setValuesAndEmptyOthers}
                 onSave={onSubmit}
                 maxWidth={'md'}
-                PaperProps={{ sx: { height: '75vh' } }}
+                slotProps={{ paper: { sx: { height: '75vh' } } }}
                 titleId="ModifyGenerator"
+                onValidationError={useTabsReturn.onError}
                 open={open}
                 keepMounted={true}
                 isDataFetching={
@@ -258,6 +284,7 @@ export default function GeneratorModificationDialog({
                         PositionDiagramPane={PositionDiagramPane}
                         fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}
                         fetchVoltageLevelEquipments={getVoltageLevelEquipments}
+                        useTabsReturn={useTabsReturn}
                     />
                 )}
             </ModificationDialog>

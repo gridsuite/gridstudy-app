@@ -6,7 +6,7 @@
  */
 import { DirectoryItemSelector, ElementType, TreeViewFinderNodeProps } from '@gridsuite/commons-ui';
 import { FolderOutlined } from '@mui/icons-material';
-import { Box, Button, Grid2 as Grid, Typography } from '@mui/material';
+import { Box, Button, Grid, Typography } from '@mui/material';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { SelectionCreationPanelFormSchema } from '../selection-creation-schema';
@@ -44,8 +44,20 @@ export const SelectionCreationPanelDirectorySelector = (props: { pendingState: b
             <Grid container>
                 {/* icon directory */}
 
-                <Typography m={1} component="span">
-                    <Box fontWeight={'fontWeightBold'} display="flex" justifyContent="center" alignItems="center">
+                <Typography
+                    component="span"
+                    sx={{
+                        m: 1,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            fontWeight: 'fontWeightBold',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                        }}
+                    >
                         <FolderOutlined />
                         <span>
                             &nbsp;{destinationFolderWatcher?.folderName || ''}

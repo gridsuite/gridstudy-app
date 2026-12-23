@@ -7,32 +7,36 @@
 import { CustomAggridBooleanFilter } from '../../custom-aggrid/custom-aggrid-filters/custom-aggrid-boolean-filter';
 import {
     BooleanCellRenderer,
+    CustomAggridAutocompleteFilter,
+    CustomAggridComparatorFilter,
+    CustomHeaderComponent,
     DefaultCellRenderer,
     NumericCellRenderer,
     SnackInputs,
     snackWithFallback,
+    SortConfig,
+    TableType,
 } from '@gridsuite/commons-ui';
 import { RowIndexCellRenderer } from 'components/custom-aggrid/rowindex-cell-renderer';
 import type { ColDef, GridApi, IFilterOptionDef } from 'ag-grid-community';
-import { CustomHeaderComponent } from '@gridsuite/commons-ui';
-import { CustomAggridComparatorFilter } from '@gridsuite/commons-ui';
 import { SPREADSHEET_SORT_STORE } from '../../../utils/store-sort-filter-fields';
-import { BooleanFilterValue } from '../../custom-aggrid/custom-aggrid-filters/utils/aggrid-filters-utils';
 import {
     COLUMN_TYPES,
     CustomColDef,
     FILTER_DATA_TYPES,
     FILTER_TEXT_COMPARATORS,
-    SortConfig,
     SPREADSHEET_FILTER_NUMBER_COMPARATORS,
-    TableType,
 } from '../../../types/custom-aggrid-types';
-import { CustomAggridAutocompleteFilter } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
 import { isCalculationRow } from '../utils/calculation-utils';
 import { ROW_INDEX_COLUMN_ID } from '../constants';
 import { updateSpreadsheetSort } from 'services/study/study-config';
-import { ColumnDefinition } from '../types/spreadsheet.type';
+import { booleanFilterParams } from '../../custom-aggrid/custom-aggrid-filters/boolean-filter-params';
+import { ColumnDefinition, SpreadsheetEquipmentType } from '../types/spreadsheet.type';
+import PartialLoadingMenuButton, {
+    type PartialLoadingMenuButtonProps,
+} from '../spreadsheet-tabs/toolbar/PartialLoadingMenuButton';
+import { isOptionalLoadingEquipmentType } from '../utils/optional-loading-options';
 
 const persistSort = (
     tab: string,
@@ -176,28 +180,7 @@ export const booleanColumnDefinition = (
     snackError: (snackInputs: SnackInputs) => void
 ): ColDef => {
     return {
-        filterParams: {
-            filterOptions: [
-                {
-                    displayKey: 'booleanMatches',
-                    displayName: 'booleanMatches', // translation key
-                    predicate: (filterValues: string[], cellValue: boolean) => {
-                        const filterValue = filterValues.at(0);
-                        if (filterValue === undefined) {
-                            return false;
-                        }
-                        // We receive here the filter boolean value as a string (filterValue)
-                        // we check if the cellValue is not null neither undefined
-                        if (cellValue != null) {
-                            return filterValue === cellValue.toString();
-                        }
-
-                        // we return true if the filter chosen is undefinedValue
-                        return filterValue === BooleanFilterValue.UNDEFINED;
-                    },
-                },
-            ] as IFilterOptionDef[],
-        },
+        filterParams: booleanFilterParams,
         headerComponent: CustomHeaderComponent,
         headerComponentParams: {
             displayName: colDef.name,
@@ -223,10 +206,14 @@ export const booleanColumnDefinition = (
     };
 };
 
-export const rowIndexColumnDefinition = (tabUuid: UUID): CustomColDef => {
+export const rowIndexColumnDefinition = (tabUuid: UUID, equipmentType: SpreadsheetEquipmentType): CustomColDef => {
     return {
         colId: ROW_INDEX_COLUMN_ID,
         headerName: '',
+        ...(isOptionalLoadingEquipmentType(equipmentType) && {
+            headerComponent: PartialLoadingMenuButton,
+            headerComponentParams: { equipmentType } satisfies PartialLoadingMenuButtonProps,
+        }),
         cellRenderer: (params: any) => {
             // For pinned rows, use the RowIndexCellRenderer which handles the calculate icon
             if (isCalculationRow(params.node?.data?.rowType)) {

@@ -4,16 +4,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-
+import { contextMenuStyles } from 'components/menus/styles';
 import { ListItemIcon, ListItemText, Menu, Typography } from '@mui/material';
 import BoltIcon from '@mui/icons-material/Bolt';
 import { FormattedMessage } from 'react-intl';
-import { FunctionComponent, MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { isNodeBuilt, isNodeReadOnly } from 'components/graph/util/model-functions';
+import { FunctionComponent, MouseEvent as ReactMouseEvent, useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
-import { useIsAnyNodeBuilding } from 'components/utils/is-any-node-building-hook';
-import { RunningStatus } from 'components/utils/running-status';
+import { useCanModifyEquipment } from './use-can-modify-equipment';
 import { EQUIPMENT_INFOS_TYPES } from '../utils/equipment-types';
 import { getEventType } from '../dialogs/dynamicsimulation/event/model/event.model';
 import DynamicSimulationEventMenuItem from './dynamic-simulation/dynamic-simulation-event-menu-item';
@@ -25,13 +23,15 @@ import {
     ComputingType,
     CustomMenuItem,
     EquipmentType,
-    type MuiStyles,
     PARAM_DEVELOPER_MODE,
+    RunningStatus,
     snackWithFallback,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { fetchNetworkElementInfos } from '../../services/study/network';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
+import { EquipmentMenuHeader } from './equipment-menu-header';
+import { useNameOrId } from '../utils/equipmentInfosHandler';
 
 interface BusMenuProps {
     busId: string;
@@ -45,20 +45,6 @@ interface BusMenuProps {
     onClose: () => void;
     setModificationInProgress: (progress: boolean) => void;
 }
-
-const styles = {
-    menu: {
-        minWidth: '300px',
-        maxHeight: '800px',
-        overflowY: 'visible',
-    },
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
 
 type EquipmentInfo = {
     id: string;
@@ -82,12 +68,8 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
     const currentNode = useSelector((state: AppState) => state.currentTreeNode);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
-    const isAnyNodeBuilding = useIsAnyNodeBuilding();
-    const isNodeEditable = useMemo(
-        () => isNodeBuilt(currentNode) && !isNodeReadOnly(currentNode) && !isAnyNodeBuilding,
-        [currentNode, isAnyNodeBuilding]
-    );
-
+    const canModifyEquipment = useCanModifyEquipment();
+    const { getNameOrId } = useNameOrId();
     useEffect(() => {
         fetchNetworkElementInfos(
             studyUuid,
@@ -145,7 +127,7 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
 
     return (
         <Menu
-            sx={styles.menu}
+            sx={contextMenuStyles.menu}
             open={true}
             anchorReference="anchorPosition"
             anchorPosition={{
@@ -154,15 +136,20 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
             }}
             onClose={onClose}
         >
+            <EquipmentMenuHeader
+                label={getNameOrId(equipmentInfos ?? { id: busId })}
+                equipmentType={EquipmentType.BUSBAR_SECTION}
+            />
             {shortCircuitAvailability === OptionalServicesStatus.Up && (
                 <CustomMenuItem
-                    sx={styles.menuItem}
+                    sx={contextMenuStyles.menuItem}
                     onClick={handleClickRunShortcircuitAnalysis}
                     selected={false}
                     disabled={
                         computationStarting ||
                         oneBusShortcircuitAnalysisState === RunningStatus.RUNNING ||
-                        !isNodeEditable
+                        oneBusShortcircuitAnalysisState === RunningStatus.PRELOADING ||
+                        !canModifyEquipment
                     }
                 >
                     <ListItemIcon>
@@ -185,14 +172,14 @@ export const BusMenu: FunctionComponent<BusMenuProps> = ({
                         equipmentId={busId}
                         equipmentType={EquipmentType.BUS}
                         onOpenDynamicSimulationEventDialog={handleOpenDynamicSimulationEventDialog}
-                        disabled={!isNodeEditable}
+                        disabled={!canModifyEquipment}
                     />
                 )}
             <CustomMenuItem
-                sx={styles.menuItem}
+                sx={contextMenuStyles.menuItem}
                 onClick={handleClickTrip}
                 selected={false}
-                disabled={!isNodeEditable || equipmentInfos?.operatingStatus === 'FORCED_OUTAGE'}
+                disabled={!canModifyEquipment || equipmentInfos?.operatingStatus === 'FORCED_OUTAGE'}
             >
                 <ListItemIcon>
                     <OfflineBoltOutlinedIcon />

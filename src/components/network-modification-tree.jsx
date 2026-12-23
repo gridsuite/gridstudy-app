@@ -354,7 +354,7 @@ const NetworkModificationTree = ({ onNodeContextMenu, studyUuid, panelId }) => {
                     showInteractive={false}
                     showFitView={false} // We customize (for its tooltip) the fitView button below so we don't use the reactflow native one
                 >
-                    <TreeControlButton titleId="DisplayTheWholeTree" onClick={fitView}>
+                    <TreeControlButton titleId="DisplayTheWholeTree" onClick={() => fitView()}>
                         <CropFreeIcon />
                     </TreeControlButton>
                     <TreeControlButton titleId="CenterSelectedNode" onClick={handleFocusNode}>

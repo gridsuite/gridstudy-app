@@ -9,24 +9,20 @@ import { NodeProps, Position } from '@xyflow/react';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { useSelector } from 'react-redux';
 import Box from '@mui/material/Box';
-import {
-    copyToClipboard,
-    LIGHT_THEME,
-    type MuiStyles,
-    useSnackMessage,
-    BuildStatusChip,
-    BuildStatus,
-} from '@gridsuite/commons-ui';
+import { copyToClipboard, LIGHT_THEME, type MuiStyles, useSnackMessage, BuildStatusChip } from '@gridsuite/commons-ui';
 import { getLocalStorageTheme } from '../../../redux/session-storage/local-storage';
 import { AppState } from 'redux/reducer.type';
 import { CopyType } from 'components/network-modification.type';
 import { ModificationNode } from '../tree-node.type';
 import NodeHandle from './node-handle';
+import { SharedIndicator } from './shared-indicator';
 import { baseNodeStyles, interactiveNodeStyles } from './styles';
 import NodeOverlaySpinner from './node-overlay-spinner';
+import { BlockingActivitySpinner } from 'components/node-activity/components/blocking-activity-spinner';
+import { useIsBuildBlocked, useNodeActivity } from 'components/node-activity/hooks/use-node-activity';
 
 import { BuildButton } from './build-button';
-import { Tooltip, Typography } from '@mui/material';
+import { Divider, Tooltip, Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 import { useCallback, useMemo } from 'react';
 import { TOOLTIP_DELAY } from 'utils/UIconstants';
@@ -46,6 +42,10 @@ const styles = {
         border: theme.node.modification.border,
         ...interactiveNodeStyles(theme, 'modification'),
     }),
+    tooltipDivider: {
+        my: 0.5,
+        borderColor: 'white',
+    },
     contentBox: (theme) => ({
         flexGrow: 1,
         display: 'flex',
@@ -87,6 +87,13 @@ const styles = {
         left: theme.spacing(1),
         zIndex: 2,
     }),
+    blockingSpinner: (theme) => ({
+        position: 'absolute',
+        top: '50%',
+        right: theme.spacing(-4),
+        transform: 'translateY(-50%)',
+        zIndex: 2,
+    }),
     tooltip: {
         maxWidth: '720px',
     },
@@ -100,6 +107,10 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
     const { snackError, snackInfo } = useSnackMessage();
 
     const intl = useIntl();
+
+    const activity = useNodeActivity(props.id);
+    const isBuildBlocked = useIsBuildBlocked(props.id, props.data);
+    const hasReferencedModifications = props.data.hasReferencedModifications ?? false;
 
     const onClipboardCopy = useCallback(() => {
         snackInfo({ headerId: 'uuidCopiedToClipboard' });
@@ -134,6 +145,13 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
                 <Box>
                     {intl.formatMessage({ id: 'nodeType' })} : {intl.formatMessage({ id: props.data.nodeType })}
                 </Box>
+                {hasReferencedModifications && (
+                    <>
+                        <Divider sx={styles.tooltipDivider} />
+                        <Box>{intl.formatMessage({ id: 'nodeContainsSharedModifications' })}</Box>
+                        <Divider sx={styles.tooltipDivider} />
+                    </>
+                )}
                 <Box
                     sx={{
                         cursor: 'pointer',
@@ -149,7 +167,7 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
                 </Box>
             </Box>
         );
-    }, [props.data, props.id, intl, onClipboardCopy, onClipboardError]);
+    }, [props.data, props.id, intl, onClipboardCopy, onClipboardError, hasReferencedModifications]);
 
     const getNodeOpacity = () => {
         return isSelectedForCut() ? (getLocalStorageTheme() === LIGHT_THEME ? 0.3 : 0.6) : 'unset';
@@ -159,7 +177,6 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
         <>
             <NodeHandle type={'source'} position={Position.Bottom} />
             <NodeHandle type={'target'} position={Position.Top} />
-
             {props.data.globalBuildStatus !== props.data.localBuildStatus && (
                 <BuildStatusChip
                     buildStatus={props.data.globalBuildStatus}
@@ -168,18 +185,18 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
                     onClick={(e) => e.stopPropagation()}
                 />
             )}
-
+            {hasReferencedModifications && <SharedIndicator tooltipId="nodeContainsSharedModifications" />}
             <Tooltip
                 title={tooltipContent}
                 disableFocusListener
                 disableTouchListener
-                componentsProps={{
-                    tooltip: { sx: { maxWidth: '720px' } },
-                }}
                 arrow
                 enterDelay={TOOLTIP_DELAY}
                 enterNextDelay={TOOLTIP_DELAY}
                 placement="left"
+                slotProps={{
+                    tooltip: { sx: { maxWidth: '720px' } },
+                }}
             >
                 <ForwardRefBox
                     sx={[
@@ -194,25 +211,36 @@ const NetworkModificationNode = (props: NodeProps<ModificationNode>) => {
                     </Box>
 
                     <Box sx={styles.footerBox}>
-                        {props.data.globalBuildStatus !== BuildStatus.BUILDING && (
-                            <BuildStatusChip buildStatus={props.data.localBuildStatus} />
-                        )}
+                        {!activity && <BuildStatusChip buildStatus={props.data.localBuildStatus} />}
                     </Box>
 
                     <Box sx={styles.buildBox}>
-                        {props.data.localBuildStatus !== BuildStatus.BUILDING && (
+                        {!activity && (
                             <BuildButton
                                 buildStatus={props.data.localBuildStatus}
                                 studyUuid={studyUuid}
                                 currentRootNetworkUuid={currentRootNetworkUuid}
                                 nodeUuid={props.id}
+                                disabled={isBuildBlocked}
                             />
                         )}
                     </Box>
 
-                    {props.data.localBuildStatus === BuildStatus.BUILDING && <NodeOverlaySpinner />}
+                    {activity && <NodeOverlaySpinner activity={activity} />}
                 </ForwardRefBox>
             </Tooltip>
+
+            {!activity && (
+                <BlockingActivitySpinner
+                    nodeId={props.id}
+                    size={24}
+                    sx={styles.blockingSpinner}
+                    placement="right"
+                    arrow
+                    enterDelay={TOOLTIP_DELAY}
+                    enterNextDelay={TOOLTIP_DELAY}
+                />
+            )}
         </>
     );
 };

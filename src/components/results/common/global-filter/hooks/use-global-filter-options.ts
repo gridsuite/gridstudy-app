@@ -4,17 +4,21 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
+import {
+    snackWithFallback,
+    useSnackMessage,
+    GlobalFilterType,
+    addGlobalFilterId,
+    GlobalFilterWithoutId,
+} from '@gridsuite/commons-ui';
 import { useEffect } from 'react';
 import { fetchAllCountries } from '../../../../../services/study/network-map';
-import { addGlobalFilterId, GlobalFilterWithoutId } from '../utils/global-filter-utils';
 import { fetchSubstationPropertiesGlobalFilters } from '../adapter/global-filter-app-data';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppState } from '../../../../../redux/reducer.type';
 import { useBaseVoltages } from '../../../../../hooks/use-base-voltages';
 import { addToGlobalFilterOptions } from '../../../../../redux/actions';
-
-import { FilterType } from '../types/filter.type';
+import { fetchNetworkExistence, RootNetworkStatusInfos } from 'services/study/network';
 
 /**
  * Custom hook that manages global filter options for tables.
@@ -42,36 +46,47 @@ export const useGlobalFilterOptions = () => {
                     label: voltage.name,
                     minValue: voltage.minValue,
                     maxValue: voltage.maxValue,
-                    filterType: FilterType.VOLTAGE_LEVEL,
+                    filterType: GlobalFilterType.VOLTAGE_LEVEL,
                 }))
                 .map(addGlobalFilterId) ?? [];
         dispatch(addToGlobalFilterOptions(newVoltageLevelsFilter));
     }, [baseVoltages, dispatch]);
 
     useEffect(() => {
-        if (studyUuid && currentNode?.id && currentRootNetworkUuid) {
-            fetchAllCountries(studyUuid, currentNode.id, currentRootNetworkUuid)
-                .then((countryCodes) => {
+        const fetchCountries = async () => {
+            if (!studyUuid || !currentNode?.id || !currentRootNetworkUuid) return;
+
+            try {
+                const response: RootNetworkStatusInfos = await fetchNetworkExistence(studyUuid, currentRootNetworkUuid);
+
+                if (response?.exists) {
+                    const countryCodes = await fetchAllCountries(studyUuid, currentNode.id, currentRootNetworkUuid);
+
                     const newCountriesFilter = countryCodes
                         .map((countryCode: string) => ({
                             label: countryCode,
-                            filterType: FilterType.COUNTRY,
+                            filterType: GlobalFilterType.COUNTRY,
                         }))
                         .map(addGlobalFilterId);
-                    dispatch(addToGlobalFilterOptions(newCountriesFilter));
-                })
-                .catch((error) => {
-                    snackWithFallback(snackError, error, { headerId: 'FetchCountryError' });
-                });
 
-            fetchSubstationPropertiesGlobalFilters().then(({ substationPropertiesGlobalFilters }) => {
+                    dispatch(addToGlobalFilterOptions(newCountriesFilter));
+                }
+            } catch (error) {
+                snackWithFallback(snackError, error, { headerId: 'FetchCountryError' });
+            }
+        };
+
+        const fetchSubstationProperties = async () => {
+            try {
+                const { substationPropertiesGlobalFilters } = await fetchSubstationPropertiesGlobalFilters();
+
                 const propertiesGlobalFilters: GlobalFilterWithoutId[] = [];
                 if (substationPropertiesGlobalFilters) {
                     for (let [propertyName, propertyValues] of substationPropertiesGlobalFilters.entries()) {
                         propertyValues.forEach((propertyValue) => {
                             propertiesGlobalFilters.push({
                                 label: propertyValue,
-                                filterType: FilterType.SUBSTATION_PROPERTY,
+                                filterType: GlobalFilterType.SUBSTATION_PROPERTY,
                                 filterSubtype: propertyName,
                             });
                         });
@@ -79,7 +94,11 @@ export const useGlobalFilterOptions = () => {
                 }
                 // propertiesFilter may be empty or contain several subtypes, depending on the user configuration
                 dispatch(addToGlobalFilterOptions(propertiesGlobalFilters.map(addGlobalFilterId)));
-            });
-        }
+            } catch (error) {
+                snackWithFallback(snackError, error, { headerId: 'FetchSubstationPropertiesError' });
+            }
+        };
+        fetchCountries();
+        fetchSubstationProperties();
     }, [studyUuid, currentRootNetworkUuid, snackError, currentNode?.id, dispatch]);
 };

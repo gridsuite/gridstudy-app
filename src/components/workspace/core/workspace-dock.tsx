@@ -20,7 +20,7 @@ import { useWorkspacePanelActions } from '../hooks/use-workspace-panel-actions';
 const styles = {
     dock: (theme: Theme) => ({
         flexShrink: 0,
-        backgroundColor: theme.palette.background.paper,
+        backgroundColor: theme.palette.toolbarBackground,
         borderTop: `1px solid ${theme.palette.divider}`,
     }),
     closeButton: {
@@ -107,7 +107,9 @@ export const WorkspaceDock = memo(() => {
                 variant="scrollable"
                 scrollButtons="auto"
                 sx={{ minHeight: 36 }}
-                TabIndicatorProps={{ sx: { top: 0, bottom: 'auto' } }}
+                slotProps={{
+                    indicator: { sx: { top: 0, bottom: 'auto' } },
+                }}
             >
                 {panels.map((panel, index) => (
                     <Tab

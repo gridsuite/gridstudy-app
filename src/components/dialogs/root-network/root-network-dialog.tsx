@@ -12,25 +12,35 @@ import {
     isObjectEmpty,
     MAX_CHAR_DESCRIPTION,
     Parameter,
+    snackWithFallback,
     TreeViewFinderNodeProps,
+    useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { useCallback, useEffect, useState } from 'react';
-import { Grid2 as Grid, Stack } from '@mui/material';
+import { Alert, Grid, Stack } from '@mui/material';
 import { CASE_ID, CASE_NAME, DESCRIPTION, NAME, TAG } from '../../utils/field-constants';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useSelector } from 'react-redux';
 import { AppState } from 'redux/reducer.type';
 import { ModificationDialog } from '../commons/modificationDialog';
-import { checkRootNetworkNameExistence, checkRootNetworkTagExistence } from 'services/root-network';
+import {
+    checkRootNetworkNameExistence,
+    checkRootNetworkTagExistence,
+    fetchRootNetworkTagsNamingRestrictions,
+} from 'services/root-network';
+import {
+    getSharedModificationsWriteAccess,
+    SharedModificationsWriteAccess,
+} from 'services/study/network-modifications';
 import { RootNetworkCaseSelection } from './root-network-case-selection';
 import { UniqueCheckNameInput } from 'components/graph/menus/unique-check-name-input';
-import { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification.type';
 import { getCaseImportParameters } from 'services/network-conversion';
 import { customizeCurrentParameters, formatCaseImportParameters } from 'components/graph/util/case-import-parameters';
 import { UUID } from 'node:crypto';
-import { useIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import ImportParametersSection from './import-parameters-section';
 
 export interface FormData {
@@ -97,6 +107,7 @@ const RootNetworkDialog: React.FC<RootNetworkDialogProps> = ({
     ...dialogProps
 }) => {
     const intl = useIntl();
+    const { snackError } = useSnackMessage();
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const [modifiedByUser, setModifiedByUser] = useState(false);
 
@@ -109,11 +120,69 @@ const RootNetworkDialog: React.FC<RootNetworkDialogProps> = ({
     });
 
     const {
+        control,
         reset,
         setValue,
         setError,
         formState: { errors },
     } = formMethods;
+
+    const [sharedModificationsWriteAccess, setSharedModificationsWriteAccess] =
+        useState<SharedModificationsWriteAccess>(SharedModificationsWriteAccess.NO_SHARED_MODIFICATION);
+    // when defined, the only tags allowed by the shared modifications the user cannot write on (the server checks them again on save)
+    const [allowedTags, setAllowedTags] = useState<string[]>();
+    useEffect(() => {
+        setSharedModificationsWriteAccess(SharedModificationsWriteAccess.NO_SHARED_MODIFICATION);
+        setAllowedTags(undefined);
+        if (!open || !studyUuid) {
+            return;
+        }
+        let outdated = false; // ignore responses arriving after the dialog closed or the study changed
+        getSharedModificationsWriteAccess(studyUuid)
+            .then((writeAccess) => {
+                if (outdated) {
+                    return;
+                }
+                setSharedModificationsWriteAccess(writeAccess);
+                // tags are restricted only when some shared modifications are not writable by the user
+                if (
+                    writeAccess === SharedModificationsWriteAccess.SOME_WRITABLE ||
+                    writeAccess === SharedModificationsWriteAccess.NONE_WRITABLE
+                ) {
+                    fetchRootNetworkTagsNamingRestrictions(studyUuid)
+                        .then(
+                            ({ restricted, allowedTags }) =>
+                                !outdated && setAllowedTags(restricted ? (allowedTags ?? []) : undefined)
+                        )
+                        .catch((error) =>
+                            snackWithFallback(snackError, error, {
+                                headerId: 'rootNetworkTagsNamingRestrictionsFetchingError',
+                            })
+                        );
+                }
+            })
+            .catch((error) =>
+                snackWithFallback(snackError, error, { headerId: 'sharedModificationsWriteAccessFetchingError' })
+            );
+        return () => {
+            outdated = true;
+        };
+    }, [open, studyUuid, snackError]);
+
+    // only changed tags are validated, so an edited root network may always keep its current tag
+    const validateTag = useCallback(
+        (value: string) =>
+            allowedTags && !allowedTags.includes(value) ? 'rootNetworkTagNotAllowedByShared' : undefined,
+        [allowedTags]
+    );
+
+    const tag = useWatch({ control, name: TAG })?.trim();
+    const isRenamingTag = isModification && !!tag && tag !== editableRootNetwork?.tag;
+    // renaming overwrites the applicabilities of the writable shared modifications
+    const showOverwrittenWarning =
+        isRenamingTag &&
+        (sharedModificationsWriteAccess === SharedModificationsWriteAccess.ALL_WRITABLE ||
+            sharedModificationsWriteAccess === SharedModificationsWriteAccess.SOME_WRITABLE);
 
     // Reset the form values when editableRootNetwork is available (for modification mode)
     useEffect(() => {
@@ -194,7 +263,12 @@ const RootNetworkDialog: React.FC<RootNetworkDialogProps> = ({
                 titleId={titleId}
                 disabledSave={!isFormValid}
             >
-                <Stack spacing={2} marginTop={'auto'}>
+                <Stack
+                    spacing={2}
+                    sx={{
+                        marginTop: 'auto',
+                    }}
+                >
                     <Grid>
                         <UniqueCheckNameInput
                             name={NAME}
@@ -216,7 +290,18 @@ const RootNetworkDialog: React.FC<RootNetworkDialogProps> = ({
                         onSelectCase={onSelectCase}
                         originalCaseUuid={editableRootNetwork?.originalCaseUuid}
                     />
-                    <Grid>
+                    {allowedTags && (
+                        <Alert severity="info">
+                            <FormattedMessage
+                                id="rootNetworkTagsAllowedByShared"
+                                values={{
+                                    allowedTags: allowedTags.join(', '),
+                                    allowedTagsCount: allowedTags.length,
+                                }}
+                            />
+                        </Alert>
+                    )}
+                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                         <UniqueCheckNameInput
                             name={TAG}
                             label={'rootTag'}
@@ -226,8 +311,15 @@ const RootNetworkDialog: React.FC<RootNetworkDialogProps> = ({
                             errorMessageKey="tagAlreadyUsed"
                             catchMessageKey="rootNetworknameValidityCheckError"
                             max_length={MAX_TAG_LENGTH}
+                            formProps={{ sx: { width: 160, flexShrink: 0 } }}
+                            validate={validateTag}
                         />
-                    </Grid>
+                        {showOverwrittenWarning && (
+                            <Alert severity="warning">
+                                <FormattedMessage id="sharedModificationsApplicabilitiesOverwritten" />
+                            </Alert>
+                        )}
+                    </Stack>
                 </Stack>
                 {!isModification && <ImportParametersSection />}
             </ModificationDialog>

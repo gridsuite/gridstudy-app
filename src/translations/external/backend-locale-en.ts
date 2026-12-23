@@ -30,6 +30,7 @@ const backend_locale_en = {
 
     // Voltage init results
     REACTIVE_SLACKS_OVER_THRESHOLD: `Reactive slack exceeds {threshold} Mvar for at least one bus`,
+    CASES_ALERT_THRESHOLD: `You have reached {userUsagePercentage}% of your user quota for cases and studies ({casesCount} elements), therefore you will soon be unable to import further cases or create further studies. Please delete old cases or studies.`,
     VOLTAGE_LEVEL_LIMITS_OUT_OF_NOMINAL_VOLTAGE_RANGE:
         'Acceptable voltage range for at least one voltage level seems to be inconsistent with nominal voltage',
 
@@ -44,6 +45,21 @@ const backend_locale_en = {
     ECARTS_HN: 'Out of bounds deviations',
     NB_ITER: 'Iterations number',
     TRANSITS_PERDUS: 'Lost flows',
+    TENSION: 'Voltage',
+    TRANS_ACT_OR: 'Active flow 1',
+    TRANS_ACT_EX: 'Active flow 2',
+    TRANS_REA_OR: 'Reactive flow 1',
+    TRANS_REA_EX: 'Reactive flow 2',
+    INJ_ACT: 'Active injection',
+    INJ_REA: 'Reactive injection',
+    PUISS_HVDC: 'HVDC power',
+    REDONDANTE: 'Redundant',
+    CRITIQUE: 'Critical',
+    INV_OBS: 'In unobservable zone',
+    INV_VERR: 'Aberrant voltage',
+    INV_PIV_NUL: 'Null pivot',
+    INV_ERR: 'Erroneous',
+    INV: 'Invalid',
 };
 
 export default backend_locale_en;

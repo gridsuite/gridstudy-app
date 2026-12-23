@@ -9,7 +9,10 @@ import type {
     AuthenticationRouterErrorState,
     BaseVoltage,
     CommonStoreState,
+    ComposedModificationMetadata,
     ComputingType,
+    TableColumnFilter,
+    GlobalFilter,
     GsLang,
     GsLangUser,
     GsTheme,
@@ -18,25 +21,21 @@ import type {
     PARAM_DEVELOPER_MODE,
     PARAM_LANGUAGE,
     PARAM_THEME,
+    RecentGlobalFilter,
+    RunningStatus,
+    TableSort,
 } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
 import type { ValueOf } from 'type-fest';
 import type {
-    FilterConfig,
     LogsPaginationConfig,
     PaginationConfig,
     PccminTab,
     SecurityAnalysisTab,
     SensitivityAnalysisTab,
     ShortcircuitAnalysisTab,
-    TableSort,
 } from '../types/custom-aggrid-types';
-import type { RunningStatus } from '../components/utils/running-status';
 import type { IOptionalService } from '../components/utils/optional-services';
-import type {
-    GlobalFilter,
-    RecentGlobalFilter,
-} from '../components/results/common/global-filter/types/global-filter.type';
 import type { CopyType } from '../components/network-modification.type';
 import type {
     CurrentTreeNode,
@@ -53,10 +52,12 @@ import type {
 import type {
     NetworkModificationCopyInfos,
     RootNetworkMetadata,
-} from '../components/graph/menus/network-modifications/network-modification-menu.type';
+} from '../components/graph/menus/network-modifications/network-modification.type';
 import type { CalculationType } from '../components/spreadsheet-view/types/calculation.type';
 import type { RootNetworkIndexationStatus } from '../types/notification-types';
+import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
 import type { NodeAlias } from '../components/spreadsheet-view/types/node-alias.type';
+import type { NodeValidity } from '../components/spreadsheet-view/columns/utils/column-validity';
 import type NetworkModificationTreeModel from '../components/graph/network-modification-tree-model';
 import {
     LOGS_PAGINATION_STORE_FIELD,
@@ -110,6 +111,7 @@ export interface ComputingStatus {
     [ComputingType.DYNAMIC_MARGIN_CALCULATION]: RunningStatus;
     [ComputingType.VOLTAGE_INITIALIZATION]: RunningStatus;
     [ComputingType.STATE_ESTIMATION]: RunningStatus;
+    [ComputingType.LOGICAL_CONTROLS]: RunningStatus;
     [ComputingType.PCC_MIN]: RunningStatus;
 }
 
@@ -127,7 +129,6 @@ interface TablesState {
     uuid: UUID | null;
     definitions: SpreadsheetTabDefinition[];
     activeTabUuid: UUID | null;
-    addedTable: UUID | null; // to track the last added table for setting the focus on it
 }
 
 export type SpreadsheetNetworkState = {
@@ -141,7 +142,7 @@ export type GlobalFiltersState = {
 };
 
 export type TableFiltersState = {
-    columnsFilters: Record<string, Record<string, FilterConfig[]>>;
+    columnsFilters: TableColumnFilter;
     globalFilters: Record<string, GlobalFiltersState>;
 };
 
@@ -186,7 +187,9 @@ export type NodeSelectionForCopy = {
 };
 
 export type CopiedNetworkModifications = {
-    networkModificationUuids: UUID[];
+    // the raw selection snapshot at copy/cut time; doPasteModifications resolves it into
+    // ModificationMoveOrCopyInfos (per-item source container) right before sending the request
+    networkModifications: ComposedModificationMetadata[];
     copyInfos: NetworkModificationCopyInfos | null;
 };
 
@@ -221,7 +224,6 @@ export interface AppState extends CommonStoreState, AppConfigState {
     computationStarting: boolean;
     optionalServices: IOptionalService[];
     oneBusShortCircuitAnalysisContext: OneBusShortCircuitAnalysisContext | null;
-    notificationIdList: UUID[];
     globalFilterOptions: GlobalFilter[];
     mapEquipments: GSMapEquipments | undefined;
     networkAreaDiagramDepth: number;
@@ -229,6 +231,9 @@ export interface AppState extends CommonStoreState, AppConfigState {
     tableSort: TableSort;
     tables: TablesState;
     nodeAliases: NodeAlias[];
+    nodeActivities: NodeActivity[];
+    // the current node is not in there, computingStatus covers it
+    aliasedNodesValidity: Record<string, NodeValidity>;
 
     nodeSelectionForCopy: NodeSelectionForCopy;
     copiedNetworkModifications: CopiedNetworkModifications;
@@ -240,7 +245,6 @@ export interface AppState extends CommonStoreState, AppConfigState {
     nadTextNodeMovements: NadTextMovement[];
     isExplorerDrawerOpen: boolean;
     centerOnSubstation: undefined | { to: string };
-    isModificationsInProgress: boolean;
     isMonoRootStudy: boolean;
     reloadMapNeeded: boolean;
     isEditMode: boolean;

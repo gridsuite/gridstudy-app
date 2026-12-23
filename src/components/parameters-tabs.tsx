@@ -8,18 +8,7 @@
 import { FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-    Box,
-    DialogContentText,
-    Divider,
-    Grid2 as Grid,
-    MenuItem,
-    Select,
-    Stack,
-    Tab,
-    Tabs,
-    Typography,
-} from '@mui/material';
+import { Box, DialogContentText, Divider, Grid, MenuItem, Select, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useOptionalServiceStatus } from 'hooks/use-optional-service-status';
 import { OptionalServicesNames, OptionalServicesStatus } from './utils/optional-services';
 import { AppState } from 'redux/reducer.type';
@@ -28,10 +17,9 @@ import {
     getLoadFlowProviders,
     getLoadFlowSpecificParametersDescription,
 } from 'services/loadflow';
-import { getLoadFlowParameters, setLoadFlowParameters } from 'services/study/loadflow';
+import { getLoadFlowParameters, resetLoadFlowParameters, setLoadFlowParameters } from 'services/study/loadflow';
 import { fetchSensitivityAnalysisProviders } from 'services/sensitivity-analysis';
 import { SelectOptionsDialog } from 'utils/dialogs';
-import RunningStatus from './utils/running-status';
 import GlassPane from './results/common/glass-pane';
 import { StateEstimationParameters } from './dialogs/parameters/state-estimation/state-estimation-parameters';
 import { useGetStateEstimationParameters } from './dialogs/parameters/state-estimation/use-get-state-estimation-parameters';
@@ -55,12 +43,11 @@ import {
     LoadFlowParametersInline,
     NetworkVisualizationParametersInline,
     PARAM_DEVELOPER_MODE,
-    PARAM_LANGUAGE,
     ParameterLayoutProvider,
     PccMinParametersInLine,
+    RunningStatus,
     SecurityAnalysisParametersInline,
     SensitivityAnalysisParametersInline,
-    setSecurityAnalysisParameters,
     ShortCircuitParametersInLine,
     useParametersBackend,
     VoltageInitParametersInLine,
@@ -71,25 +58,32 @@ import {
     getShortCircuitParameters,
     getShortCircuitSpecificParametersDescription,
     setShortCircuitParameters,
+    resetShortCircuitParameters,
 } from 'services/study/short-circuit-analysis';
 import { useGetPccMinParameters } from './dialogs/parameters/use-get-pcc-min-parameters';
 import { fetchContingencyCount } from '../services/study';
+import { useIsNodeUpdating } from 'components/node-activity/hooks/use-node-activity';
 import {
     fetchDynamicMarginCalculationParameters,
+    resetDynamicMarginCalculationParameters,
     updateDynamicMarginCalculationParameters,
 } from '../services/study/dynamic-margin-calculation';
 import {
     fetchDynamicSecurityAnalysisParameters,
+    resetDynamicSecurityAnalysisParameters,
     updateDynamicSecurityAnalysisParameters,
 } from '../services/study/dynamic-security-analysis';
 import { NodeType } from './graph/tree-node.type';
 import {
     fetchDynamicSimulationParameters,
+    resetDynamicSimulationParameters,
     updateDynamicSimulationParameters,
 } from '../services/study/dynamic-simulation';
 import { fetchVoltageLevelsMapInfos } from '../services/study/network';
 import { fetchAllCountries } from '../services/study/network-map';
 import { evaluateJsonFilter } from '../services/study/filter';
+import { updateSecurityAnalysisParameters, resetSecurityAnalysisParameters } from '../services/study/security-analysis';
+import { resetSensitivityAnalysisParameters } from '../services/study/sensitivity-analysis';
 
 enum TAB_VALUES {
     lfParamsTabValue = 'LOAD_FLOW',
@@ -119,6 +113,7 @@ const ParametersTabs: FunctionComponent = () => {
     const currentNodeBuildStatus = useSelector((state: AppState) => state.currentTreeNode?.data.globalBuildStatus);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const isTreeModelUpToDate = useSelector((state: AppState) => state.isNetworkModificationTreeModelUpToDate);
+    const isNodeUpdating = useIsNodeUpdating(currentNode?.id);
     const [tabValue, setTabValue] = useState<string>(TAB_VALUES.networkVisualizationsParams);
     const [nextTabValue, setNextTabValue] = useState<string | undefined>(undefined);
     const isDirtyComputationParameters = useSelector((state: AppState) => state.isDirtyComputationParameters);
@@ -126,7 +121,6 @@ const ParametersTabs: FunctionComponent = () => {
     const [isLeavingPopupOpen, setIsLeavingPopupOpen] = useState<boolean>(false);
 
     const [isDeveloperMode] = useParameterState(PARAM_DEVELOPER_MODE);
-    const [languageLocal] = useParameterState(PARAM_LANGUAGE);
 
     const securityAnalysisAvailability = useOptionalServiceStatus(OptionalServicesNames.SecurityAnalysis);
     const sensitivityAnalysisAvailability = useOptionalServiceStatus(OptionalServicesNames.SensitivityAnalysis);
@@ -158,7 +152,10 @@ const ParametersTabs: FunctionComponent = () => {
     const shouldDisplayGlassPane = useMemo(() => {
         return (
             computationStatus === RunningStatus.RUNNING ||
-            (tabValue === TAB_VALUES.shortCircuitParamsTabValue && shortCircuitOneBusStatus === RunningStatus.RUNNING)
+            computationStatus === RunningStatus.PRELOADING ||
+            (tabValue === TAB_VALUES.shortCircuitParamsTabValue &&
+                (shortCircuitOneBusStatus === RunningStatus.RUNNING ||
+                    shortCircuitOneBusStatus === RunningStatus.PRELOADING))
         );
     }, [computationStatus, shortCircuitOneBusStatus, tabValue]);
 
@@ -171,6 +168,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendFetchProviders: getLoadFlowProviders,
             backendFetchParameters: getLoadFlowParameters,
             backendUpdateParameters: setLoadFlowParameters,
+            backendResetParameters: resetLoadFlowParameters,
             backendFetchSpecificParametersDescription: getLoadFlowSpecificParametersDescription,
             backendFetchDefaultLimitReductions: getLoadFlowDefaultLimitReductions,
         }
@@ -185,7 +183,8 @@ const ParametersTabs: FunctionComponent = () => {
         {
             backendFetchProviders: fetchSecurityAnalysisProviders,
             backendFetchParameters: getSecurityAnalysisParameters,
-            backendUpdateParameters: setSecurityAnalysisParameters,
+            backendUpdateParameters: updateSecurityAnalysisParameters,
+            backendResetParameters: resetSecurityAnalysisParameters,
             backendFetchDefaultLimitReductions: getSecurityAnalysisDefaultLimitReductions,
         }
     );
@@ -215,6 +214,7 @@ const ParametersTabs: FunctionComponent = () => {
         {
             backendFetchProviders: fetchSensitivityAnalysisProviders,
             backendFetchParameters: getSensitivityAnalysisParameters,
+            backendResetParameters: resetSensitivityAnalysisParameters,
         }
     );
     useParametersNotification(
@@ -231,6 +231,7 @@ const ParametersTabs: FunctionComponent = () => {
         {
             backendFetchParameters: getShortCircuitParameters,
             backendUpdateParameters: setShortCircuitParameters,
+            backendResetParameters: resetShortCircuitParameters,
             backendFetchSpecificParametersDescription: getShortCircuitSpecificParametersDescription,
         }
     );
@@ -245,6 +246,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendFetchProviders: fetchDynamicSimulationProviders,
             backendFetchParameters: fetchDynamicSimulationParameters,
             backendUpdateParameters: updateDynamicSimulationParameters,
+            backendResetParameters: resetDynamicSimulationParameters,
         }
     );
     useParametersNotification(
@@ -262,6 +264,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendFetchProviders: fetchDynamicSecurityAnalysisProviders,
             backendFetchParameters: fetchDynamicSecurityAnalysisParameters,
             backendUpdateParameters: updateDynamicSecurityAnalysisParameters,
+            backendResetParameters: resetDynamicSecurityAnalysisParameters,
         }
     );
     useParametersNotification(
@@ -279,6 +282,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendFetchProviders: fetchDynamicMarginCalculationProviders,
             backendFetchParameters: fetchDynamicMarginCalculationParameters,
             backendUpdateParameters: updateDynamicMarginCalculationParameters,
+            backendResetParameters: resetDynamicMarginCalculationParameters,
         }
     );
     useParametersNotification(
@@ -352,7 +356,6 @@ const ParametersTabs: FunctionComponent = () => {
                 return (
                     <LoadFlowParametersInline
                         studyUuid={studyUuid}
-                        language={languageLocal}
                         parametersBackend={loadFlowParametersBackend}
                         setHaveDirtyFields={setDirtyFields}
                         isDeveloperMode={isDeveloperMode}
@@ -364,10 +367,7 @@ const ParametersTabs: FunctionComponent = () => {
                         studyUuid={studyUuid}
                         parametersBackend={securityAnalysisParametersBackend}
                         fetchContingencyCount={fetchContingencyCountBackend}
-                        isBuiltCurrentNode={
-                            currentNodeBuildStatus !== BuildStatus.NOT_BUILT &&
-                            currentNodeBuildStatus !== BuildStatus.BUILDING
-                        }
+                        isBuiltCurrentNode={!isNodeUpdating && currentNodeBuildStatus !== BuildStatus.NOT_BUILT}
                         setHaveDirtyFields={setDirtyFields}
                         isDeveloperMode={isDeveloperMode}
                     />
@@ -383,7 +383,9 @@ const ParametersTabs: FunctionComponent = () => {
                         globalBuildStatus={
                             // to avoid bad current node globalBuildStatus at root network change
                             // pass not built status by defaut to avoid unwanted fetch
-                            isTreeModelUpToDate ? currentNode?.data?.globalBuildStatus : BuildStatus.NOT_BUILT
+                            isTreeModelUpToDate && !isNodeUpdating
+                                ? currentNode?.data?.globalBuildStatus
+                                : BuildStatus.NOT_BUILT
                         }
                         isRootNode={currentNode?.type === NodeType.ROOT}
                         isDeveloperMode={isDeveloperMode}
@@ -446,6 +448,7 @@ const ParametersTabs: FunctionComponent = () => {
                         studyUuid={studyUuid}
                         setHaveDirtyFields={setDirtyFields}
                         voltageInitParameters={voltageInitParameters}
+                        isDeveloperMode={isDeveloperMode}
                     />
                 );
             case TAB_VALUES.stateEstimationTabValue:
@@ -468,13 +471,13 @@ const ParametersTabs: FunctionComponent = () => {
     }, [
         tabValue,
         studyUuid,
-        languageLocal,
         loadFlowParametersBackend,
         setDirtyFields,
         isDeveloperMode,
         securityAnalysisParametersBackend,
         fetchContingencyCountBackend,
         currentNodeBuildStatus,
+        isNodeUpdating,
         currentNodeUuid,
         currentRootNetworkUuid,
         sensitivityAnalysisBackend,
@@ -499,7 +502,9 @@ const ParametersTabs: FunctionComponent = () => {
             {
                 value: TAB_VALUES.lfParamsTabValue,
                 labelId: 'LoadFlow',
-                disabled: computationStatus === RunningStatus.RUNNING && tabValue === TAB_VALUES.lfParamsTabValue,
+                disabled:
+                    (computationStatus === RunningStatus.RUNNING || computationStatus === RunningStatus.PRELOADING) &&
+                    tabValue === TAB_VALUES.lfParamsTabValue,
             },
             {
                 value: TAB_VALUES.securityAnalysisParamsTabValue,
@@ -585,7 +590,15 @@ const ParametersTabs: FunctionComponent = () => {
                 sx={[stylesLayout.rootContainer, isXsScreen && { flexDirection: 'column', flexWrap: 'nowrap' }]}
             >
                 {isXsScreen ? (
-                    <Grid container sx={tabStyles.listTitleDisplay} flexShrink={0}>
+                    <Grid
+                        container
+                        sx={[
+                            {
+                                flexShrink: 0,
+                            },
+                            tabStyles.listTitleDisplay,
+                        ]}
+                    >
                         <Grid size={6}>
                             <Select
                                 value={tabValue}

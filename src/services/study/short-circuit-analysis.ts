@@ -5,20 +5,23 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { getStudyUrl, getStudyUrlWithNodeUuidAndRootNetworkUuid } from './index';
+import { PREFIX_STUDY_QUERIES, getStudyUrl, getStudyUrlWithNodeUuidAndRootNetworkUuid } from './index';
+import { getShortCircuitAnalysisTypeFromEnum } from '../../components/results/shortcircuit/shortcircuit-analysis-result.type';
 import {
-    getShortCircuitAnalysisTypeFromEnum,
+    GsLangUser,
+    backendFetch,
+    backendFetchJson,
+    backendFetchText,
+    GlobalFilters,
     ShortCircuitAnalysisType,
-} from '../../components/results/shortcircuit/shortcircuit-analysis-result.type';
-import { GsLangUser, backendFetch, backendFetchJson, backendFetchText } from '@gridsuite/commons-ui';
+} from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
-import { GlobalFilters } from '../../components/results/common/global-filter/types/global-filter.type';
 import { Selector } from 'components/results/common/utils';
 
-const PREFIX_SHORTCIRCUIT_SERVER_QUERIES = import.meta.env.VITE_API_GATEWAY + '/shortcircuit';
+const PREFIX_SHORTCIRCUIT_QUERIES = PREFIX_STUDY_QUERIES + '/v1/shortcircuit';
 
 export function getShortCircuitUrl() {
-    return `${PREFIX_SHORTCIRCUIT_SERVER_QUERIES}/v1/`;
+    return `${PREFIX_SHORTCIRCUIT_QUERIES}/`;
 }
 
 interface ShortCircuitAnalysisResult {
@@ -242,6 +245,15 @@ export function setShortCircuitParameters(studyUuid: UUID, newParams: any) {
             'Content-Type': 'application/json',
         },
         body: newParams ? JSON.stringify(newParams) : null,
+    });
+}
+
+export function resetShortCircuitParameters(studyUuid: UUID) {
+    console.info('reset short circuit parameters');
+    const resetShortCircuitParametersUrl = getStudyUrl(studyUuid) + '/short-circuit-analysis/parameters/reset';
+    console.debug(resetShortCircuitParametersUrl);
+    return backendFetch(resetShortCircuitParametersUrl, {
+        method: 'POST',
     });
 }
 

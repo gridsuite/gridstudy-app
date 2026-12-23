@@ -15,20 +15,18 @@ import {
     ComputingType,
     ContingencyCount,
     EquipmentType,
+    ExportFormatProperties,
     ExtendedEquipmentType,
-    Parameter,
     safeEncodeURIComponent,
 } from '@gridsuite/commons-ui';
 import {
     CompositeModificationAction,
+    ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
-} from 'components/graph/menus/network-modifications/network-modification-menu.type';
+} from 'components/graph/menus/network-modifications/network-modification.type';
 import type { Svg } from 'components/grid-layout/cards/diagrams/diagram.type';
 
 export const PREFIX_STUDY_QUERIES = import.meta.env.VITE_API_GATEWAY + '/study';
-export const PREFIX_NETWORK_MODIFICATION_QUERIES = import.meta.env.VITE_API_GATEWAY + '/network-modification';
-
-export const getBaseNetworkModificationUrl = () => `${PREFIX_NETWORK_MODIFICATION_QUERIES}/v1`;
 
 export const getStudyUrl = (studyUuid: UUID | null) =>
     `${PREFIX_STUDY_QUERIES}/v1/studies/${safeEncodeURIComponent(studyUuid)}`;
@@ -256,10 +254,10 @@ export function executeCompositeModificationAction(
     });
 }
 
-export function copyOrMoveModifications(
+export function copyModifications(
     studyUuid: UUID,
     targetNodeId: UUID,
-    modificationToCutUuidList: UUID[],
+    modificationsToCopyOrMove: ModificationMoveOrCopyInfos[],
     copyInfos: NetworkModificationCopyInfos
 ) {
     console.info(copyInfos.copyType + ' modifications');
@@ -271,7 +269,6 @@ export function copyOrMoveModifications(
         safeEncodeURIComponent(targetNodeId) +
         '?' +
         new URLSearchParams({
-            action: copyInfos.copyType,
             originStudyUuid: copyInfos.originStudyUuid ?? '',
             originNodeUuid: copyInfos.originNodeUuid ?? '',
         });
@@ -282,7 +279,7 @@ export function copyOrMoveModifications(
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(modificationToCutUuidList),
+        body: JSON.stringify(modificationsToCopyOrMove),
     });
 }
 
@@ -312,11 +309,6 @@ export const insertCompositeModifications = (
         }
     });
 };
-
-export interface ExportFormatProperties {
-    formatName: string;
-    parameters: Parameter[];
-}
 
 export function getAvailableExportFormats(): Promise<Record<string, ExportFormatProperties>> {
     console.info('get export formats');
@@ -383,6 +375,32 @@ export function getUniqueNodeName(studyUuid: UUID) {
     const uniqueNodeNameUrl = getStudyUrl(studyUuid) + '/nodes/nextUniqueName';
     console.debug(uniqueNodeNameUrl);
     return backendFetchText(uniqueNodeNameUrl);
+}
+
+export function unshareAllReferencesInStudy(studyUuid: UUID) {
+    const url = getStudyUrl(studyUuid) + '/unshare';
+    console.debug(url);
+    return backendFetchText(url, {
+        method: 'PUT',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: null,
+    });
+}
+
+export function unshareAllReferencesInNode(studyUuid: UUID, nodeUuid: UUID) {
+    const url = getStudyUrl(studyUuid) + '/nodes/' + safeEncodeURIComponent(nodeUuid) + '/unshare';
+    console.debug(url);
+    return backendFetchText(url, {
+        method: 'PUT',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: null,
+    });
 }
 
 export function getOptionalServices() {

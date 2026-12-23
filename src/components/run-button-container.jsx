@@ -14,9 +14,6 @@ import {
     updateColumnFiltersAction,
 } from '../redux/actions';
 import { useDispatch, useSelector } from 'react-redux';
-import { TableType } from '../types/custom-aggrid-types';
-
-import RunningStatus from './utils/running-status';
 
 import { PARAM_PROVIDER_DYNAFLOW, PARAM_PROVIDER_DYNAWO } from '../utils/config-params';
 import {
@@ -25,8 +22,15 @@ import {
     PARAM_DEVELOPER_MODE,
     snackWithFallback,
     useSnackMessage,
+    RunningStatus,
+    TableType,
 } from '@gridsuite/commons-ui';
 import RunButton from './run-button';
+import {
+    LOAD_FLOW_RUNNABLES,
+    LOAD_FLOW_WITH_RATIO_TAP_CHANGERS,
+    LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS,
+} from './run-button.constant';
 import { startSensitivityAnalysis, stopSensitivityAnalysis } from '../services/study/sensitivity-analysis';
 import {
     fetchDynamicSimulationProvider,
@@ -37,7 +41,12 @@ import { getLoadFlowProvider, startLoadFlow, stopLoadFlow } from '../services/st
 import { startSecurityAnalysis, stopSecurityAnalysis } from '../services/study/security-analysis';
 import { startShortCircuitAnalysis, stopShortCircuitAnalysis } from '../services/study/short-circuit-analysis';
 import { startVoltageInit, stopVoltageInit } from '../services/study/voltage-init';
-import { startStateEstimation, stopStateEstimation } from '../services/study/state-estimation';
+import {
+    startLogicalControls,
+    startStateEstimation,
+    stopLogicalControls,
+    stopStateEstimation,
+} from '../services/study/state-estimation';
 import { OptionalServicesNames, OptionalServicesStatus } from './utils/optional-services';
 import { useOptionalServiceStatus } from '../hooks/use-optional-service-status';
 import {
@@ -47,6 +56,8 @@ import {
 } from '../services/study/dynamic-security-analysis';
 import { useParameterState } from './dialogs/parameters/use-parameters-state';
 import { isSecurityModificationNode } from './graph/tree-node.type';
+import { isNodeBuilt, isNodeReadOnly } from './graph/util/model-functions';
+import { useIsComputationBlocked, useIsLoadFlowBlocked } from 'components/node-activity/hooks/use-node-activity';
 import { PaginationType } from 'types/custom-aggrid-types';
 import { usePaginationReset } from 'hooks/use-pagination-selector';
 import { useLogsPaginationResetByType } from './report-viewer/use-logs-pagination';
@@ -58,6 +69,7 @@ import {
 } from '../services/study/dynamic-margin-calculation.ts';
 import useDebugSubscription from '../hooks/computation-debug/use-debug-subscription.ts';
 import useDebugNotification from '../hooks/computation-debug/use-debug-notification.ts';
+import useUserQuotaState from '../hooks/use-user-quota-state.ts';
 
 const COMPUTATIONS_WITH_PAGINATION = [
     ComputingType.SECURITY_ANALYSIS,
@@ -65,8 +77,11 @@ const COMPUTATIONS_WITH_PAGINATION = [
     ComputingType.SHORT_CIRCUIT,
 ];
 
-export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkUuid, disabled }) {
+export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkUuid }) {
     const loadFlowStatus = useSelector((state) => state.computingStatus[ComputingType.LOAD_FLOW]);
+    const isNodeRunnable = isNodeBuilt(currentNode) && !isNodeReadOnly(currentNode);
+    const isComputationBlocked = useIsComputationBlocked(currentNode?.id);
+    const isLoadFlowBlocked = useIsLoadFlowBlocked(currentNode?.id, currentNode?.data);
     const loadFlowStatusInfos = useSelector((state) => state.computingStatusParameters[ComputingType.LOAD_FLOW]);
 
     // only one of those type can be different from idle, depending on loadFlowStatusInfos.withRatioTapChangers
@@ -96,7 +111,10 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
     );
     const voltageInitStatus = useSelector((state) => state.computingStatus[ComputingType.VOLTAGE_INITIALIZATION]);
     const stateEstimationStatus = useSelector((state) => state.computingStatus[ComputingType.STATE_ESTIMATION]);
+    const logicalControlsStatus = useSelector((state) => state.computingStatus[ComputingType.LOGICAL_CONTROLS]);
     const pccMinStatus = useSelector((state) => state.computingStatus[ComputingType.PCC_MIN]);
+
+    const userQuotaState = useUserQuotaState();
 
     const [computationStopped, setComputationStopped] = useState(false);
 
@@ -105,8 +123,6 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
     const dispatch = useDispatch();
 
     const [isDeveloperMode] = useParameterState(PARAM_DEVELOPER_MODE);
-
-    const isModificationsInProgress = useSelector((state) => state.isModificationsInProgress);
 
     const securityAnalysisAvailability = useOptionalServiceStatus(OptionalServicesNames.SecurityAnalysis);
     const sensitivityAnalysisUnavailability = useOptionalServiceStatus(OptionalServicesNames.SensitivityAnalysis);
@@ -172,7 +188,7 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
             }
             setComputationStopped(false);
             dispatch(setComputationStarting(true));
-            dispatch(setComputingStatus(computingType, RunningStatus.RUNNING));
+            dispatch(setComputingStatus(computingType, RunningStatus.PRELOADING));
             fnStart()
                 .then(fnThen)
                 .catch((error) => {
@@ -222,7 +238,7 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
             () => startSecurityAnalysis(studyUuid, currentNode?.id, currentRootNetworkUuid),
             () => {},
             null,
-            null
+            'startSecurityAnalysisError'
         );
     }, [studyUuid, currentNode?.id, currentRootNetworkUuid, startComputationAsync]);
 
@@ -255,7 +271,7 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
         }
 
         return {
-            LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS: {
+            [LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS]: {
                 messageId: 'LoadFlow',
                 startComputation() {
                     // with DynaFlow provider, we need to verify that the current node is a security node before starting the computation.
@@ -271,7 +287,7 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
                     actionOnRunnables(ComputingType.LOAD_FLOW, () => stopLoadFlow(studyUuid, currentNode?.id, false));
                 },
             },
-            LOAD_FLOW_WITH_RATIO_TAP_CHANGERS: {
+            [LOAD_FLOW_WITH_RATIO_TAP_CHANGERS]: {
                 messageId: 'LoadFlowWithRatioTapChangers',
                 startComputation() {
                     checkForbiddenProvider(studyUuid, ComputingType.LOAD_FLOW, getLoadFlowProvider, [
@@ -490,6 +506,25 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
                 },
             },
 
+            [ComputingType.LOGICAL_CONTROLS]: {
+                messageId: 'LogicalControls',
+                startComputation() {
+                    startComputationAsync(
+                        ComputingType.LOGICAL_CONTROLS,
+                        null,
+                        () => startLogicalControls(studyUuid, currentNode?.id, currentRootNetworkUuid),
+                        () => {},
+                        null,
+                        'startLogicalControlsError'
+                    );
+                },
+                actionOnRunnable() {
+                    actionOnRunnables(ComputingType.LOGICAL_CONTROLS, () =>
+                        stopLogicalControls(studyUuid, currentNode?.id, currentRootNetworkUuid)
+                    );
+                },
+            },
+
             [ComputingType.PCC_MIN]: {
                 messageId: 'PccMin',
                 startComputation() {
@@ -524,13 +559,29 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
         subscribeDebug,
     ]);
 
+    const canRun = useCallback(
+        (runnableType) => (LOAD_FLOW_RUNNABLES.includes(runnableType) ? !isLoadFlowBlocked : !isComputationBlocked),
+        [isLoadFlowBlocked, isComputationBlocked]
+    );
+
+    const getReachedQuota = useCallback(
+        (runnableType) => {
+            // both load flows share the same quota
+            const quota =
+                userQuotaState[LOAD_FLOW_RUNNABLES.includes(runnableType) ? ComputingType.LOAD_FLOW : runnableType];
+            // a quota without max is not limited
+            return quota?.max != null && quota.current >= quota.max ? quota : undefined;
+        },
+        [userQuotaState]
+    );
+
     // running status is refreshed more often, so we memoize it apart
     const getRunningStatus = useCallback(
         (runnableType) => {
             switch (runnableType) {
-                case 'LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS':
+                case LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS:
                     return loadFlowWithoutRatioTapChangersStatus;
-                case 'LOAD_FLOW_WITH_RATIO_TAP_CHANGERS':
+                case LOAD_FLOW_WITH_RATIO_TAP_CHANGERS:
                     return loadFlowWithRatioTapChangersStatus;
                 case ComputingType.SECURITY_ANALYSIS:
                     return securityAnalysisStatus;
@@ -548,6 +599,8 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
                     return voltageInitStatus;
                 case ComputingType.STATE_ESTIMATION:
                     return stateEstimationStatus;
+                case ComputingType.LOGICAL_CONTROLS:
+                    return logicalControlsStatus;
                 case ComputingType.PCC_MIN:
                     return pccMinStatus;
                 default:
@@ -565,6 +618,7 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
             dynamicMarginCalculationStatus,
             voltageInitStatus,
             stateEstimationStatus,
+            logicalControlsStatus,
             pccMinStatus,
         ]
     );
@@ -572,8 +626,8 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
     // list of visible runnable isn't static
     const activeRunnables = useMemo(() => {
         return [
-            'LOAD_FLOW_WITH_RATIO_TAP_CHANGERS',
-            'LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS',
+            LOAD_FLOW_WITH_RATIO_TAP_CHANGERS,
+            LOAD_FLOW_WITHOUT_RATIO_TAP_CHANGERS,
             ...(securityAnalysisAvailability === OptionalServicesStatus.Up ? [ComputingType.SECURITY_ANALYSIS] : []),
             ...(sensitivityAnalysisUnavailability === OptionalServicesStatus.Up
                 ? [ComputingType.SENSITIVITY_ANALYSIS]
@@ -592,6 +646,9 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
             ...(stateEstimationAvailability === OptionalServicesStatus.Up && isDeveloperMode
                 ? [ComputingType.STATE_ESTIMATION]
                 : []),
+            ...(stateEstimationAvailability === OptionalServicesStatus.Up && isDeveloperMode
+                ? [ComputingType.LOGICAL_CONTROLS]
+                : []),
             ...(pccMinAvailability === OptionalServicesStatus.Up ? [ComputingType.PCC_MIN] : []),
         ];
     }, [
@@ -608,15 +665,15 @@ export function RunButtonContainer({ studyUuid, currentNode, currentRootNetworkU
     ]);
 
     return (
-        <>
-            <RunButton
-                runnables={runnables}
-                activeRunnables={activeRunnables}
-                getStatus={getRunningStatus}
-                computationStopped={computationStopped}
-                disabled={isModificationsInProgress || disabled}
-            />
-        </>
+        <RunButton
+            runnables={runnables}
+            activeRunnables={activeRunnables}
+            getStatus={getRunningStatus}
+            computationStopped={computationStopped}
+            disabled={!isNodeRunnable}
+            canRun={canRun}
+            getReachedQuota={getReachedQuota}
+        />
     );
 }
 
@@ -624,5 +681,4 @@ RunButtonContainer.propTypes = {
     studyUuid: PropTypes.string.isRequired,
     currentNode: PropTypes.object,
     currentRootNetworkUuid: PropTypes.string.isRequired,
-    disabled: PropTypes.bool,
 };

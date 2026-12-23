@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Box, Button, Checkbox, FormControlLabel, FormGroup, Grid2 as Grid, Stack } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, FormGroup, Grid, Stack } from '@mui/material';
 import {
     CustomFormProvider,
     DirectoryItemsInput,
@@ -34,6 +34,7 @@ import { ModificationDialogContent } from 'components/dialogs/commons/modificati
 
 export default function GeneratePrefilledModelDialog({
     open,
+    isReadOnly = false,
     equipmentType,
     onGenerate,
 }: Readonly<GeneratePrefilledModelDialogProps>) {
@@ -104,13 +105,13 @@ export default function GeneratePrefilledModelDialog({
     );
 
     return (
-        <CustomFormProvider validationSchema={schema} {...formMethods}>
+        <CustomFormProvider isReadOnly={isReadOnly} validationSchema={schema} {...formMethods}>
             <ModificationDialogContent
                 titleId="GeneratePrefilledModel"
                 open={open.value}
                 closeAndClear={closeAndClear}
                 submitButton={submitButton}
-                PaperProps={{ sx: styles.dialogContent }}
+                slotProps={{ paper: { sx: styles.dialogContent } }}
             >
                 <Stack spacing={2}>
                     <Grid>

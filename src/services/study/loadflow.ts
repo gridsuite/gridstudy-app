@@ -6,9 +6,9 @@
  */
 
 import { getStudyUrl, getStudyUrlWithNodeUuidAndRootNetworkUuid } from './index';
-import { backendFetch, backendFetchJson, backendFetchText } from '@gridsuite/commons-ui';
+import { backendFetch, backendFetchJson, backendFetchText, ResultsQueryParams } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
-import { ResultsQueryParams } from '../../components/results/common/global-filter/types/global-filter.type';
+import { isComputationFinished, getLoadFlowRunningStatus } from '../../components/utils/running-status';
 
 export function setLoadFlowParameters(studyUuid: UUID, newParams: any) {
     console.info('set load flow parameters');
@@ -21,6 +21,15 @@ export function setLoadFlowParameters(studyUuid: UUID, newParams: any) {
             'Content-Type': 'application/json',
         },
         body: newParams ? JSON.stringify(newParams) : null,
+    });
+}
+
+export function resetLoadFlowParameters(studyUuid: UUID) {
+    console.info('reset load flow parameters');
+    const resetLoadFlowParametersUrl = getStudyUrl(studyUuid) + '/loadflow/parameters/reset';
+    console.debug(resetLoadFlowParametersUrl);
+    return backendFetch(resetLoadFlowParametersUrl, {
+        method: 'POST',
     });
 }
 
@@ -87,7 +96,12 @@ export function stopLoadFlow(
     return backendFetch(stopLoadFlowUrl, { method: 'put' });
 }
 
-export function fetchLoadFlowStatus(studyUuid: UUID, currentNodeUuid: UUID, currentRootNetworkUuid: UUID) {
+export function fetchLoadFlowStatus(
+    studyUuid: UUID,
+    currentNodeUuid: UUID,
+    currentRootNetworkUuid: UUID,
+    init?: RequestInit
+) {
     console.info(
         `Fetching loadFlow status on study '${studyUuid}', on root network '${currentRootNetworkUuid}' and node '${currentNodeUuid}' ...`
     );
@@ -95,7 +109,7 @@ export function fetchLoadFlowStatus(studyUuid: UUID, currentNodeUuid: UUID, curr
         getStudyUrlWithNodeUuidAndRootNetworkUuid(studyUuid, currentNodeUuid, currentRootNetworkUuid) +
         '/loadflow/status';
     console.debug(url);
-    return backendFetchText(url);
+    return backendFetchText(url, init);
 }
 
 export function fetchLoadFlowComputationInfos(studyUuid: UUID, currentNodeUuid: UUID, currentRootNetworkUuid: UUID) {
@@ -109,12 +123,18 @@ export function fetchLoadFlowComputationInfos(studyUuid: UUID, currentNodeUuid: 
     return backendFetchJson(url);
 }
 
-export function fetchLoadFlowResult(
+export async function fetchLoadFlowResult(
     studyUuid: UUID,
     currentNodeUuid: UUID,
     currentRootNetworkUuid: UUID,
     queryParams: ResultsQueryParams
 ) {
+    const status = getLoadFlowRunningStatus(
+        await fetchLoadFlowStatus(studyUuid, currentNodeUuid, currentRootNetworkUuid)
+    );
+    if (!isComputationFinished(status)) {
+        return null;
+    }
     console.info(
         `Fetching loadflow result on study '${studyUuid}', on root network '${currentRootNetworkUuid}' and node '${currentNodeUuid}' ...`
     );
@@ -146,12 +166,18 @@ export function fetchLoadFlowModifications(studyUuid: UUID, currentNodeUuid: UUI
     return backendFetchJson(url);
 }
 
-export function fetchLimitViolations(
+export async function fetchLimitViolations(
     studyUuid: UUID,
     currentNodeUuid: UUID,
     currentRootNetworkUuid: UUID,
     queryParams: ResultsQueryParams
 ) {
+    const status = getLoadFlowRunningStatus(
+        await fetchLoadFlowStatus(studyUuid, currentNodeUuid, currentRootNetworkUuid)
+    );
+    if (!isComputationFinished(status)) {
+        return null;
+    }
     console.info(`Fetching limit violations ...`);
     const { sort, filters, globalFilters } = queryParams || {};
     const params = new URLSearchParams({});

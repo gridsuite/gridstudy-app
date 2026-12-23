@@ -28,6 +28,9 @@ import {
     lineModificationEmptyFormData,
     LineModificationFormData,
     lineModificationDtoToForm,
+    LINE_TAB_FIELDS,
+    LineDialogTab,
+    useTabs,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { ModificationDialog } from '../../../commons/modificationDialog';
@@ -48,7 +51,7 @@ import { useFormWithDirtyTracking } from 'components/dialogs/commons/use-form-wi
 import PositionDiagramPane from '../../../../grid-layout/cards/diagrams/singleLineDiagram/positionDiagram/position-diagram-pane';
 import useVoltageLevelsListInfos from '../../../../../hooks/use-voltage-levels-list-infos';
 import { WithModificationId } from 'services/network-modification-types';
-import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import { EquipmentModificationDialogProps } from 'components/graph/menus/network-modifications/network-modification.type';
 
 interface LineModificationDtoWithId extends LineModificationDto, WithModificationId {}
 
@@ -74,6 +77,7 @@ const LineModificationDialog = ({
     currentNode,
     currentRootNetworkUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: Readonly<LineModificationDialogProps>) => {
@@ -92,6 +96,13 @@ const LineModificationDialog = ({
     });
 
     const { reset, setValue, getValues, watch } = formMethods;
+
+    const { errors } = formMethods.formState;
+    const useTabsReturn = useTabs<LineDialogTab>({
+        defaultTab: LineDialogTab.CONNECTIVITY_TAB,
+        errors,
+        tabFields: LINE_TAB_FIELDS,
+    });
 
     const editSegmentsValue = watch(FieldConstants.LINE_SEGMENTS) as LineSegmentsFormData;
     const applySegmentsLimits = watch(FieldConstants.APPLY_SEGMENTS_LIMITS) as boolean;
@@ -260,6 +271,7 @@ const LineModificationDialog = ({
 
     return (
         <CustomFormProvider
+            isReadOnly={isReadOnly}
             validationSchema={lineModificationFormSchema}
             removeOptional={true}
             {...formMethods}
@@ -272,6 +284,7 @@ const LineModificationDialog = ({
                 onSave={onSubmit}
                 maxWidth={'xl'}
                 titleId="ModifyLine"
+                onValidationError={useTabsReturn.onError}
                 open={open}
                 keepMounted={true}
                 isDataFetching={
@@ -302,6 +315,7 @@ const LineModificationDialog = ({
                             PositionDiagramPane={PositionDiagramPane}
                             fetchBusesOrBusbarSections={fetchBusesOrBusbarSections}
                             isModification
+                            useTabsReturn={useTabsReturn}
                         />
                         <LineTypeSegmentDialog
                             open={isOpenLineTypesCatalogDialog}

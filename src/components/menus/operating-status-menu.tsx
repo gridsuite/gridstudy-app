@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
@@ -24,14 +24,12 @@ import {
     type EquipmentInfos,
     EquipmentType,
     type ExtendedEquipmentType,
-    type MuiStyles,
     OperatingStatus,
     snackWithFallback,
     useSnackMessage,
     PARAM_DEVELOPER_MODE,
 } from '@gridsuite/commons-ui';
-import { isNodeBuilt, isNodeReadOnly } from '../graph/util/model-functions';
-import { useIsAnyNodeBuilding } from '../utils/is-any-node-building-hook';
+import { useCanModifyEquipment } from './use-can-modify-equipment';
 import { BRANCH_SIDE } from '../network/constants';
 import { EQUIPMENT_INFOS_TYPES } from '../utils/equipment-types';
 import {
@@ -49,15 +47,7 @@ import { getCommonEquipmentType } from 'components/grid-layout/cards/diagrams/di
 import type { UUID } from 'node:crypto';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
 import { CurrentTreeNode } from '../graph/tree-node.type';
-
-const styles = {
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
+import { contextMenuStyles } from './styles';
 
 export type MenuBranchProps = {
     equipment: MapEquipment;
@@ -97,7 +87,6 @@ const withOperatingStatusMenu =
     }: MenuBranchProps) => {
         const intl = useIntl();
         const { snackError } = useSnackMessage();
-        const isAnyNodeBuilding = useIsAnyNodeBuilding();
         const { getNameOrId } = useNameOrId();
         const [equipmentInfos, setEquipmentInfos] = useState<EquipmentInfos | null>(null);
 
@@ -127,20 +116,8 @@ const withOperatingStatusMenu =
             }
         }, [studyUuid, currentNode?.id, currentRootNetworkUuid, equipmentType, equipment?.id]);
 
-        const isNodeEditable = useMemo(
-            function () {
-                if (currentNode) {
-                    return (
-                        equipmentInfos &&
-                        isNodeBuilt(currentNode) &&
-                        !isNodeReadOnly(currentNode) &&
-                        !isAnyNodeBuilding &&
-                        !modificationInProgress
-                    );
-                }
-            },
-            [equipmentInfos, currentNode, isAnyNodeBuilding, modificationInProgress]
-        );
+        const canModifyEquipment = useCanModifyEquipment();
+        const isNodeEditable = !!equipmentInfos && canModifyEquipment && !modificationInProgress;
 
         function handleError(error: Error, translationKey: string) {
             snackWithFallback(snackError, error, { headerId: getTranslationKey(translationKey) });
@@ -218,7 +195,7 @@ const withOperatingStatusMenu =
                         EquipmentType.HVDC_LINE,
                     ].includes(equipmentType) && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleLockout()}
                             disabled={
                                 !isNodeEditable || equipmentInfos?.operatingStatus === OperatingStatus.PLANNED_OUTAGE
@@ -240,7 +217,7 @@ const withOperatingStatusMenu =
                         </CustomMenuItem>
                     )}
                     <CustomMenuItem
-                        sx={styles.menuItem}
+                        sx={contextMenuStyles.menuItem}
                         onClick={handleTrip}
                         disabled={!isNodeEditable || equipmentInfos?.operatingStatus === OperatingStatus.FORCED_OUTAGE}
                     >
@@ -270,7 +247,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleEnergise(BRANCH_SIDE.ONE)}
                             disabled={
                                 !isNodeEditable ||
@@ -302,7 +279,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleEnergise(BRANCH_SIDE.TWO)}
                             disabled={
                                 !isNodeEditable ||
@@ -334,7 +311,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleSwitchOn()}
                             disabled={
                                 !isNodeEditable ||
@@ -357,7 +334,7 @@ const withOperatingStatusMenu =
                         </CustomMenuItem>
                     )}
                     <CustomMenuItem
-                        sx={styles.menuItem}
+                        sx={contextMenuStyles.menuItem}
                         onClick={() => {
                             const commonType = getCommonEquipmentType(equipmentType);
                             if (commonType) {
@@ -384,7 +361,7 @@ const withOperatingStatusMenu =
                         equipmentType === EquipmentType.LINE ||
                         (equipmentType === EquipmentType.HVDC_LINE && equipmentSubtype !== null)) && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleOpenModificationDialog(equipment.id, equipmentType, equipmentSubtype)}
                             disabled={!isNodeEditable}
                         >
@@ -396,7 +373,7 @@ const withOperatingStatusMenu =
                                 primary={
                                     <Typography noWrap>
                                         {intl.formatMessage({
-                                            id: 'ModifyFromMenu',
+                                            id: 'menu.modify',
                                         })}
                                     </Typography>
                                 }

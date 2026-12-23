@@ -7,7 +7,6 @@
 
 import { memo, useCallback } from 'react';
 import { Box } from '@mui/material';
-import type { DiagramAdditionalMetadata } from '../../../../grid-layout/cards/diagrams/diagram.type';
 import NetworkAreaDiagramContent from '../../../../grid-layout/cards/diagrams/networkAreaDiagram/network-area-diagram-content';
 import { DiagramMetadata } from '@powsybl/network-viewer';
 import type { UUID } from 'node:crypto';
@@ -19,6 +18,7 @@ import { useWorkspacePanelActions } from '../../../hooks/use-workspace-panel-act
 import { useDiagramNavigation } from '../../../diagrams/common/use-diagram-navigation';
 import { useNadVoltageLevelFilter } from '../../../diagrams/nad/use-nad-voltage-level-filter';
 import { useNadInfoFilter } from '../../../diagrams/nad/use-nad-info-filter';
+import { useNadPanelLocalState } from '../../../diagrams/nad/use-nad-panel-local-state';
 
 interface NadPanelContentProps {
     panelId: UUID;
@@ -35,25 +35,41 @@ export const NadPanelContent = memo(function NadPanelContent({
 }: NadPanelContentProps) {
     const { addToNadNavigationHistory, associateVoltageLevelWithNad } = useWorkspacePanelActions();
 
-    const { diagram, loading, globalError, updateDiagram, handleSaveNad, replaceNadConfig, moveNode, moveTextNode } =
-        useNadDiagram({
-            panelId,
-            studyUuid,
-            currentNodeId,
-            currentRootNetworkUuid,
-        });
+    // Voltages checked in the voltage filter, kept here so that loading another NAD can reset them:
+    // back to `undefined`, all the voltages of the new NAD get checked once drawn.
+    const [voltageSelection, setVoltageSelection] = useNadPanelLocalState(panelId, 'selectedNominalVoltages');
+    const resetVoltageSelection = useCallback(() => setVoltageSelection(undefined), [setVoltageSelection]);
+
+    const {
+        diagram,
+        shownVoltageLevelIds,
+        isFilterDeleted,
+        hasHiddenVoltageLevels,
+        loading,
+        globalError,
+        editDiagram,
+        replaceNadConfig,
+        editHistory,
+        restoreHistoryState,
+    } = useNadDiagram({
+        panelId,
+        studyUuid,
+        currentNodeId,
+        currentRootNetworkUuid,
+        onNadReplaced: resetVoltageSelection,
+    });
 
     const { handleShowInSpreadsheet } = useDiagramNavigation();
 
-    // Voltage-level band filtering using CSS classes. The context key changes only when a different NAD
-    // is loaded (nadConfigUuid), which resets the filter. Changing the filter, the node or the root
-    // network keeps the current selection.
-    const filterContextKey = diagram.nadConfigUuid ?? '';
-    const { presentNominalVoltages, selectedNominalVoltages, setSelectedNominalVoltages, unselectedVlNames } =
-        useNadVoltageLevelFilter(diagram.svg?.metadata as DiagramMetadata | null | undefined, filterContextKey);
+    // Voltage-level band filtering using CSS classes
+    const { presentNominalVoltages, selectedNominalVoltages, unselectedVlNames } = useNadVoltageLevelFilter(
+        diagram.svg?.metadata as DiagramMetadata | null | undefined,
+        voltageSelection,
+        setVoltageSelection
+    );
 
     // Information-layer filtering (P/Q values, % IST, arrows, labels) using CSS classes
-    const { selectedInfos, toggleSelectedInfo, hiddenInfoSelectors } = useNadInfoFilter();
+    const { selectedInfos, toggleSelectedInfo, hiddenInfoSelectors } = useNadInfoFilter(panelId);
 
     // Handle voltage level click in NAD: add to history + open/associate SLD
     const handleVoltageLevelClick = useCallback(
@@ -62,27 +78,6 @@ export const NadPanelContent = memo(function NadPanelContent({
             associateVoltageLevelWithNad({ voltageLevelId, nadPanelId: panelId });
         },
         [panelId, addToNadNavigationHistory, associateVoltageLevelWithNad]
-    );
-
-    const handleUpdateVoltageLevels = useCallback(
-        (params: { voltageLevelIds: string[]; voltageLevelToExpandIds: string[]; voltageLevelToOmitIds: string[] }) => {
-            updateDiagram(params, true);
-        },
-        [updateDiagram]
-    );
-
-    const handleUpdateVoltageLevelsFromFilter = useCallback(
-        (filterUuid?: UUID) => {
-            updateDiagram({ currentFilterUuid: filterUuid }, true);
-        },
-        [updateDiagram]
-    );
-
-    const handleReplaceNad = useCallback(
-        (name: string, nadConfigUuid?: UUID, filterUuid?: UUID) => {
-            replaceNadConfig(name, nadConfigUuid, filterUuid);
-        },
-        [replaceNadConfig]
     );
 
     return (
@@ -96,27 +91,25 @@ export const NadPanelContent = memo(function NadPanelContent({
             >
                 <DiagramWrapper loading={loading} hasSvg={!!diagram.svg} globalError={globalError}>
                     <NetworkAreaDiagramContent
-                        voltageLevelIds={diagram.voltageLevelIds || []}
-                        voltageLevelToExpandIds={diagram.voltageLevelToExpandIds || []}
-                        voltageLevelToOmitIds={diagram.voltageLevelToOmitIds || []}
                         showInSpreadsheet={handleShowInSpreadsheet}
                         svg={diagram.svg?.svg ?? undefined}
-                        svgMetadata={(diagram.svg?.metadata as DiagramMetadata) ?? undefined}
-                        additionalMetadata={diagram.svg?.additionalMetadata as DiagramAdditionalMetadata | undefined}
-                        svgVoltageLevels={diagram.voltageLevelIds}
+                        svgMetadata={diagram.svg?.metadata ?? undefined}
+                        additionalMetadata={diagram.svg?.additionalMetadata ?? undefined}
+                        shownVoltageLevelIds={shownVoltageLevelIds}
                         hiddenVoltageBands={unselectedVlNames}
                         hiddenInfoSelectors={hiddenInfoSelectors}
-                        areVoltageLevelNamesHidden={!selectedInfos.voltageLevelName}
+                        areVoltageLevelNamesHidden={false}
                         loadingState={loading}
-                        isNadCreationFromFilter={!!diagram.filterUuid}
+                        filterUuid={diagram.filterUuid}
+                        filterName={diagram.filterName}
+                        isFilterDeleted={isFilterDeleted}
+                        hasHiddenVoltageLevels={hasHiddenVoltageLevels}
                         visible
                         onVoltageLevelClick={handleVoltageLevelClick}
-                        onUpdateVoltageLevels={handleUpdateVoltageLevels}
-                        onUpdateVoltageLevelsFromFilter={handleUpdateVoltageLevelsFromFilter}
-                        onMoveNode={moveNode}
-                        onMoveTextNode={moveTextNode}
-                        onReplaceNad={handleReplaceNad}
-                        onSaveNad={handleSaveNad}
+                        onEdit={editDiagram}
+                        onReplaceNad={replaceNadConfig}
+                        editHistory={editHistory}
+                        restoreHistoryState={restoreHistoryState}
                         nadPanelId={panelId}
                     />
                 </DiagramWrapper>
@@ -127,7 +120,7 @@ export const NadPanelContent = memo(function NadPanelContent({
                     nadPanelId={panelId}
                     allNominalVoltages={presentNominalVoltages}
                     selectedNominalVoltages={selectedNominalVoltages}
-                    onNominalVoltagesChange={setSelectedNominalVoltages}
+                    onNominalVoltagesChange={setVoltageSelection}
                     selectedInfos={selectedInfos}
                     onSelectedInfoToggle={toggleSelectedInfo}
                 />

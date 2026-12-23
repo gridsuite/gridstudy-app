@@ -10,17 +10,23 @@ import type { Action } from 'redux';
 import {
     BaseVoltage,
     ComputingType,
+    FilterConfig,
+    GlobalFilter,
     type GsLang,
     type GsLangUser,
     type GsTheme,
     type Identifiable,
+    LogType,
     type NetworkVisualizationParameters,
     PARAM_DEVELOPER_MODE,
     PARAM_LANGUAGE,
     PARAM_THEME,
+    RunningStatus,
+    SortConfig,
+    TableSortConfig,
+    TableType,
 } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
-import type { UnknownArray } from 'type-fest';
 import type NetworkModificationTreeModel from '../components/graph/network-modification-tree-model';
 import type { MapHvdcLine, MapLine, MapSubstation, MapTieLine } from '@powsybl/network-viewer';
 import type {
@@ -29,21 +35,16 @@ import type {
     NodeSelectionForCopy,
     OneBusShortCircuitAnalysisContext,
 } from './reducer.type';
-import type { TableSortConfig, TableSortKeysType } from '../types/custom-aggrid-types';
+
 import {
-    FilterConfig,
     LogsPaginationConfig,
     PaginationConfig,
     PccminTab,
     SecurityAnalysisTab,
     SensitivityAnalysisTab,
     ShortcircuitAnalysisTab,
-    SortConfig,
-    TableType,
 } from '../types/custom-aggrid-types';
-import type { RunningStatus } from '../components/utils/running-status';
 import type { IOptionalService } from '../components/utils/optional-services';
-import type { GlobalFilter } from '../components/results/common/global-filter/types/global-filter.type';
 import {
     LOGS_PAGINATION_STORE_FIELD,
     PCCMIN_ANALYSIS_PAGINATION_STORE_FIELD,
@@ -60,10 +61,11 @@ import {
     type SpreadsheetOptionalLoadingParameters,
     type SpreadsheetTabDefinition,
 } from '../components/spreadsheet-view/types/spreadsheet.type';
-import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification-menu.type';
+import type { RootNetworkMetadata } from 'components/graph/menus/network-modifications/network-modification.type';
 import type { NodeInsertModes, RootNetworkIndexationStatus } from 'types/notification-types';
-import { ComputingAndNetworkModificationType } from 'utils/report/report.type';
 import { NodeAlias } from '../components/spreadsheet-view/types/node-alias.type';
+import type { NodeActivity } from '../components/node-activity/types/node-activity.type';
+import type { NodeValidity } from '../components/spreadsheet-view/columns/utils/column-validity';
 
 export type TableValue<TValue = unknown> = {
     uuid: UUID;
@@ -100,9 +102,6 @@ export type AppActions =
     | CopiedNetworkModificationsAction
     | SetModificationsDrawerOpenAction
     | CenterOnSubstationAction
-    | AddNotificationAction
-    | RemoveNotificationByNodeAction
-    | SetModificationsInProgressAction
     | SetComputingStatusAction
     | SetComputingStatusParametersAction<ParameterizedComputingType>
     | SetComputationStartingAction
@@ -136,11 +135,12 @@ export type AppActions =
     | LogsResultPaginationAction
     | ResetLogsPaginationAction
     | SetActiveSpreadsheetTabAction
-    | SetAddedSpreadsheetTabAction
     | UpdateColumnFiltersAction
     | AddGlobalFiltersAction
     | RemoveGlobalFiltersAction
-    | ClearGlobalFiltersAction;
+    | ClearGlobalFiltersAction
+    | SetNodeActivitiesAction
+    | UpdateAliasedNodesValidityAction;
 
 export const SET_APP_TAB_INDEX = 'SET_APP_TAB_INDEX';
 export type SetAppTabIndexAction = Readonly<Action<typeof SET_APP_TAB_INDEX>> & {
@@ -786,42 +786,6 @@ export function centerOnSubstation(substationId: string): CenterOnSubstationActi
     };
 }
 
-export const ADD_NOTIFICATION = 'ADD_NOTIFICATION';
-export type AddNotificationAction = Readonly<Action<typeof ADD_NOTIFICATION>> & {
-    notificationIds: UUID[];
-};
-
-export function addNotification(notificationIds: UUID[]): AddNotificationAction {
-    return {
-        type: ADD_NOTIFICATION,
-        notificationIds: notificationIds,
-    };
-}
-
-export const REMOVE_NOTIFICATION_BY_NODE = 'REMOVE_NOTIFICATION_BY_NODE';
-export type RemoveNotificationByNodeAction = Readonly<Action<typeof REMOVE_NOTIFICATION_BY_NODE>> & {
-    notificationIds: UnknownArray;
-};
-
-export function removeNotificationByNode(notificationIds: UnknownArray): RemoveNotificationByNodeAction {
-    return {
-        type: REMOVE_NOTIFICATION_BY_NODE,
-        notificationIds: notificationIds,
-    };
-}
-
-export const SET_MODIFICATIONS_IN_PROGRESS = 'SET_MODIFICATIONS_IN_PROGRESS';
-export type SetModificationsInProgressAction = Readonly<Action<typeof SET_MODIFICATIONS_IN_PROGRESS>> & {
-    isModificationsInProgress: boolean;
-};
-
-export function setModificationsInProgress(isModificationsInProgress: boolean): SetModificationsInProgressAction {
-    return {
-        type: SET_MODIFICATIONS_IN_PROGRESS,
-        isModificationsInProgress: isModificationsInProgress,
-    };
-}
-
 export const SET_COMPUTING_STATUS = 'SET_COMPUTING_STATUS';
 export type SetComputingStatusAction = Readonly<Action<typeof SET_COMPUTING_STATUS>> & {
     computingType: ComputingType;
@@ -1166,12 +1130,12 @@ export function resetLogsFilter(): ResetLogsFilterAction {
 
 export const LOGS_RESULT_PAGINATION = 'LOGS_RESULT_PAGINATION';
 export type LogsResultPaginationAction = Readonly<Action<typeof LOGS_RESULT_PAGINATION>> & {
-    paginationTab: ComputingAndNetworkModificationType;
+    paginationTab: LogType;
     [LOGS_PAGINATION_STORE_FIELD]: LogsPaginationConfig;
 };
 
 export function setLogsResultPagination(
-    paginationTab: ComputingAndNetworkModificationType,
+    paginationTab: LogType,
     logsPagination: LogsPaginationConfig
 ): LogsResultPaginationAction {
     return {
@@ -1206,12 +1170,12 @@ export function updateSpreadsheetPartialData(
 
 export const TABLE_SORT = 'TABLE_SORT';
 export type TableSortAction = Readonly<Action<typeof TABLE_SORT>> & {
-    table: TableSortKeysType;
+    table: string;
     tab: string; //AppState['tableSort'][T];
     sort: SortConfig[];
 };
 
-export function setTableSort(table: TableSortKeysType, tab: string, sort: SortConfig[]): TableSortAction {
+export function setTableSort(table: string, tab: string, sort: SortConfig[]): TableSortAction {
     return {
         type: TABLE_SORT,
         table,
@@ -1276,18 +1240,6 @@ export type SetActiveSpreadsheetTabAction = Readonly<Action<typeof SET_ACTIVE_SP
 export function setActiveSpreadsheetTab(tabUuid: UUID | null): SetActiveSpreadsheetTabAction {
     return {
         type: SET_ACTIVE_SPREADSHEET_TAB,
-        tabUuid,
-    };
-}
-
-export const SET_ADDED_SPREADSHEET_TAB = 'SET_ADDED_SPREADSHEET_TAB';
-export type SetAddedSpreadsheetTabAction = Readonly<Action<typeof SET_ADDED_SPREADSHEET_TAB>> & {
-    tabUuid: UUID | null;
-};
-
-export function setAddedSpreadsheetTab(tabUuid: UUID | null): SetAddedSpreadsheetTabAction {
-    return {
-        type: SET_ADDED_SPREADSHEET_TAB,
         tabUuid,
     };
 }
@@ -1415,6 +1367,18 @@ export function selectSyncEnabled(syncEnabled: boolean): SelectSyncEnabledAction
     };
 }
 
+export const SET_NODE_ACTIVITIES = 'SET_NODE_ACTIVITIES';
+export type SetNodeActivitiesAction = Readonly<Action<typeof SET_NODE_ACTIVITIES>> & {
+    nodeActivities: NodeActivity[];
+};
+
+export function setNodeActivities(nodeActivities: NodeActivity[]): SetNodeActivitiesAction {
+    return {
+        type: SET_NODE_ACTIVITIES,
+        nodeActivities,
+    };
+}
+
 export const UPDATE_NODE_ALIASES = 'UPDATE_NODE_ALIASES';
 export type UpdateNodeAliasesAction = Readonly<Action<typeof UPDATE_NODE_ALIASES>> & {
     nodeAliases: NodeAlias[];
@@ -1424,5 +1388,19 @@ export function updateNodeAliases(nodeAliases: NodeAlias[]): UpdateNodeAliasesAc
     return {
         type: UPDATE_NODE_ALIASES,
         nodeAliases,
+    };
+}
+
+export const UPDATE_ALIASED_NODES_VALIDITY = 'UPDATE_ALIASED_NODES_VALIDITY';
+export type UpdateAliasedNodesValidityAction = Readonly<Action<typeof UPDATE_ALIASED_NODES_VALIDITY>> & {
+    aliasedNodesValidity: Record<string, NodeValidity>;
+};
+
+export function updateAliasedNodesValidity(
+    aliasedNodesValidity: Record<string, NodeValidity>
+): UpdateAliasedNodesValidityAction {
+    return {
+        type: UPDATE_ALIASED_NODES_VALIDITY,
+        aliasedNodesValidity,
     };
 }

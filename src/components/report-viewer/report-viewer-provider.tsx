@@ -6,25 +6,25 @@
  */
 import { PropsWithChildren, useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import {
+    ReportFetcherContext,
+    ReportFilterContext,
+    FilterConfig,
+    LogType,
+    ReportFetcherContextValue,
+    ReportFilterContextValue,
+    PaginationConfig,
+    TableType,
+} from '@gridsuite/commons-ui';
 import { AppState } from '../../redux/reducer.type';
 import { updateColumnFiltersAction } from '../../redux/actions';
 import { getColumnFiltersFromState } from '../../redux/selectors/filter-selectors';
 import { useLogsPagination } from './use-logs-pagination';
 import { useReportFetcher } from '../../hooks/use-report-fetcher';
-import {
-    ReportFetcherContext,
-    ReportFilterContext,
-    FilterConfig,
-    LogsPaginationConfig,
-    ReportFetcherContextValue,
-    ReportFilterContextValue,
-} from '@gridsuite/commons-ui';
-import { TableType } from '../../types/custom-aggrid-types';
-import { ComputingAndNetworkModificationType } from '../../utils/report/report.type';
 import { COMPUTING_AND_NETWORK_MODIFICATION_TYPE } from '../../utils/report/report.constant';
 
 type ReportViewerProviderProps = PropsWithChildren<{
-    reportType: ComputingAndNetworkModificationType;
+    reportType: LogType;
 }>;
 
 export function ReportViewerProvider({ reportType, children }: ReportViewerProviderProps) {
@@ -49,8 +49,11 @@ export function ReportViewerProvider({ reportType, children }: ReportViewerProvi
     const { pagination, setPagination } = useLogsPagination(reportType);
 
     const changePagination = useCallback(
-        (config: LogsPaginationConfig) => {
-            setPagination(config);
+        (config: PaginationConfig) => {
+            setPagination({
+                page: config.page,
+                rowsPerPage: typeof config.rowsPerPage === 'number' ? config.rowsPerPage : config.rowsPerPage.value,
+            });
         },
         [setPagination]
     );

@@ -7,14 +7,14 @@
 
 import { memo, type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
 import { EquipmentTable } from './equipment-table';
-import { type Identifiable, type MuiStyles } from '@gridsuite/commons-ui';
+import { FilterConfig, type Identifiable, type MuiStyles, TableType, updateAgGridFilters } from '@gridsuite/commons-ui';
 import { SpreadsheetEquipmentType, type SpreadsheetTabDefinition } from '../../types/spreadsheet.type';
 import { type CurrentTreeNode } from 'components/graph/tree-node.type';
 import { type AgGridReact } from 'ag-grid-react';
 import { Alert, Box } from '@mui/material';
 import { useEquipmentModification } from './hooks/use-equipment-modification';
 import { FormattedMessage } from 'react-intl';
-import { CustomColDef, FilterConfig, TableType } from 'types/custom-aggrid-types';
+import { CustomColDef } from 'types/custom-aggrid-types';
 import { useGridCalculations } from 'components/spreadsheet-view/spreadsheet/spreadsheet-content/hooks/use-grid-calculations';
 import { useColumnManagement } from './hooks/use-column-management';
 import { PanelType } from 'components/workspace/types/workspace.types';
@@ -27,10 +27,7 @@ import type { RootState } from '../../../../redux/store';
 import { selectPanelTargetEquipment } from '../../../../redux/slices/workspace-selectors';
 import type { UUID } from 'node:crypto';
 import { useWorkspacePanelActions } from '../../../workspace/hooks/use-workspace-panel-actions';
-import { updateAgGridFilters } from '../../../custom-aggrid/custom-aggrid-filters/utils/aggrid-filters-utils';
 import { getColumnFiltersFromState } from '../../../../redux/selectors/filter-selectors';
-
-import { SPREADSHEET_INVALID_CELL_CLASS } from '../../columns/utils/column-mapper';
 
 const styles = {
     table: (theme) => ({
@@ -40,9 +37,6 @@ const styles = {
         // Hide the vertical scrollbar for pinned bottom rows
         '.ag-floating-bottom.ag-selectable': {
             overflowY: 'hidden !important',
-        },
-        [`.ag-cell.${SPREADSHEET_INVALID_CELL_CLASS}`]: {
-            color: theme.palette.text.disabled,
         },
     }),
     invalidNode: {
@@ -96,16 +90,20 @@ export const SpreadsheetContent = memo(
             }
         }, [disabled]);
 
-        // Initial data loading for this type when the tab is opened
+        // Data loading for this type when the tab is opened or when some node data is missing
         useEffect(() => {
             // fetchFailed is there because in case of failure we don't want to retry the fetch indefinitely
-            if (active && nodesIds.length > 0 && !equipments.isInitialized && !equipments.isFetching && !fetchFailed) {
-                fetchNodesEquipmentData(tableDefinition?.type, new Set(nodesIds));
+            if (!active || equipments.isFetching || fetchFailed) {
+                return;
+            }
+            const missingNodesIds = nodesIds.filter((nodeId) => !(nodeId in equipments.equipmentsByNodeId));
+            if (missingNodesIds.length > 0) {
+                fetchNodesEquipmentData(tableDefinition?.type, new Set(missingNodesIds));
             }
         }, [
             active,
             nodesIds,
-            equipments.isInitialized,
+            equipments.equipmentsByNodeId,
             fetchNodesEquipmentData,
             tableDefinition?.type,
             equipments.isFetching,

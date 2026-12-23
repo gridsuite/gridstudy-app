@@ -23,10 +23,13 @@ import { useSelector } from 'react-redux';
 import {
     ElementSaveDialog,
     ElementType,
+    GlobalFilter,
     type IElementCreationDialog,
     type IElementUpdateDialog,
     type MuiStyles,
     snackWithFallback,
+    SortConfig,
+    TableType,
     useSnackMessage,
     type UseStateBooleanReturn,
 } from '@gridsuite/commons-ui';
@@ -41,8 +44,6 @@ import {
 import { v4 as uuid4 } from 'uuid';
 import { saveSpreadsheetCollection, updateSpreadsheetCollection } from '../../../../../services/explore';
 import { SPREADSHEET_SORT_STORE } from 'utils/store-sort-filter-fields';
-import { SortConfig, TableType } from '../../../../../types/custom-aggrid-types';
-import { GlobalFilter } from '../../../../results/common/global-filter/types/global-filter.type';
 import { useNodeAliases } from '../../../hooks/use-node-aliases';
 
 interface SaveSpreadsheetCollectionDialogProps {
@@ -190,6 +191,7 @@ export const SaveSpreadsheetCollectionDialog: FunctionComponent<SaveSpreadsheetC
                         dependencies: column.dependencies?.length ? JSON.stringify(column.dependencies) : undefined,
                         columnFilterInfos,
                         visible: includeVisibility ? column.visible : true,
+                        locked: includeVisibility ? column.locked : false,
                     };
                     return dto;
                 })

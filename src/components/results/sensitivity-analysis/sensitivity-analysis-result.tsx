@@ -8,12 +8,20 @@
 import { useIntl } from 'react-intl';
 import { useCallback, useMemo, useRef } from 'react';
 import { TOOLTIP_DELAY } from 'utils/UIconstants';
-import { getNoRowsMessage, getRows, useIntlResultStatusMessages } from '../../utils/aggrid-rows-handler';
 import { useSelector } from 'react-redux';
-import { ComputingType, CustomAGGrid, CustomAGGridProps, DefaultCellRenderer } from '@gridsuite/commons-ui';
-import { useOpenLoaderShortWait } from '../../dialogs/commons/handle-loader';
-import { RunningStatus } from '../../utils/running-status';
-import { RESULTS_LOADING_DELAY } from '../../network/constants';
+import {
+    ComputingType,
+    CustomAGGrid,
+    CustomAGGridProps,
+    DefaultCellRenderer,
+    getNoRowsMessage,
+    getRows,
+    RESULTS_LOADING_DELAY,
+    RunningStatus,
+    TableType,
+    useIntlResultStatusMessages,
+    useOpenLoaderShortWait,
+} from '@gridsuite/commons-ui';
 import { Box, LinearProgress } from '@mui/material';
 import { mappingTabs, SUFFIX_TYPES } from './sensitivity-analysis-result-utils.js';
 import { SENSITIVITY_ANALYSIS_RESULT_SORT_STORE } from '../../../utils/store-sort-filter-fields';
@@ -21,7 +29,6 @@ import {
     FILTER_DATA_TYPES,
     FILTER_NUMBER_COMPARATORS,
     FILTER_TEXT_COMPARATORS,
-    TableType,
 } from '../../../types/custom-aggrid-types';
 import { makeAgGridCustomHeaderColumn } from '@gridsuite/commons-ui';
 import { SensiKind, SENSITIVITY_AT_NODE, SENSITIVITY_IN_DELTA_MW } from './sensitivity-analysis-result.type';
@@ -237,7 +244,10 @@ function SensitivityAnalysisResult({
     const message = getNoRowsMessage(messages, rows, sensitivityAnalysisStatus, !isLoading);
 
     const openLoader = useOpenLoaderShortWait({
-        isLoading: sensitivityAnalysisStatus === RunningStatus.RUNNING || isLoading,
+        isLoading:
+            sensitivityAnalysisStatus === RunningStatus.RUNNING ||
+            sensitivityAnalysisStatus === RunningStatus.PRELOADING ||
+            isLoading,
         delay: RESULTS_LOADING_DELAY,
     });
 

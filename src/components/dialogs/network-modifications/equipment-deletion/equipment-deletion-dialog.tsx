@@ -28,7 +28,7 @@ import { FORM_LOADING_DELAY } from 'components/network/constants';
 import { deleteEquipment } from '../../../../services/study/network-modifications';
 import { UUID } from 'node:crypto';
 import { FetchStatus } from 'services/utils.type';
-import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification-menu.type';
+import { NetworkModificationDialogProps } from '../../../graph/menus/network-modifications/network-modification.type';
 import { WithModificationId } from 'services/network-modification-types';
 import { fetchEquipmentsIds, fetchHvdcLineWithShuntCompensators } from 'services/study/network-map';
 
@@ -60,6 +60,7 @@ const EquipmentDeletionDialog = ({
     currentRootNetworkUuid,
     editData,
     isUpdate,
+    isReadOnly = false,
     defaultIdValue, // Used to pre-select an equipmentId when calling this dialog from the SLD/map
     equipmentType,
     editDataFetchStatus,
@@ -160,7 +161,7 @@ const EquipmentDeletionDialog = ({
     );
 
     return (
-        <CustomFormProvider validationSchema={equipmentDeletionFormSchema} {...formMethods}>
+        <CustomFormProvider isReadOnly={isReadOnly} validationSchema={equipmentDeletionFormSchema} {...formMethods}>
             <ModificationDialog
                 fullWidth
                 maxWidth="md"

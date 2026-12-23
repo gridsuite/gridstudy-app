@@ -7,21 +7,11 @@
 
 import React from 'react';
 import { Menu, Typography, ListItemIcon, ListItemText } from '@mui/material';
-import { CustomMenuItem, type MuiStyles } from '@gridsuite/commons-ui';
+import { CustomMenuItem } from '@gridsuite/commons-ui';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useIntl } from 'react-intl';
 import { AddLocationOutlined } from '@mui/icons-material';
-
-const styles = {
-    menu: {
-        width: 'auto',
-        maxHeight: 'auto',
-    },
-    customMenuItem: {
-        paddingTop: '1px',
-        paddingBottom: '1px',
-    },
-} as const satisfies MuiStyles;
+import { contextMenuStyles } from 'components/menus/styles';
 
 interface MenuAnchorPosition {
     mouseX: number;
@@ -35,6 +25,7 @@ interface ContextMenuProps {
     onExpandItem: (id: string) => void;
     onHideItem: (id: string) => void;
     selectedItemId: string | undefined;
+    isExpandDisabled?: boolean;
 }
 
 const NodeContextMenu: React.FC<ContextMenuProps> = ({
@@ -44,6 +35,7 @@ const NodeContextMenu: React.FC<ContextMenuProps> = ({
     onExpandItem,
     onHideItem,
     selectedItemId,
+    isExpandDisabled,
 }) => {
     const intl = useIntl();
 
@@ -69,15 +61,15 @@ const NodeContextMenu: React.FC<ContextMenuProps> = ({
             anchorPosition={
                 anchorPosition !== null ? { top: anchorPosition.mouseY, left: anchorPosition.mouseX } : undefined
             }
-            sx={styles.menu}
+            sx={contextMenuStyles.menu}
         >
-            <CustomMenuItem sx={styles.customMenuItem} onClick={handleExpandClick}>
+            <CustomMenuItem sx={contextMenuStyles.menuItem} onClick={handleExpandClick} disabled={isExpandDisabled}>
                 <ListItemIcon>
                     <AddLocationOutlined />
                 </ListItemIcon>
                 <ListItemText primary={<Typography noWrap>{intl.formatMessage({ id: 'expand' })}</Typography>} />
             </CustomMenuItem>
-            <CustomMenuItem sx={styles.customMenuItem} onClick={handleHideClick}>
+            <CustomMenuItem sx={contextMenuStyles.menuItem} onClick={handleHideClick}>
                 <ListItemIcon>
                     <VisibilityOffIcon />
                 </ListItemIcon>

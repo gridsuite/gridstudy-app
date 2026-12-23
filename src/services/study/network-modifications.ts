@@ -9,21 +9,23 @@ import {
     backendFetch,
     backendFetchJson,
     backendFetchText,
+    BalancesAdjustmentDto,
+    NetworkReductionDto,
+    DeleteAttachingLineDto,
     EquipmentDeletionDto,
     EquipmentInfos,
+    LineAttachToVoltageLevelCreationDto,
     LoadCreationDto,
     LoadModificationDto,
     MODIFICATION_TYPES,
     ModificationType,
     safeEncodeURIComponent,
-    toModificationOperation,
     SubstationCreationDto,
     SubstationModificationDto,
     NetworkModificationMetadata,
     VoltageLevelModificationDto,
     ByFilterDeletionDto,
     EquipmentType,
-    ExcludedNetworkModifications,
     ModificationByAssignmentDto,
     GeneratorCreationDto,
     GeneratorModificationDto,
@@ -32,40 +34,32 @@ import {
     BatteryCreationDto,
     BatteryModificationDto,
     LineCreationDto,
-    OPERATIONAL_LIMITS_GROUPS_MODIFICATION_TYPE,
     LineModificationDto,
     ModificationByFormulaDto,
+    TwoWindingsTransformerCreationDto,
+    TwoWindingsTransformerModificationDto,
+    StaticVarCompensatorCreationDto,
+    StaticVarCompensatorModificationDto,
+    CouplingDeviceCreationDto,
+    CreateVoltageLevelTopologyDto,
+    VoltageLevelSectionCreationDto,
+    VscHdvLineCreationDto,
+    VscHdvLineModificationDto,
+    MoveVoltageLevelFeederBaysDto,
+    TopologyVoltageLevelModificationDto,
+    TabularModificationRow,
+    TabularProperty,
+    LccModificationDto,
+    LccHvdcLineCreationDto,
+    LinesAttachToSplittingLinesDto,
+    GenerationDispatchDto,
+    VariationScalingDto,
 } from '@gridsuite/commons-ui';
-import { getBaseNetworkModificationUrl, getStudyUrlWithNodeUuid } from './index';
+import { getStudyUrl, getStudyUrlWithNodeUuid } from './index';
 import { BRANCH_SIDE, OPERATING_STATUS_ACTION } from '../../components/network/constants';
 import type { UUID } from 'node:crypto';
-import {
-    AttachLineInfo,
-    BalancesAdjustmentInfos,
-    CreateCouplingDeviceInfos,
-    CreateVoltageLevelSectionInfos,
-    CreateVoltageLevelTopologyInfos,
-    DeleteAttachingLineInfo,
-    DivideLineInfo,
-    GenerationDispatchModificationInfos,
-    LCCCreationInfo,
-    LccModificationInfos,
-    LinesAttachToSplitLinesInfo,
-    MoveVoltageLevelFeederBaysInfos,
-    NetworkModificationRequestInfos,
-    StaticVarCompensatorCreationInfo,
-    TopologyVoltageLevelModificationInfos,
-    TwoWindingsTransformerCreationInfo,
-    TwoWindingsTransformerModificationInfo,
-    Variations,
-    VariationType,
-    VoltageLevelCreationInfo,
-    VscCreationInfos,
-    VSCModificationInfo,
-} from '../network-modification-types';
-import { Modification } from '../../components/dialogs/network-modifications/tabular/tabular-common';
-import { ENABLE_OLG_MODIFICATION, OLGS_MODIFICATION_TYPE } from '../../components/utils/field-constants';
-import { TabularProperty } from '../../components/dialogs/network-modifications/tabular/properties/property-utils';
+import { DivideLineInfo, VoltageLevelCreationInfo } from '../network-modification-types';
+import type { SwitchInfos } from './network-map.type';
 
 function getNetworkModificationUrl(studyUuid: string | null | undefined, nodeUuid: string | undefined) {
     return getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/network-modifications';
@@ -75,7 +69,7 @@ export function changeNetworkModificationOrder(
     studyUuid: UUID | null,
     nodeUuid: UUID | undefined,
     itemUuid: UUID,
-    beforeUuid: UUID
+    insertBeforeUuid: UUID
 ) {
     console.info('reorder node ' + nodeUuid + ' of study ' + studyUuid + ' ...');
     const url =
@@ -83,7 +77,7 @@ export function changeNetworkModificationOrder(
         '/network-modification/' +
         itemUuid +
         '?' +
-        new URLSearchParams({ beforeUuid: beforeUuid || '' }).toString();
+        new URLSearchParams({ insertBeforeUuid: insertBeforeUuid || '' }).toString();
     console.debug(url);
     return backendFetch(url, { method: 'put' });
 }
@@ -101,7 +95,7 @@ export function changeNetworkModificationOrder(
  * @param modificationUuid
  * @param sourceCompositeUuid  UUID of the composite that currently owns the modification; null if at root
  * @param targetCompositeUuid  UUID of the target composite; null to place at root level
- * @param beforeUuid           insert before this UUID in the target collection; null to append at end
+ * @param insertBeforeUuid           insert before this UUID in the target collection; null to append at end
  */
 export function changeCompositeSubModificationOrder(
     studyUuid: UUID | null,
@@ -109,13 +103,13 @@ export function changeCompositeSubModificationOrder(
     modificationUuid: UUID,
     sourceCompositeUuid: UUID | null,
     targetCompositeUuid: UUID | null,
-    beforeUuid: UUID | null
+    insertBeforeUuid: UUID | null
 ) {
     console.info('move composite sub-modification ' + modificationUuid + ' in node ' + nodeUuid);
     const params = new URLSearchParams();
     if (sourceCompositeUuid) params.set('sourceCompositeUuid', sourceCompositeUuid);
     if (targetCompositeUuid) params.set('targetCompositeUuid', targetCompositeUuid);
-    if (beforeUuid) params.set('beforeUuid', beforeUuid);
+    if (insertBeforeUuid) params.set('insertBeforeUuid', insertBeforeUuid);
     const url =
         getStudyUrlWithNodeUuid(studyUuid, nodeUuid) +
         '/composite-sub-modification/' +
@@ -257,42 +251,27 @@ export function switchOnEquipment(
     return changeOperatingStatus(studyUuid, nodeUuid, branch, OPERATING_STATUS_ACTION.SWITCH_ON);
 }
 
-export function generationDispatch({
-    studyUuid,
-    nodeUuid,
-    uuid,
-    lossCoefficient,
-    defaultOutageRate,
-    generatorsWithoutOutage,
-    generatorsWithFixedSupply,
-    generatorsFrequencyReserve,
-    substationsGeneratorsOrdering,
-}: GenerationDispatchModificationInfos) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.GENERATION_DISPATCH.type,
-        lossCoefficient: lossCoefficient,
-        defaultOutageRate: defaultOutageRate,
-        generatorsWithoutOutage: generatorsWithoutOutage,
-        generatorsWithFixedSupply: generatorsWithFixedSupply,
-        generatorsFrequencyReserve: generatorsFrequencyReserve,
-        substationsGeneratorsOrdering: substationsGeneratorsOrdering,
-    });
-
+export function generationDispatch(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: GenerationDispatchDto
+) {
     let generationDispatchUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
-    if (uuid) {
-        console.info('Updating generation dispatch ', body);
-        generationDispatchUrl = generationDispatchUrl + '/' + encodeURIComponent(uuid);
+    if (modificationUuid) {
+        console.info('Updating generation dispatch ');
+        generationDispatchUrl = generationDispatchUrl + '/' + encodeURIComponent(modificationUuid);
     } else {
-        console.info('Creating generation dispatch ', body);
+        console.info('Creating generation dispatch ');
     }
 
     return backendFetchText(generationDispatchUrl, {
-        method: uuid ? 'PUT' : 'POST',
+        method: modificationUuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body,
+        body: JSON.stringify(dto),
     });
 }
 
@@ -300,14 +279,9 @@ export function generatorScaling(
     studyUuid: UUID,
     nodeUuid: UUID,
     modificationUuid: UUID | undefined,
-    variationType: VariationType,
-    variations: Variations[]
+    variationScalingDto: VariationScalingDto
 ) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.GENERATOR_SCALING.type,
-        variationType,
-        variations,
-    });
+    const body = JSON.stringify(variationScalingDto);
 
     let generatorScalingUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
@@ -364,6 +338,29 @@ export function modifyBattery(
         console.info('Updating battery modification');
     } else {
         console.info('Creating battery modification');
+    }
+    return backendFetchText(modificationUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dto),
+    });
+}
+
+export function modifyStaticVarCompensator(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: StaticVarCompensatorModificationDto
+) {
+    let modificationUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        modificationUrl += '/' + encodeURIComponent(modificationUuid);
+        console.info('Updating static var compensator modification');
+    } else {
+        console.info('Creating static var compensator modification');
     }
     return backendFetchText(modificationUrl, {
         method: modificationUuid ? 'PUT' : 'POST',
@@ -529,89 +526,28 @@ export function modifyShuntCompensator({
     });
 }
 
-export function createStaticVarCompensator(staticVarCompensatorCreationParameters: StaticVarCompensatorCreationInfo) {
-    const {
-        studyUuid,
-        nodeUuid,
-        staticCompensatorId,
-        staticCompensatorName,
-        voltageLevelId,
-        busOrBusbarSectionId,
-        connectionName,
-        connectionDirection,
-        connectionPosition,
-        terminalConnected,
-        maxSusceptance,
-        minSusceptance,
-        maxQAtNominalV,
-        minQAtNominalV,
-        regulationMode,
-        isRegulating,
-        voltageSetpoint,
-        reactivePowerSetpoint,
-        voltageRegulationType,
-        regulatingTerminalId,
-        regulatingTerminalType,
-        regulatingTerminalVlId,
-        standbyAutomatonOn,
-        standby,
-        lowVoltageSetpoint,
-        highVoltageSetpoint,
-        lowVoltageThreshold,
-        highVoltageThreshold,
-        b0,
-        q0,
-        isUpdate,
-        modificationUuid,
-        properties,
-    } = staticVarCompensatorCreationParameters;
-    let createShuntUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+export function createStaticVarCompensator(
+    studyUuid: string,
+    nodeUuid: UUID,
+    staticVarCompensatorCreationDto: StaticVarCompensatorCreationDto,
+    uuid?: UUID
+) {
+    let createStaticVarCompensatorUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
 
-    if (isUpdate) {
-        createShuntUrl += '/' + encodeURIComponent(modificationUuid);
+    if (uuid) {
+        createStaticVarCompensatorUrl += '/' + encodeURIComponent(uuid);
         console.info('Updating static var compensator creation');
     } else {
         console.info('Creating static var compensator creation');
     }
 
-    return backendFetchText(createShuntUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
+    return backendFetchText(createStaticVarCompensatorUrl, {
+        method: uuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-            type: MODIFICATION_TYPES.STATIC_VAR_COMPENSATOR_CREATION.type,
-            equipmentId: staticCompensatorId,
-            equipmentName: staticCompensatorName,
-            voltageLevelId: voltageLevelId,
-            busOrBusbarSectionId: busOrBusbarSectionId,
-            connectionDirection: connectionDirection,
-            connectionName: connectionName,
-            connectionPosition: connectionPosition,
-            terminalConnected: terminalConnected,
-            maxSusceptance: maxSusceptance,
-            minSusceptance: minSusceptance,
-            maxQAtNominalV: maxQAtNominalV,
-            minQAtNominalV: minQAtNominalV,
-            regulationMode: regulationMode,
-            isRegulating: isRegulating,
-            voltageSetpoint: voltageSetpoint,
-            reactivePowerSetpoint: reactivePowerSetpoint,
-            voltageRegulationType: voltageRegulationType,
-            regulatingTerminalId: regulatingTerminalId,
-            regulatingTerminalType: regulatingTerminalType,
-            regulatingTerminalVlId: regulatingTerminalVlId,
-            standbyAutomatonOn: standbyAutomatonOn,
-            standby: standby,
-            lowVoltageSetpoint: lowVoltageSetpoint,
-            highVoltageSetpoint: highVoltageSetpoint,
-            lowVoltageThreshold: lowVoltageThreshold,
-            highVoltageThreshold: highVoltageThreshold,
-            b0: b0,
-            q0: q0,
-            properties,
-        }),
+        body: JSON.stringify(staticVarCompensatorCreationDto),
     });
 }
 
@@ -671,190 +607,53 @@ export function modifyLine(
     });
 }
 
-export function createTwoWindingsTransformer({
-    studyUuid,
-    nodeUuid,
-    equipmentId,
-    equipmentName,
-    r,
-    x,
-    g,
-    b,
-    ratedS,
-    ratedU1,
-    ratedU2,
-    operationalLimitsGroups,
-    selectedOperationalLimitsGroupId1,
-    selectedOperationalLimitsGroupId2,
-    voltageLevelId1,
-    busOrBusbarSectionId1,
-    voltageLevelId2,
-    busOrBusbarSectionId2,
-    ratioTapChanger,
-    phaseTapChanger,
-    isUpdate,
-    uuid,
-    connectionName1,
-    connectionDirection1,
-    connectionName2,
-    connectionDirection2,
-    connectionPosition1,
-    connectionPosition2,
-    connected1,
-    connected2,
-    properties,
-}: TwoWindingsTransformerCreationInfo) {
-    let createTwoWindingsTransformerUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+export function createTwoWindingsTransformer(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: TwoWindingsTransformerCreationDto
+) {
+    let url = getNetworkModificationUrl(studyUuid, nodeUuid);
 
-    if (isUpdate) {
-        createTwoWindingsTransformerUrl += '/' + encodeURIComponent(uuid);
+    if (modificationUuid) {
+        url += '/' + safeEncodeURIComponent(modificationUuid);
         console.info('Updating two windings transformer creation');
     } else {
         console.info('Creating two windings transformer creation');
     }
 
-    return backendFetchText(createTwoWindingsTransformerUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
+    return backendFetchText(url, {
+        method: modificationUuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-            type: MODIFICATION_TYPES.TWO_WINDINGS_TRANSFORMER_CREATION.type,
-            equipmentId,
-            equipmentName,
-            r: r,
-            x: x,
-            g: g,
-            b: b,
-            ratedS: ratedS,
-            ratedU1: ratedU1,
-            ratedU2: ratedU2,
-            operationalLimitsGroups,
-            selectedOperationalLimitsGroupId1,
-            selectedOperationalLimitsGroupId2,
-            voltageLevelId1: voltageLevelId1,
-            busOrBusbarSectionId1: busOrBusbarSectionId1,
-            voltageLevelId2: voltageLevelId2,
-            busOrBusbarSectionId2: busOrBusbarSectionId2,
-            ratioTapChanger: ratioTapChanger,
-            phaseTapChanger: phaseTapChanger,
-            connectionName1: connectionName1,
-            connectionDirection1: connectionDirection1,
-            connectionName2: connectionName2,
-            connectionDirection2: connectionDirection2,
-            connectionPosition1: connectionPosition1,
-            connectionPosition2: connectionPosition2,
-            connected1: connected1,
-            connected2: connected2,
-            properties,
-        }),
+        body: JSON.stringify(dto),
     });
 }
 
-export function modifyTwoWindingsTransformer({
-    studyUuid,
-    nodeUuid,
-    modificationUuid = undefined,
-    equipmentId,
-    equipmentName,
-    r,
-    x,
-    g,
-    b,
-    ratedS,
-    ratedU1,
-    ratedU2,
-    operationalLimitsGroups,
-    selectedOperationalLimitsGroupId1,
-    selectedOperationalLimitsGroupId2,
-    enableOLGModification,
-    ratioTapChanger,
-    phaseTapChanger,
-    voltageLevelId1 = undefined,
-    busOrBusbarSectionId1 = undefined,
-    voltageLevelId2 = undefined,
-    busOrBusbarSectionId2 = undefined,
-    connectionName1 = undefined,
-    connectionName2 = undefined,
-    connectionDirection1 = undefined,
-    connectionDirection2 = undefined,
-    connectionPosition1 = undefined,
-    connectionPosition2 = undefined,
-    terminal1Connected = undefined,
-    terminal2Connected = undefined,
-    properties: propertiesForBackend,
-    p1MeasurementValue,
-    p1MeasurementValidity,
-    q1MeasurementValue,
-    q1MeasurementValidity,
-    p2MeasurementValue,
-    p2MeasurementValidity,
-    q2MeasurementValue,
-    q2MeasurementValidity,
-    ratioTapChangerToBeEstimated,
-    phaseTapChangerToBeEstimated,
-}: TwoWindingsTransformerModificationInfo) {
-    let modifyTwoWindingsTransformerUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+export function modifyTwoWindingsTransformer(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: TwoWindingsTransformerModificationDto
+) {
+    let url = getNetworkModificationUrl(studyUuid, nodeUuid);
 
-    const isUpdate = !!modificationUuid;
-    if (isUpdate) {
-        modifyTwoWindingsTransformerUrl += '/' + encodeURIComponent(modificationUuid);
+    if (modificationUuid) {
+        url += '/' + safeEncodeURIComponent(modificationUuid);
         console.info('Updating two windings transformer modification');
     } else {
         console.info('Creating two windings transformer modification');
     }
 
-    return backendFetchText(modifyTwoWindingsTransformerUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
+    return backendFetchText(url, {
+        method: modificationUuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-            type: MODIFICATION_TYPES.TWO_WINDINGS_TRANSFORMER_MODIFICATION.type,
-            equipmentId,
-            equipmentName,
-            r: r,
-            x: x,
-            g: g,
-            b: b,
-            ratedS: ratedS,
-            ratedU1: ratedU1,
-            ratedU2: ratedU2,
-            operationalLimitsGroups: operationalLimitsGroups,
-            selectedOperationalLimitsGroupId1,
-            selectedOperationalLimitsGroupId2,
-            [ENABLE_OLG_MODIFICATION]: enableOLGModification,
-            [OLGS_MODIFICATION_TYPE]: enableOLGModification
-                ? OPERATIONAL_LIMITS_GROUPS_MODIFICATION_TYPE.REPLACE
-                : null,
-            ratioTapChanger: ratioTapChanger,
-            phaseTapChanger: phaseTapChanger,
-            voltageLevelId1: toModificationOperation(voltageLevelId1),
-            busOrBusbarSectionId1: toModificationOperation(busOrBusbarSectionId1),
-            voltageLevelId2: toModificationOperation(voltageLevelId2),
-            busOrBusbarSectionId2: toModificationOperation(busOrBusbarSectionId2),
-            connectionName1: toModificationOperation(connectionName1),
-            connectionName2: toModificationOperation(connectionName2),
-            connectionDirection1: toModificationOperation(connectionDirection1),
-            connectionDirection2: toModificationOperation(connectionDirection2),
-            connectionPosition1: toModificationOperation(connectionPosition1),
-            connectionPosition2: toModificationOperation(connectionPosition2),
-            terminal1Connected: toModificationOperation(terminal1Connected),
-            terminal2Connected: toModificationOperation(terminal2Connected),
-            properties: propertiesForBackend,
-            p1MeasurementValue: toModificationOperation(p1MeasurementValue),
-            p1MeasurementValidity: toModificationOperation(p1MeasurementValidity),
-            q1MeasurementValue: toModificationOperation(q1MeasurementValue),
-            q1MeasurementValidity: toModificationOperation(q1MeasurementValidity),
-            p2MeasurementValue: toModificationOperation(p2MeasurementValue),
-            p2MeasurementValidity: toModificationOperation(p2MeasurementValidity),
-            q2MeasurementValue: toModificationOperation(q2MeasurementValue),
-            q2MeasurementValidity: toModificationOperation(q2MeasurementValidity),
-            ratioTapChangerToBeEstimated: toModificationOperation(ratioTapChangerToBeEstimated),
-            phaseTapChangerToBeEstimated: toModificationOperation(phaseTapChangerToBeEstimated),
-        }),
+        body: JSON.stringify(dto),
     });
 }
 
@@ -862,7 +661,7 @@ export interface CreateTabularModificationProps {
     studyUuid: UUID;
     nodeUuid: UUID;
     modificationType: string;
-    modifications: Modification[];
+    modifications: TabularModificationRow[];
     modificationUuid: UUID;
     tabularType:
         | ModificationType.LIMIT_SETS_TABULAR_MODIFICATION
@@ -1012,22 +811,9 @@ export function modifySubstation(
 export function createVoltageLevel({
     studyUuid,
     nodeUuid,
-    equipmentId,
-    equipmentName,
-    substationId,
-    substationCreation,
-    nominalV,
-    lowVoltageLimit,
-    highVoltageLimit,
-    ipMin,
-    ipMax,
-    busbarCount,
-    sectionCount,
-    switchKinds,
-    couplingDevices,
     isUpdate,
     modificationUuid,
-    properties,
+    ...dto
 }: VoltageLevelCreationInfo) {
     let createVoltageLevelUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
 
@@ -1038,23 +824,7 @@ export function createVoltageLevel({
         console.info('Creating voltage level creation');
     }
 
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_CREATION.type,
-        equipmentId,
-        equipmentName,
-        substationId: substationId,
-        substationCreation: substationCreation,
-        nominalV: nominalV,
-        lowVoltageLimit: lowVoltageLimit,
-        highVoltageLimit: highVoltageLimit,
-        ipMin: ipMin,
-        ipMax: ipMax,
-        busbarCount: busbarCount,
-        sectionCount: sectionCount,
-        switchKinds: switchKinds,
-        couplingDevices: couplingDevices,
-        properties,
-    });
+    const body = JSON.stringify(dto);
 
     return backendFetchText(createVoltageLevelUrl, {
         method: isUpdate ? 'PUT' : 'POST',
@@ -1096,19 +866,12 @@ export function modifyVoltageLevel({
     });
 }
 
-export function modifyVoltageLevelTopology({
-    topologyVoltageLevelModificationInfos,
-    studyUuid,
-    nodeUuid,
-    modificationUuid,
-    isUpdate,
-}: {
-    topologyVoltageLevelModificationInfos: TopologyVoltageLevelModificationInfos;
-    studyUuid: UUID;
-    nodeUuid?: UUID;
-    modificationUuid: string | null;
-    isUpdate: boolean;
-}) {
+export function modifyVoltageLevelTopology(
+    topologyVoltageLevelModificationDto: TopologyVoltageLevelModificationDto,
+    modificationUuid: string | null | undefined,
+    studyUuid: UUID,
+    nodeUuid?: UUID
+) {
     let modificationUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
         modificationUrl += '/' + encodeURIComponent(modificationUuid);
@@ -1117,12 +880,12 @@ export function modifyVoltageLevelTopology({
         console.info('Creating voltage level topology modification');
     }
     return backendFetchText(modificationUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
+        method: modificationUuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(topologyVoltageLevelModificationInfos),
+        body: JSON.stringify(topologyVoltageLevelModificationDto),
     });
 }
 
@@ -1172,41 +935,12 @@ export function divideLine({
     });
 }
 
-export function attachLine({
-    studyUuid,
-    nodeUuid,
-    uuid,
-    lineToAttachToId,
-    percent,
-    attachmentPointId,
-    attachmentPointName,
-    attachmentPointDetailInformation,
-    mayNewVoltageLevelInfos,
-    existingVoltageLevelId,
-    bbsOrBusId,
-    attachmentLine,
-    newLine1Id,
-    newLine1Name,
-    newLine2Id,
-    newLine2Name,
-}: AttachLineInfo) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.LINE_ATTACH_TO_VOLTAGE_LEVEL.type,
-        lineToAttachToId,
-        percent,
-        attachmentPointId,
-        attachmentPointName,
-        attachmentPointDetailInformation,
-        mayNewVoltageLevelInfos,
-        existingVoltageLevelId,
-        bbsOrBusId,
-        attachmentLine,
-        newLine1Id,
-        newLine1Name,
-        newLine2Id,
-        newLine2Name,
-    });
-
+export function attachLine(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    uuid: string | undefined,
+    attachLineDto: LineAttachToVoltageLevelCreationDto
+) {
     let lineAttachUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (uuid) {
         lineAttachUrl += '/' + encodeURIComponent(uuid);
@@ -1221,7 +955,7 @@ export function attachLine({
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body,
+        body: JSON.stringify(attachLineDto),
     });
 }
 
@@ -1232,7 +966,7 @@ export function createVoltageLevelSection({
     modificationUuid,
     isUpdate,
 }: {
-    voltageLevelSectionInfos: CreateVoltageLevelSectionInfos;
+    voltageLevelSectionInfos: VoltageLevelSectionCreationDto;
     studyUuid: UUID;
     nodeUuid?: UUID;
     modificationUuid: string | null;
@@ -1259,14 +993,9 @@ export function loadScaling(
     studyUuid: string,
     nodeUuid: UUID,
     modificationUuid: UUID | undefined,
-    variationType: VariationType,
-    variations: Variations[]
+    variationScalingDto: VariationScalingDto
 ) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.LOAD_SCALING.type,
-        variationType,
-        variations,
-    });
+    const body = JSON.stringify(variationScalingDto);
 
     let loadScalingUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
@@ -1289,48 +1018,34 @@ export function loadScaling(
 }
 
 export function linesAttachToSplitLines({
+    linesAttachToSplittingLinesDto,
     studyUuid,
     nodeUuid,
-    uuid,
-    lineToAttachTo1Id,
-    lineToAttachTo2Id,
-    attachedLineId,
-    voltageLevelId,
-    bbsBusId,
-    replacingLine1Id,
-    replacingLine1Name,
-    replacingLine2Id,
-    replacingLine2Name,
-}: LinesAttachToSplitLinesInfo) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.LINES_ATTACH_TO_SPLIT_LINES.type,
-        lineToAttachTo1Id,
-        lineToAttachTo2Id,
-        attachedLineId,
-        voltageLevelId,
-        bbsBusId,
-        replacingLine1Id,
-        replacingLine1Name,
-        replacingLine2Id,
-        replacingLine2Name,
-    });
-
+    modificationUuid,
+    isUpdate,
+}: {
+    linesAttachToSplittingLinesDto: LinesAttachToSplittingLinesDto;
+    studyUuid: UUID;
+    nodeUuid: UUID;
+    modificationUuid?: string | null;
+    isUpdate: boolean;
+}) {
     let lineAttachUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
 
-    if (uuid) {
-        lineAttachUrl += '/' + encodeURIComponent(uuid);
+    if (modificationUuid) {
+        lineAttachUrl += '/' + encodeURIComponent(modificationUuid);
         console.info('Updating attaching lines to splitting lines');
     } else {
         console.info('Creating attaching lines to splitting lines');
     }
 
     return backendFetchText(lineAttachUrl, {
-        method: uuid ? 'PUT' : 'POST',
+        method: isUpdate ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body,
+        body: JSON.stringify(linesAttachToSplittingLinesDto),
     });
 }
 
@@ -1369,24 +1084,13 @@ export function deleteVoltageLevelOnLine(
     });
 }
 
-export function deleteAttachingLine({
-    studyUuid,
-    nodeUuid,
-    modificationUuid,
-    lineToAttachTo1Id,
-    lineToAttachTo2Id,
-    attachedLineId,
-    replacingLine1Id,
-    replacingLine1Name,
-}: DeleteAttachingLineInfo) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.DELETE_ATTACHING_LINE.type,
-        lineToAttachTo1Id,
-        lineToAttachTo2Id,
-        attachedLineId,
-        replacingLine1Id,
-        replacingLine1Name,
-    });
+export function deleteAttachingLine(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: string | undefined,
+    deleteAttachingLineDto: DeleteAttachingLineDto
+) {
+    const body = JSON.stringify(deleteAttachingLineDto);
 
     let deleteVoltageLevelOnLineUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
@@ -1476,18 +1180,6 @@ export function fetchNetworkModificationsToExport(studyUuid: UUID | null, nodeUu
     return backendFetchJson(modificationsGetUrl);
 }
 
-export function fetchExcludedNetworkModifications(
-    studyUuid: UUID | null,
-    nodeUuid: string
-): Promise<ExcludedNetworkModifications[]> {
-    console.info('Fetching excluded network modifications by root networks for nodeUuid : ', nodeUuid);
-    const urlSearchParams = new URLSearchParams();
-    const modificationsGetUrl = getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/excluded-network-modifications?';
-    urlSearchParams.toString();
-    console.debug(modificationsGetUrl);
-    return backendFetchJson(modificationsGetUrl);
-}
-
 export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined, switchId: string, open: boolean) {
     console.info('updating switch ' + switchId + ' ...');
     const updateSwitchUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
@@ -1508,170 +1200,133 @@ export function updateSwitchState(studyUuid: string, nodeUuid: UUID | undefined,
     });
 }
 
-export function createLcc({
-    studyUuid,
-    nodeUuid,
-    id,
-    name,
-    nominalV,
-    r,
-    maxP,
-    convertersMode,
-    activePowerSetpoint,
-    converterStation1,
-    converterStation2,
-    properties,
-    isUpdate = false,
-    modificationUuid,
-}: LCCCreationInfo) {
-    let createLccUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+export function getVoltageLevelSwitchStatesModification(
+    voltageLevelId: string,
+    switches: SwitchInfos[]
+): TopologyVoltageLevelModificationDto {
+    return {
+        type: MODIFICATION_TYPES.VOLTAGE_LEVEL_TOPOLOGY_MODIFICATION.type,
+        equipmentId: voltageLevelId,
+        equipmentAttributeModificationList: switches.map(({ id, open }) => ({
+            type: MODIFICATION_TYPES.EQUIPMENT_ATTRIBUTE_MODIFICATION.type,
+            equipmentType: EquipmentType.SWITCH,
+            equipmentId: id,
+            equipmentAttributeName: 'open',
+            equipmentAttributeValue: open,
+        })),
+    };
+}
 
-    if (isUpdate) {
-        createLccUrl += '/' + safeEncodeURIComponent(modificationUuid);
-        console.info('Updating lcc hvdc line creation');
-    } else {
-        console.info('Creating lcc hvdc line creation');
-    }
-
-    return backendFetchText(createLccUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
+export function createCompositeModification(
+    studyUuid: UUID,
+    nodeUuid: UUID | undefined,
+    name: string,
+    modificationsInfos: { type: ModificationType }[]
+) {
+    console.info('Creating composite modification');
+    return backendFetchText(getNetworkModificationUrl(studyUuid, nodeUuid), {
+        method: 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            type: MODIFICATION_TYPES.LCC_CREATION.type,
-            equipmentId: id,
-            equipmentName: name,
-            nominalV: nominalV,
-            r: r,
-            maxP: maxP,
-            convertersMode: convertersMode,
-            activePowerSetpoint: activePowerSetpoint,
-            converterStation1: converterStation1,
-            converterStation2: converterStation2,
-            properties: properties,
+            type: MODIFICATION_TYPES.COMPOSITE_MODIFICATION.type,
+            name,
+            modificationsInfos,
         }),
     });
 }
 
-export function modifyLcc({
-    lccModificationInfos,
-    studyUuid,
-    nodeUuid,
-    modificationUuid,
-    isUpdate,
-}: {
-    lccModificationInfos: LccModificationInfos;
-    studyUuid: UUID;
-    nodeUuid?: UUID;
-    modificationUuid: string | null;
-    isUpdate: boolean;
-}) {
-    let modifyLccUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
-
-    if (isUpdate) {
-        modifyLccUrl += '/' + safeEncodeURIComponent(modificationUuid);
-        console.info('Updating lcc hvdc line modification');
-    } else {
-        console.info('Creating lcc hvdc line modification');
-    }
-
-    return backendFetchText(modifyLccUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(lccModificationInfos),
-    });
-}
-
-export function createVsc({
-    vscCreationInfos,
-    studyUuid,
-    nodeUuid,
-    modificationUuid,
-    isUpdate,
-}: {
-    vscCreationInfos: VscCreationInfos;
-    studyUuid: UUID;
-    nodeUuid: UUID;
-    modificationUuid?: string | null;
-    isUpdate: boolean;
-}) {
-    let createVscUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+export function createLcc(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: LccHvdcLineCreationDto
+) {
+    let createLccUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
-        createVscUrl += '/' + encodeURIComponent(modificationUuid);
-        console.info('Updating vsc creation');
+        createLccUrl += '/' + safeEncodeURIComponent(modificationUuid);
+        console.info('Updating lcc hvdc line creation');
     } else {
-        console.info('Creating vsc creation');
+        console.info('Creating lcc hvdc line creation');
     }
-    return backendFetchText(createVscUrl, {
-        method: isUpdate ? 'PUT' : 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(vscCreationInfos),
-    });
-}
-
-export function modifyVsc({
-    studyUuid,
-    nodeUuid,
-    id,
-    name,
-    nominalV,
-    r,
-    maxP,
-    operatorActivePowerLimitSide1,
-    operatorActivePowerLimitSide2,
-    convertersMode,
-    activePowerSetpoint,
-    angleDroopActivePowerControl,
-    p0,
-    droop,
-    converterStation1,
-    converterStation2,
-    properties,
-    modificationUuid,
-}: VSCModificationInfo) {
-    let modificationUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
-
-    if (modificationUuid) {
-        modificationUrl += '/' + encodeURIComponent(modificationUuid);
-        console.info('Updating Vsc modification');
-    } else {
-        console.info('Creating Vsc modification');
-    }
-
-    const vscModification = {
-        type: MODIFICATION_TYPES.VSC_MODIFICATION.type,
-        equipmentId: id,
-        equipmentName: toModificationOperation(name),
-        nominalV: toModificationOperation(nominalV),
-        r: toModificationOperation(r),
-        maxP: toModificationOperation(maxP),
-        operatorActivePowerLimitFromSide1ToSide2: toModificationOperation(operatorActivePowerLimitSide1),
-        operatorActivePowerLimitFromSide2ToSide1: toModificationOperation(operatorActivePowerLimitSide2),
-        convertersMode: toModificationOperation(convertersMode),
-        activePowerSetpoint: toModificationOperation(activePowerSetpoint),
-        angleDroopActivePowerControl: toModificationOperation(angleDroopActivePowerControl),
-        p0: toModificationOperation(p0),
-        droop: toModificationOperation(droop),
-        converterStation1: converterStation1,
-        converterStation2: converterStation2,
-        properties: properties,
-    }; //add missing informations
-
-    return backendFetchText(modificationUrl, {
+    return backendFetchText(createLccUrl, {
         method: modificationUuid ? 'PUT' : 'POST',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(vscModification),
+        body: JSON.stringify(dto),
+    });
+}
+
+export function modifyLccHvdcLine(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: LccModificationDto
+) {
+    let modifyLccUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        modifyLccUrl += '/' + safeEncodeURIComponent(modificationUuid);
+        console.info('Updating lcc hvdc line modification');
+    } else {
+        console.info('Creating lcc hvdc line modification');
+    }
+    return backendFetchText(modifyLccUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dto),
+    });
+}
+
+export function createVscHvdcLine(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: VscHdvLineCreationDto
+) {
+    let createVscUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        createVscUrl += '/' + encodeURIComponent(modificationUuid);
+        console.info('Updating vsc hvdc line creation');
+    } else {
+        console.info('Creating vsc hvdc line creation');
+    }
+    return backendFetchText(createVscUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dto),
+    });
+}
+
+export function modifyVscHvdcLine(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: UUID | undefined,
+    dto: VscHdvLineModificationDto
+) {
+    let updateVscUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        updateVscUrl += '/' + encodeURIComponent(modificationUuid);
+        console.info('Updating vsc hvdc line modification');
+    } else {
+        console.info('Creating vsc hvdc line modification');
+    }
+    return backendFetchText(updateVscUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dto),
     });
 }
 
@@ -1726,13 +1381,13 @@ export function modifyByAssignment(
 }
 
 export function createCouplingDevice({
-    createCouplingDeviceInfos,
+    couplingDeviceCreationDto,
     studyUuid,
     nodeUuid,
     modificationUuid,
     isUpdate,
 }: {
-    createCouplingDeviceInfos: CreateCouplingDeviceInfos;
+    couplingDeviceCreationDto: CouplingDeviceCreationDto;
     studyUuid: UUID;
     nodeUuid: UUID;
     modificationUuid?: string | null;
@@ -1753,20 +1408,17 @@ export function createCouplingDevice({
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(createCouplingDeviceInfos),
+        body: JSON.stringify(couplingDeviceCreationDto),
     });
 }
 
-export function balancesAdjustment({
-    studyUuid,
-    nodeUuid,
-    modificationUuid,
-    ...balancesAdjustmentInfos
-}: Omit<BalancesAdjustmentInfos, 'uuid'> & NetworkModificationRequestInfos) {
-    const body = JSON.stringify({
-        type: MODIFICATION_TYPES.BALANCES_ADJUSTMENT.type,
-        ...balancesAdjustmentInfos,
-    });
+export function balancesAdjustment(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: string | undefined,
+    balancesAdjustmentDto: BalancesAdjustmentDto
+) {
+    const body = JSON.stringify(balancesAdjustmentDto);
 
     let balancesAdjustmentUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
     if (modificationUuid) {
@@ -1786,14 +1438,35 @@ export function balancesAdjustment({
     });
 }
 
+export function networkReduction(
+    studyUuid: UUID,
+    nodeUuid: UUID,
+    modificationUuid: string | undefined,
+    networkReductionDto: NetworkReductionDto
+) {
+    let networkReductionUrl = getNetworkModificationUrl(studyUuid, nodeUuid);
+    if (modificationUuid) {
+        networkReductionUrl += '/' + encodeURIComponent(modificationUuid);
+    }
+
+    return backendFetchText(networkReductionUrl, {
+        method: modificationUuid ? 'PUT' : 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(networkReductionDto),
+    });
+}
+
 export function createVoltageLevelTopology({
-    createVoltageLevelTopologyInfos,
+    CreateVoltageLevelTopologyDto,
     studyUuid,
     nodeUuid,
     modificationUuid,
     isUpdate,
 }: {
-    createVoltageLevelTopologyInfos: CreateVoltageLevelTopologyInfos;
+    CreateVoltageLevelTopologyDto: CreateVoltageLevelTopologyDto;
     studyUuid: UUID;
     nodeUuid: UUID;
     modificationUuid?: string | null;
@@ -1813,18 +1486,18 @@ export function createVoltageLevelTopology({
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(createVoltageLevelTopologyInfos),
+        body: JSON.stringify(CreateVoltageLevelTopologyDto),
     });
 }
 
 export function moveVoltageLevelFeederBays({
-    moveVoltageLevelFeederBaysInfos,
+    moveVoltageLevelFeederBaysDto,
     studyUuid,
     nodeUuid,
     modificationUuid,
     isUpdate,
 }: {
-    moveVoltageLevelFeederBaysInfos: MoveVoltageLevelFeederBaysInfos;
+    moveVoltageLevelFeederBaysDto: MoveVoltageLevelFeederBaysDto;
     studyUuid: UUID;
     nodeUuid: UUID;
     modificationUuid?: string | null;
@@ -1844,7 +1517,7 @@ export function moveVoltageLevelFeederBays({
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify(moveVoltageLevelFeederBaysInfos),
+        body: JSON.stringify(moveVoltageLevelFeederBaysDto),
     });
 }
 
@@ -1864,17 +1537,15 @@ export function assembleModificationsIntoComposite(
     });
 }
 
-export function getNetworkModificationsFromComposite(
-    compositeModificationUuids: string[],
-    onlyMetadata: boolean = true
-): Promise<Record<UUID, NetworkModificationMetadata[]>> {
-    const urlSearchParams = new URLSearchParams();
-    compositeModificationUuids.forEach((uuid) => urlSearchParams.append('uuids', uuid));
-    urlSearchParams.append('onlyMetadata', String(onlyMetadata));
-    const url =
-        getBaseNetworkModificationUrl() +
-        '/network-composite-modifications/network-modifications?' +
-        urlSearchParams.toString();
-    console.debug(url);
-    return backendFetchJson(url);
+export enum SharedModificationsWriteAccess {
+    NO_SHARED_MODIFICATION = 'NO_SHARED_MODIFICATION',
+    ALL_WRITABLE = 'ALL_WRITABLE',
+    SOME_WRITABLE = 'SOME_WRITABLE',
+    NONE_WRITABLE = 'NONE_WRITABLE',
+}
+
+export function getSharedModificationsWriteAccess(studyUuid: UUID): Promise<SharedModificationsWriteAccess> {
+    const sharedModificationsWriteAccessUrl = getStudyUrl(studyUuid) + '/network-modifications/references/write-access';
+    console.debug(sharedModificationsWriteAccessUrl);
+    return backendFetchJson(sharedModificationsWriteAccessUrl);
 }

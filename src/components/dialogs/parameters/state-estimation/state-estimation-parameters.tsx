@@ -4,13 +4,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { SyntheticEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import {
     CustomFormProvider,
     ElementType,
     ParameterLayout,
     snackWithFallback,
+    useTabs,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { useForm } from 'react-hook-form';
@@ -22,10 +23,14 @@ import {
     fromStateEstimationParametersParamToFormValues,
     StateEstimationParametersForm as StateEstimationFormType,
     stateEstimationParametersFormSchema,
+    TAB_VALUES,
     TabValue,
 } from './state-estimation-parameters-utils';
 import { StateEstimationParametersForm } from './state-estimation-parameters-form';
-import { updateStateEstimationParameters } from '../../../../services/study/state-estimation';
+import {
+    updateStateEstimationParameters,
+    resetStateEstimationParameters,
+} from '../../../../services/study/state-estimation';
 import { UseGetStateEstimationParametersProps } from './use-get-state-estimation-parameters';
 
 export const StateEstimationParameters = ({
@@ -39,10 +44,7 @@ export const StateEstimationParameters = ({
     const [stateEstimationParams, setStateEstimationParams] = useStateEstimationParameters;
 
     const initialFormValues = useMemo(
-        () =>
-            stateEstimationParams
-                ? fromStateEstimationParametersParamToFormValues(stateEstimationParams?.estimParameters)
-                : {},
+        () => (stateEstimationParams ? fromStateEstimationParametersParamToFormValues(stateEstimationParams) : {}),
         [stateEstimationParams]
     );
 
@@ -53,43 +55,22 @@ export const StateEstimationParameters = ({
     const { reset, handleSubmit, formState } = formMethods;
     const { snackError } = useSnackMessage();
 
-    const handleTabChange = useCallback((_: SyntheticEvent, newValue: TabValue) => {
-        setTabValue(newValue);
-    }, []);
+    const {
+        selectedTab: tabValue,
+        tabsWithError: tabIndexesWithError,
+        onTabChange: handleTabChange,
+        onError: onValidationError,
+    } = useTabs<TabValue>({
+        defaultTab: TabValue.GENERAL,
+        tabValues: TAB_VALUES,
+        errors: formState.errors,
+    });
 
-    const [tabValue, setTabValue] = useState(TabValue.GENERAL);
-    const [tabIndexesWithError, setTabIndexesWithError] = useState<TabValue[]>([]);
-
-    const onValidationError = useCallback(
-        (errors?: any) => {
-            let tabsInError = [];
-            if (errors?.[TabValue.GENERAL] !== undefined) {
-                tabsInError.push(TabValue.GENERAL);
-            }
-            if (errors?.[TabValue.WEIGHTS] !== undefined) {
-                tabsInError.push(TabValue.WEIGHTS);
-            }
-            if (errors?.[TabValue.QUALITY]) {
-                tabsInError.push(TabValue.QUALITY);
-            }
-            if (errors?.[TabValue.LOADBOUNDS]) {
-                tabsInError.push(TabValue.LOADBOUNDS);
-            }
-            setTabIndexesWithError(tabsInError);
-        },
-        [setTabIndexesWithError]
-    );
-
-    const resetStateEstimationParameters = useCallback(() => {
-        updateStateEstimationParameters(studyUuid, null).catch((error) => {
+    const clear = useCallback(() => {
+        resetStateEstimationParameters(studyUuid).catch((error) => {
             snackWithFallback(snackError, error, { headerId: 'paramsChangingError' });
         });
     }, [studyUuid, snackError]);
-
-    const clear = useCallback(() => {
-        resetStateEstimationParameters();
-        onValidationError();
-    }, [resetStateEstimationParameters, onValidationError]);
 
     const onSubmit = useCallback(
         (newParams: StateEstimationFormType) => {
@@ -100,14 +81,13 @@ export const StateEstimationParameters = ({
                 .catch((error) => {
                     snackWithFallback(snackError, error, { headerId: 'updateStateEstimationParametersError' });
                 });
-            onValidationError();
         },
-        [onValidationError, setStateEstimationParams, snackError, studyUuid]
+        [setStateEstimationParams, snackError, studyUuid]
     );
 
     useEffect(() => {
         if (stateEstimationParams) {
-            reset(fromStateEstimationParametersParamToFormValues(stateEstimationParams.estimParameters));
+            reset(fromStateEstimationParametersParamToFormValues(stateEstimationParams));
         }
     }, [reset, stateEstimationParams]);
 

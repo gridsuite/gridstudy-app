@@ -9,7 +9,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import type { UUID } from 'node:crypto';
 import { useCallback, useEffect, useState } from 'react';
 import {
-    Grid2 as Grid,
+    Grid,
     Stack,
     Box,
     Button,
@@ -37,6 +37,7 @@ import {
     useSnackMessage,
     DirectoryInitConfig,
     initializeDirectory,
+    DESCRIPTION_LIMIT_ERROR,
 } from '@gridsuite/commons-ui';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
@@ -102,7 +103,7 @@ const schema = yup
     .object()
     .shape({
         [FieldConstants.NAME]: yup.string().trim().required(),
-        [FieldConstants.DESCRIPTION]: yup.string().optional().max(MAX_CHAR_DESCRIPTION, 'descriptionLimitError'),
+        [FieldConstants.DESCRIPTION]: yup.string().optional().max(MAX_CHAR_DESCRIPTION, DESCRIPTION_LIMIT_ERROR),
         [FieldConstants.OPERATION_TYPE]: yup.string().oneOf(Object.values(OperationType)).required(),
     })
     .required();
@@ -310,8 +311,17 @@ export function SaveSpreadsheetModelDialog({
                             <FormattedMessage id="showSelectDirectoryDialog" />
                         </Button>
                     </Grid>
-                    <Typography m={1} component="span">
-                        <Box fontWeight="fontWeightBold">
+                    <Typography
+                        component="span"
+                        sx={{
+                            m: 1,
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                fontWeight: 'fontWeightBold',
+                            }}
+                        >
                             {destinationFolder ? destinationFolder.name : <CircularProgress />}
                         </Box>
                     </Typography>
@@ -325,8 +335,19 @@ export function SaveSpreadsheetModelDialog({
                         <FormattedMessage id="showSelectDirectoryItemDialog" />
                     </Button>
                 </Grid>
-                <Typography m={1} component="span">
-                    <Box fontWeight="fontWeightBold">{selectedItem ? selectedItem.fullPath : null}</Box>
+                <Typography
+                    component="span"
+                    sx={{
+                        m: 1,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            fontWeight: 'fontWeightBold',
+                        }}
+                    >
+                        {selectedItem ? selectedItem.fullPath : null}
+                    </Box>
                 </Typography>
             </Grid>
         );
@@ -344,7 +365,12 @@ export function SaveSpreadsheetModelDialog({
             }}
             disabledSave={disableSave}
         >
-            <Stack spacing={2} marginTop={2}>
+            <Stack
+                spacing={2}
+                sx={{
+                    marginTop: 2,
+                }}
+            >
                 <Grid>
                     <RadioInput
                         name={FieldConstants.OPERATION_TYPE}

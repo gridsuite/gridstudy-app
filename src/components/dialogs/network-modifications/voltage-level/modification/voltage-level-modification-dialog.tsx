@@ -56,7 +56,8 @@ interface VoltageLevelModificationDialogProps {
     currentRootNetworkUuid: UUID;
     studyUuid: UUID;
     isUpdate: boolean;
-    editDataFetchStatus: FetchStatusType;
+    isReadOnly?: boolean;
+    editDataFetchStatus?: FetchStatusType;
     [key: string]: any;
 }
 
@@ -67,6 +68,7 @@ const VoltageLevelModificationDialog = ({
     currentRootNetworkUuid,
     studyUuid,
     isUpdate,
+    isReadOnly = false,
     editDataFetchStatus,
     ...dialogProps
 }: VoltageLevelModificationDialogProps) => {
@@ -151,7 +153,13 @@ const VoltageLevelModificationDialog = ({
                                 EQUIPMENT_INFOS_TYPES.FORM.type,
                                 bbs.id,
                                 true
-                            ).catch(() => ({ id: bbs.id, name: bbs.name ?? undefined }) as BusbarSectionFormInfos)
+                            ).catch(
+                                () =>
+                                    ({
+                                        id: bbs.id,
+                                        name: bbs.name ?? undefined,
+                                    }) as BusbarSectionFormInfos
+                            )
                         )
                     ).then((formDataList) => {
                         const bbsFormData = formDataList as BusbarSectionFormInfos[];
@@ -291,6 +299,7 @@ const VoltageLevelModificationDialog = ({
 
     return (
         <CustomFormProvider
+            isReadOnly={isReadOnly}
             validationSchema={voltageLevelModificationWithMeasurementsFormSchema as any}
             removeOptional={true}
             {...formMethods}

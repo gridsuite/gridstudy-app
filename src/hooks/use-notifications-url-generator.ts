@@ -30,6 +30,7 @@ const useNotificationsUrlGenerator = (): Partial<Record<NotificationsUrlKeys, st
             [NotificationsUrlKeys.STUDY]: studyUuid
                 ? `${wsBase}${PREFIX_STUDY_NOTIFICATION_WS}/notify?studyUuid=${encodeURIComponent(studyUuid)}`
                 : undefined,
+            [NotificationsUrlKeys.QUOTA]: `${wsBase}${PREFIX_STUDY_NOTIFICATION_WS}/quota`,
             [NotificationsUrlKeys.DIRECTORY_DELETE_STUDY]: studyUuid
                 ? `${wsBase}${PREFIX_DIRECTORY_NOTIFICATION_WS}/notify?updateType=deleteElement&elementUuid=${encodeURIComponent(
                       studyUuid

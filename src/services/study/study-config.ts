@@ -7,14 +7,19 @@
 
 import { getStudyUrl } from './index';
 import type { UUID } from 'node:crypto';
-import { backendFetch, backendFetchJson, NetworkVisualizationParameters } from '@gridsuite/commons-ui';
+import {
+    backendFetch,
+    backendFetchJson,
+    GlobalFilter,
+    NetworkVisualizationParameters,
+    SortConfig,
+    TableType,
+} from '@gridsuite/commons-ui';
 import {
     ColumnStateDto,
     SpreadsheetCollectionDto,
     SpreadsheetConfig,
 } from 'components/spreadsheet-view/types/spreadsheet.type';
-import { GlobalFilter } from '../../components/results/common/global-filter/types/global-filter.type';
-import { TableType, SortConfig } from '../../types/custom-aggrid-types';
 
 export function getNetworkVisualizationParameters(studyUuid: UUID): Promise<NetworkVisualizationParameters> {
     console.info('get network visualization parameters');
@@ -228,6 +233,16 @@ export function resetSpreadsheetColumnsFilters(studyUuid: UUID, spreadsheetModel
     });
 }
 
+export function resetComputationResultFilters(studyUuid: UUID, computationType: TableType, computationSubType: string) {
+    const url = `${getStudyUrl(studyUuid)}/computation-result-filters/${computationType}/${computationSubType}/reset-filters`;
+    return backendFetchJson(url, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    });
+}
+
 export function getComputationResultColumnFilters(
     studyUuid: UUID,
     computationType: string,
@@ -262,7 +277,7 @@ export function setComputationResultGlobalFilters(
 
 export function updateComputationResultFiltersColumn(
     studyUuid: UUID,
-    filterType: TableType,
+    filterType: string,
     filterSubType: string,
     columnFilterInfos: any
 ) {

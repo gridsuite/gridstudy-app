@@ -14,19 +14,26 @@ import {
     downloadSecurityAnalysisResultZippedCsv,
     fetchSecurityAnalysisResult,
 } from '../../../services/study/security-analysis';
-import { useOpenLoaderShortWait } from '../../dialogs/commons/handle-loader';
-import { RunningStatus } from '../../utils/running-status';
-import { RESULTS_LOADING_DELAY } from '../../network/constants';
 import {
+    downloadFile,
+    buildValidGlobalFilters,
     ComputingType,
     EquipmentType,
+    GlobalFilterType,
     GsLangUser,
+    isCriteriaFilterType,
     ManagedExportCsvButton,
     MuiStyles,
     NmkType,
     PARAM_DEVELOPER_MODE,
+    RESULTS_LOADING_DELAY,
+    RunningStatus,
     SecurityAnalysisResultNmk,
     snackWithFallback,
+    SortWay,
+    TableType,
+    useIntlResultStatusMessages,
+    useOpenLoaderShortWait,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import { SecurityAnalysisResultN } from './security-analysis-result-n';
@@ -39,7 +46,7 @@ import {
     NMK_SUBTABS,
     useFetchFiltersEnums,
 } from './security-analysis-result-utils';
-import { PaginationType, SecurityAnalysisTab, SortWay, TableType } from '../../../types/custom-aggrid-types';
+import { PaginationType, SecurityAnalysisTab } from '../../../types/custom-aggrid-types';
 import { useSecurityAnalysisColumnsDefs } from './use-security-analysis-column-defs';
 import { SECURITY_ANALYSIS_RESULT_SORT_STORE } from 'utils/store-sort-filter-fields';
 import { mapFieldsToColumnsFilter } from '../../../utils/aggrid-headers-utils';
@@ -50,17 +57,12 @@ import GlobalFilterSelector from '../common/global-filter/global-filter-selector
 import { usePaginationSelector } from 'hooks/use-pagination-selector';
 import { UUID } from 'node:crypto';
 import { useComputationGlobalFilters } from '../common/global-filter/hooks/use-computation-global-filters';
-import { buildValidGlobalFilters } from '../common/global-filter/utils/build-valid-global-filters';
 import { useComputationColumnFilters } from '../common/column-filter/use-computation-column-filters';
 import { PERMANENT_LIMIT_NAME } from '../common/utils';
 import { setTableSort } from '../../../redux/actions';
-import { useIntlResultStatusMessages } from 'components/utils/aggrid-rows-handler';
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
-import { downloadZipFile } from 'services/utils';
 import { SecurityAnalysisCopyButton } from './security-analysis-copy-button';
-
-import { FilterType, isCriteriaFilterType } from '../common/global-filter/types/filter.type';
 
 const styles = {
     toolbarRow: {
@@ -254,7 +256,10 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
     }, [result]);
 
     const shouldOpenLoader = useOpenLoaderShortWait({
-        isLoading: securityAnalysisStatus === RunningStatus.RUNNING || isLoadingResult,
+        isLoading:
+            securityAnalysisStatus === RunningStatus.RUNNING ||
+            securityAnalysisStatus === RunningStatus.PRELOADING ||
+            isLoadingResult,
         delay: RESULTS_LOADING_DELAY,
     });
 
@@ -334,7 +339,7 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
             enumValueTranslations,
             language
         );
-        downloadZipFile(fileBlob, `${resultType}-results.zip`);
+        downloadFile(fileBlob, `${resultType}-results.zip`);
     }, [studyUuid, nodeUuid, currentRootNetworkUuid, resultType, enumValueTranslations, language, downloadZipResult]);
 
     const handleExportError = useCallback(
@@ -359,13 +364,14 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
                 EquipmentType.HVDC_LINE,
                 EquipmentType.VSC_CONVERTER_STATION,
                 EquipmentType.BUSBAR_SECTION,
+                EquipmentType.SWITCH,
             ];
         }
         return [];
     }, [tabIndex]);
 
-    const filterTypes: FilterType[] = useMemo(() => {
-        const allFilterTypes = Object.values(FilterType);
+    const filterTypes: GlobalFilterType[] = useMemo(() => {
+        const allFilterTypes = Object.values(GlobalFilterType);
         if (tabIndex === N_RESULTS_TAB_INDEX) {
             // in this case we disable generic filters
             return allFilterTypes.filter((filterType) => !isCriteriaFilterType(filterType));
@@ -445,6 +451,7 @@ export const SecurityAnalysisResultTab: FunctionComponent<SecurityAnalysisTabPro
                 {isNmkTab && (
                     <SecurityAnalysisResultNmk
                         result={result}
+                        count={count}
                         isLoadingResult={isLoadingResult || filterEnumsLoading}
                         onGridReady={onGridReady}
                         nmkType={nmkType}

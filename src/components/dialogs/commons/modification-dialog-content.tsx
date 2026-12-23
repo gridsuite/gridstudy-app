@@ -5,15 +5,16 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { Grid2 as Grid, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress } from '@mui/material';
+import { Grid, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress, Tooltip } from '@mui/material';
 import { useButtonWithTooltip } from '../../utils/inputs/input-hooks';
 import FindInPageIcon from '@mui/icons-material/FindInPage';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import React, { ReactNode } from 'react';
 import { UseFormSearchCopy } from './use-form-search-copy';
 import { FormattedMessage } from 'react-intl';
-import { CancelButton } from '@gridsuite/commons-ui';
-import { DialogProps } from '@mui/material/Dialog/Dialog';
+import { CancelButton, CloseButton, useCustomFormContext } from '@gridsuite/commons-ui';
+import { DialogProps } from '@mui/material/Dialog';
 
 /**
  * Common parts for the Modification Dialog
@@ -47,15 +48,19 @@ export function ModificationDialogContent({
     subtitle,
     ...dialogProps
 }: Readonly<ModificationDialogContentProps>) {
+    const { isReadOnly } = useCustomFormContext();
+
     const catalogButton = useButtonWithTooltip({
         label: 'CatalogButtonTooltip',
         handleClick: onOpenCatalogDialog ?? (() => {}),
         icon: <AutoStoriesOutlinedIcon />,
+        dataTestId: 'OpenCatalog',
     });
     const copyEquipmentButton = useButtonWithTooltip({
         label: 'CopyFromExisting',
         handleClick: searchCopy?.handleOpenSearchDialog ?? (() => {}),
         icon: <FindInPageIcon />,
+        dataTestId: 'CopyFromExistingEquipment',
     });
 
     const handleClose = (event_: React.MouseEvent, reason: string) => {
@@ -73,22 +78,52 @@ export function ModificationDialogContent({
         <Dialog onClose={handleClose} aria-labelledby={titleId} {...dialogProps}>
             {isDataFetching && <LinearProgress />}
             <DialogTitle>
-                <Grid container spacing={2} justifyContent={'space-between'}>
-                    <Grid size={6}>
+                <Grid
+                    container
+                    spacing={2}
+                    sx={{
+                        justifyContent: 'space-between',
+                    }}
+                >
+                    <Grid
+                        size={6}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                        }}
+                    >
                         <FormattedMessage id={titleId} />
+                        {isReadOnly && (
+                            <Tooltip title={<FormattedMessage id={'ReadOnlyForm'} />}>
+                                <LockOutlinedIcon />
+                            </Tooltip>
+                        )}
                     </Grid>
 
-                    <Grid size={6} container spacing={2} justifyContent={'right'}>
+                    <Grid
+                        size={6}
+                        container
+                        spacing={2}
+                        sx={{
+                            justifyContent: 'right',
+                        }}
+                    >
                         {onOpenCatalogDialog && <Grid size={1}>{catalogButton}</Grid>}
-                        {searchCopy && <Grid size={1}>{copyEquipmentButton}</Grid>}
+                        {searchCopy && !isReadOnly && <Grid size={1}>{copyEquipmentButton}</Grid>}
                     </Grid>
                     {subtitle && <Grid size={12}>{subtitle}</Grid>}
                 </Grid>
             </DialogTitle>
             <DialogContent>{dialogProps.children}</DialogContent>
             <DialogActions>
-                <CancelButton onClick={handleCancel} />
-                {submitButton}
+                {isReadOnly ? (
+                    <CloseButton onClick={handleCancel} />
+                ) : (
+                    <>
+                        <CancelButton onClick={handleCancel} />
+                        {submitButton}
+                    </>
+                )}
             </DialogActions>
         </Dialog>
     );
