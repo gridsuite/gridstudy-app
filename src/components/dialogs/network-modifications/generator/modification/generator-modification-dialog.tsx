@@ -189,7 +189,7 @@ export default function GeneratorModificationDialog({
                                                         }
                                                       : {
                                                             [FieldConstants.REACTIVE_CAPABILITY_CURVE_TABLE]:
-                                                                previousReactiveCapabilityCurveTable as any,
+                                                                previousReactiveCapabilityCurveTable,
                                                         }),
                                               },
                                           }
