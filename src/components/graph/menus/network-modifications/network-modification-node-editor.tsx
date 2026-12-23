@@ -82,7 +82,7 @@ import VoltageLevelCreationDialog from 'components/dialogs/network-modifications
 import VoltageLevelModificationDialog from 'components/dialogs/network-modifications/voltage-level/modification/voltage-level-modification-dialog';
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
@@ -187,7 +187,11 @@ const pasteHotkeyOptions: HotkeyOptions = {
 const isCompositeOrSharedComposite = (modification: NetworkModificationMetadata) =>
     isCompositeModification(modification) || isCompositeModification(modification.referencedInfos);
 
-const NetworkModificationNodeEditor = () => {
+interface NetworkModificationNodeEditorProps {
+    hotkeyContainerRef: RefObject<HTMLDivElement | null>;
+}
+
+const NetworkModificationNodeEditor = ({ hotkeyContainerRef }: NetworkModificationNodeEditorProps) => {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const rootNetworks = useSelector((state: AppState) => state.rootNetworks);
     const createdRootNetworks = rootNetworks.filter((rn) => !rn.isCreating);
@@ -1171,7 +1175,15 @@ const NetworkModificationNodeEditor = () => {
         ...hotkeyOptions,
         enabled: !isStashDisabled,
     });
-    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
+    const hotkeysRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
+
+    // "connects" hotkeyContainerRef which belongs to the parent panel with the local hotkeysRef
+    useEffect(() => {
+        hotkeysRef?.(hotkeyContainerRef.current);
+        return () => {
+            hotkeysRef?.(null);
+        };
+    }, [hotkeysRef, hotkeyContainerRef]);
 
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
@@ -1420,11 +1432,7 @@ const NetworkModificationNodeEditor = () => {
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <Box
-            ref={modificationsTableRef}
-            tabIndex={-1}
-            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
-        >
+        <>
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
                 {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
@@ -1605,7 +1613,7 @@ const NetworkModificationNodeEditor = () => {
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </Box>
+        </>
     );
 };
 

@@ -13,7 +13,7 @@ import { AppState } from '../../../../redux/reducer.type';
 import { NodeEditorHeader } from './node-editor-header';
 import { isSecurityModificationNode } from '../../tree-node.type';
 import { LoadflowModificationAlert } from './loadflow-modifications/loadflow-modification-alert';
-import { memo } from 'react';
+import { memo, type RefObject } from 'react';
 
 const styles = {
     paper: (theme) => ({
@@ -25,7 +25,11 @@ const styles = {
     }),
 } as const satisfies MuiStyles;
 
-const NodeEditor = memo(() => {
+interface NodeEditorProps {
+    hotkeyContainerRef: RefObject<HTMLDivElement | null>;
+}
+
+const NodeEditor = memo(({ hotkeyContainerRef }: NodeEditorProps) => {
     const currentTreeNode = useSelector((state: AppState) => state.currentTreeNode);
     const loadFlowStatus = useSelector((state: AppState) => state.computingStatus[ComputingType.LOAD_FLOW]);
 
@@ -33,7 +37,7 @@ const NodeEditor = memo(() => {
         <Box sx={styles.paper}>
             <NodeEditorHeader />
 
-            <NetworkModificationNodeEditor />
+            <NetworkModificationNodeEditor hotkeyContainerRef={hotkeyContainerRef} />
             {loadFlowStatus === RunningStatus.SUCCEED && isSecurityModificationNode(currentTreeNode) && (
                 <LoadflowModificationAlert />
             )}
