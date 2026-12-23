@@ -638,8 +638,6 @@ const messages_en = {
 
     DeleteRows: 'Delete',
 
-    GenerateTemplateFromFilter: 'Generate from filter',
-    GenerateFromFilterError: 'Error while generating template from filter',
     uploadMessage: ' No file selected',
 
     GeneratePrefilledModel: 'Generate prefilled model',
@@ -926,8 +924,8 @@ const messages_en = {
     substationCountry: 'Country code',
     connectionDirection: 'Connection direction',
     connectionPosition: 'Connection position',
-    minimumReactivePower: 'Minimum reactive power',
-    maximumReactivePower: 'Maximum reactive power',
+    minimumReactivePower: 'Min reactive power',
+    maximumReactivePower: 'Max reactive power',
     frequencyRegulation: 'Active power regulation',
     TieLines: 'Tie lines',
     StateEstimation: 'State estimation',

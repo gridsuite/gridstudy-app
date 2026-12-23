@@ -649,8 +649,6 @@ const messages_fr = {
 
     DeleteRows: 'Supprimer',
 
-    GenerateTemplateFromFilter: 'Générer depuis un filtre',
-    GenerateFromFilterError: 'Erreur lors de la génération du modèle depuis le filtre',
     uploadMessage: ' Aucun fichier sélectionné',
 
     GeneratePrefilledModel: 'Générer un modèle pré-rempli',
@@ -941,8 +939,8 @@ const messages_fr = {
     substationCountry: 'Code pays',
     connectionDirection: 'Sens départ',
     connectionPosition: 'Position départ',
-    minimumReactivePower: 'Puissance réactive minimale',
-    maximumReactivePower: 'Puissance réactive maximale',
+    minimumReactivePower: 'Puissance réactive min',
+    maximumReactivePower: 'Puissance réactive max',
     frequencyRegulation: 'Compensation',
     TieLines: 'Interconnexions',
     StateEstimation: "Estimation d'état",
