@@ -1175,6 +1175,7 @@ const NetworkModificationNodeEditor = ({ hotkeyContainerRef }: NetworkModificati
         ...hotkeyOptions,
         enabled: !isStashDisabled,
     });
+
     const hotkeysRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
 
     // "connects" hotkeyContainerRef which belongs to the parent panel with the local hotkeysRef
@@ -1432,7 +1433,11 @@ const NetworkModificationNodeEditor = ({ hotkeyContainerRef }: NetworkModificati
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <>
+        <Box
+            ref={modificationsTableRef}
+            tabIndex={-1}
+            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
+        >
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
                 {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
@@ -1613,7 +1618,7 @@ const NetworkModificationNodeEditor = ({ hotkeyContainerRef }: NetworkModificati
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </>
+        </Box>
     );
 };
 
