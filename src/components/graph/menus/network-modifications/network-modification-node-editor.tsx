@@ -15,6 +15,7 @@ import {
     fetchNetworkModification,
     IElementCreationDialog,
     IElementUpdateDialog,
+    isCompositeModification,
     isReferenceModification,
     MAX_COMPOSITE_NESTING_DEPTH,
     MODIFICATION_TYPES,
@@ -49,6 +50,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Divider, Toolbar, Tooltip } from '@mui/material';
 import IconButton from '@mui/material/IconButton';
+import { useForkRef } from '@mui/material/utils';
 
 import BatteryCreationDialog from 'components/dialogs/network-modifications/battery/creation/battery-creation-dialog';
 import BatteryModificationDialog from 'components/dialogs/network-modifications/battery/modification/battery-modification-dialog';
@@ -81,6 +83,7 @@ import VoltageLevelModificationDialog from 'components/dialogs/network-modificat
 import VscCreationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/creation/vsc-creation-dialog';
 import VscModificationDialog from 'components/dialogs/network-modifications/hvdc-line/vsc/modification/vsc-modification-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Options as HotkeyOptions, useHotkeys } from 'react-hotkeys-hook';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { setHighlightModification } from '../../../../redux/actions';
@@ -162,6 +165,28 @@ const isEditableModification = (modif: NetworkModificationMetadata) => {
     return !nonEditableModificationTypes.has(modif.type);
 };
 
+const isTextInput = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'checkbox';
+
+const hotkeyOptions: HotkeyOptions = {
+    enableOnFormTags: ['input'],
+    ignoreEventWhen: ({ target, repeat }) =>
+        // a held key must not trigger several server requests
+        repeat ||
+        // inputs are ignored except when this is a checkbox ie what the user will click before cutting/copying/deleting
+        isTextInput(target) ||
+        // if some text is selected, the text is copied/cut/deleted, not the modifications
+        Boolean(window.getSelection()?.toString()),
+    preventDefault: true,
+};
+
+const pasteHotkeyOptions: HotkeyOptions = {
+    ...hotkeyOptions,
+    ignoreEventWhen: ({ target, repeat }) => repeat || isTextInput(target),
+};
+
+const isCompositeOrSharedComposite = (modification: NetworkModificationMetadata) =>
+    isCompositeModification(modification) || isCompositeModification(modification.referencedInfos);
+
 const NetworkModificationNodeEditor = () => {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const rootNetworks = useSelector((state: AppState) => state.rootNetworks);
@@ -199,6 +224,7 @@ const NetworkModificationNodeEditor = () => {
     const [createCompositeModificationDialogOpen, setCreateCompositeModificationDialogOpen] = useState(false);
     const dispatch = useDispatch();
     const [isFetchingModifications, setIsFetchingModifications] = useState(false);
+    const [compositeToExpand, setCompositeToExpand] = useState<UUID | null>(null);
     const [modificationToEdit, setModificationToEdit] = useState<ComposedModificationMetadata | undefined>(undefined);
     const isUpdate = modificationToEdit !== undefined;
     const isReadOnly = modificationToEdit?.childFromReadOnlyShared ?? false;
@@ -707,30 +733,36 @@ const NetworkModificationNodeEditor = () => {
         setSelectedNetworkModifications((oldselectedItems) => oldselectedItems.filter((s) => toKeepIdsSet.has(s.uuid)));
     }, []);
 
-    const dofetchNetworkModifications = useCallback(() => {
-        // Do not fetch modifications on the root node
-        if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
-            return;
-        }
-        setIsFetchingModifications(true);
-        fetchNetworkModifications(studyUuid, currentNode.id, false)
-            .then((res: NetworkModificationMetadata[]) => {
-                // Check if during asynchronous request currentNode has already changed
-                // otherwise accept fetch results
-                if (currentNode.id === currentNodeIdRef.current) {
+    const dofetchNetworkModifications = useCallback(
+        (isNodeSelection = false) => {
+            // Do not fetch modifications on the root node
+            if (currentNode?.type !== NodeType.NETWORK_MODIFICATION) {
+                return;
+            }
+            setIsFetchingModifications(true);
+            fetchNetworkModifications(studyUuid, currentNode.id, false)
+                .then((res: NetworkModificationMetadata[]) => {
+                    // Ignore the results if currentNode has changed during the asynchronous request
+                    if (currentNode.id !== currentNodeIdRef.current) {
+                        return;
+                    }
                     const liveModifications = res.filter((networkModification) => !networkModification.stashed);
+                    const isSingleComposite =
+                        liveModifications.length === 1 && isCompositeOrSharedComposite(liveModifications[0]);
+                    setCompositeToExpand(isNodeSelection && isSingleComposite ? liveModifications[0].uuid : null);
                     updateSelectedItems(liveModifications);
                     setModifications(liveModifications);
                     setModificationsToRestore(res.filter((networkModification) => networkModification.stashed));
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error);
-            })
-            .finally(() => {
-                setIsFetchingModifications(false);
-            });
-    }, [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError]);
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error);
+                })
+                .finally(() => {
+                    setIsFetchingModifications(false);
+                });
+        },
+        [currentNode?.type, currentNode?.id, studyUuid, updateSelectedItems, snackError]
+    );
 
     useEffect(() => {
         if (!currentNode) {
@@ -749,7 +781,8 @@ const NetworkModificationNodeEditor = () => {
             // Current node has changed then clear the modifications list
             setModifications([]);
             setModificationsToRestore([]);
-            dofetchNetworkModifications();
+            setCompositeToExpand(null);
+            dofetchNetworkModifications(hasNodeChanged);
         }
     }, [
         createdRootNetworksLength,
@@ -871,28 +904,33 @@ const NetworkModificationNodeEditor = () => {
     }, []);
 
     const doStashModification = useCallback(() => {
-        const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
-        stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
-            .then(() => {
-                //if one of the deleted element was in the clipboard we invalidate the clipboard
-                if (
-                    networkModificationsToCopy.some((aCopiedModification) =>
-                        selectedModificationsUuid.includes(aCopiedModification.uuid)
-                    )
-                ) {
-                    cleanClipboard();
-                }
-            })
-            .catch((error) => {
-                snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
-            });
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToDelete' });
+        } else {
+            const selectedModificationsUuid = selectedNetworkModifications.map((item) => item.uuid);
+            stashModifications(studyUuid, currentNode?.id, selectedModificationsUuid)
+                .then(() => {
+                    //if one of the deleted element was in the clipboard we invalidate the clipboard
+                    if (
+                        networkModificationsToCopy.some((aCopiedModification) =>
+                            selectedModificationsUuid.includes(aCopiedModification.uuid)
+                        )
+                    ) {
+                        cleanClipboard();
+                    }
+                })
+                .catch((error) => {
+                    snackWithFallback(snackError, error, { headerId: 'errDeleteModificationMsg' });
+                });
+        }
     }, [
-        currentNode?.id,
-        selectedNetworkModifications,
+        selectionContainsLockedModification,
         snackError,
+        selectedNetworkModifications,
         studyUuid,
-        cleanClipboard,
+        currentNode?.id,
         networkModificationsToCopy,
+        cleanClipboard,
     ]);
 
     const doAssembleModificationsIntoComposite = useCallback(() => {
@@ -1016,15 +1054,31 @@ const NetworkModificationNodeEditor = () => {
     };
 
     const doCutModifications = useCallback(() => {
-        cutNetworkModifications({
-            networkModifications: selectedNetworkModifications,
-            copyInfos: {
-                copyType: NetworkModificationCopyType.MOVE,
-                originStudyUuid: studyUuid ?? undefined,
-                originNodeUuid: currentNode?.id,
-            },
-        });
-    }, [cutNetworkModifications, currentNode?.id, selectedNetworkModifications, studyUuid]);
+        if (selectionContainsLockedModification) {
+            snackError({ messageId: 'errInsufficientRightsToCut' });
+        } else {
+            cutNetworkModifications({
+                networkModifications: selectedNetworkModifications,
+                copyInfos: {
+                    copyType: NetworkModificationCopyType.MOVE,
+                    originStudyUuid: studyUuid ?? undefined,
+                    originNodeUuid: currentNode?.id,
+                },
+            });
+            snackInfo({
+                messageId: 'networkModificationsCut',
+                messageValues: { count: selectedNetworkModifications.length },
+            });
+        }
+    }, [
+        selectionContainsLockedModification,
+        snackError,
+        cutNetworkModifications,
+        selectedNetworkModifications,
+        studyUuid,
+        currentNode?.id,
+        snackInfo,
+    ]);
 
     const doCopyModifications = useCallback(() => {
         copyNetworkModifications({
@@ -1035,7 +1089,11 @@ const NetworkModificationNodeEditor = () => {
                 originNodeUuid: currentNode?.id,
             },
         });
-    }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, studyUuid]);
+        snackInfo({
+            messageId: 'networkModificationsCopied',
+            messageValues: { count: selectedNetworkModifications.length },
+        });
+    }, [copyNetworkModifications, currentNode?.id, selectedNetworkModifications, snackInfo, studyUuid]);
 
     const doPasteModifications = useCallback(() => {
         if (!copyInfos || !studyUuid || !currentNode?.id) {
@@ -1055,14 +1113,27 @@ const NetworkModificationNodeEditor = () => {
                 modificationUuid: modification.uuid,
             }));
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
-                .then(() => cleanClipboard(false))
+                .then(() => {
+                    cleanClipboard(false);
+                    snackInfo({
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
+                    });
+                })
                 .catch((error) => {
                     snackPasteForbiddenByShared(error, 'errCutModificationMsg');
                 });
         } else {
-            copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos).catch((error) => {
-                snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
-            });
+            copyModifications(studyUuid, currentNode.id, modificationsToMoveOrCopy, copyInfos)
+                .then(() =>
+                    snackInfo({
+                        messageId: 'networkModificationsPasted',
+                        messageValues: { count: modificationsToMoveOrCopy.length },
+                    })
+                )
+                .catch((error) => {
+                    snackPasteForbiddenByShared(error, 'errDuplicateModificationMsg');
+                });
         }
     }, [
         copyInfos,
@@ -1070,8 +1141,36 @@ const NetworkModificationNodeEditor = () => {
         currentNode?.id,
         networkModificationsToCopy,
         cleanClipboard,
+        snackInfo,
         snackPasteForbiddenByShared,
     ]);
+
+    const isCopyDisabled = selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || isRootNode;
+    const isCutDisabled = isCopyDisabled || !currentNode;
+    const hasModificationsToPaste =
+        networkModificationsToCopy.length > 0 && !isEditBlocked && !mapDataLoading && !!currentNode;
+    const isPasteDisabled = !hasModificationsToPaste || isRootNode || selectionContainsLockedModification;
+    const isStashDisabled =
+        selectedNetworkModifications.length === 0 || isEditBlocked || mapDataLoading || !currentNode || isRootNode;
+
+    // mod = cmd on macOS, ctrl elsewhere
+    const copyRef = useHotkeys<HTMLDivElement>('mod+c', doCopyModifications, {
+        ...hotkeyOptions,
+        enabled: !isCopyDisabled,
+    });
+    const cutRef = useHotkeys<HTMLDivElement>('mod+x', doCutModifications, {
+        ...hotkeyOptions,
+        enabled: !isCutDisabled,
+    });
+    const pasteRef = useHotkeys<HTMLDivElement>('mod+v', doPasteModifications, {
+        ...pasteHotkeyOptions,
+        enabled: !isPasteDisabled,
+    });
+    const deleteRef = useHotkeys<HTMLDivElement>('Delete', doStashModification, {
+        ...hotkeyOptions,
+        enabled: !isStashDisabled,
+    });
+    const modificationsTableRef = useForkRef(copyRef, cutRef, pasteRef, deleteRef);
 
     const doEditModification = useCallback(
         (modificationToEdit: ComposedModificationMetadata) => {
@@ -1212,6 +1311,7 @@ const NetworkModificationNodeEditor = () => {
                 columns={columns}
                 highlightedModificationUuid={highlightedModificationUuid}
                 modificationUuidsToReset={modificationUuidsToReset}
+                modificationUuidToExpand={compositeToExpand}
                 modificationToEditLabel={modificationToEditLabel}
                 currentRootNetworkUuid={currentRootNetworkUuid ?? undefined}
                 rootNetworks={isMonoRootStudy ? undefined : rootNetworks}
@@ -1275,10 +1375,6 @@ const NetworkModificationNodeEditor = () => {
         setIsDragging(false);
     }, []);
 
-    const isPasteButtonDisabled = useMemo(() => {
-        return networkModificationsToCopy.length <= 0 || isEditBlocked || mapDataLoading || !currentNode;
-    }, [networkModificationsToCopy.length, isEditBlocked, mapDataLoading, currentNode]);
-
     const isRestoreButtonDisabled = useMemo(() => {
         return modificationsToRestore.length === 0 || isEditBlocked;
     }, [modificationsToRestore.length, isEditBlocked]);
@@ -1323,7 +1419,11 @@ const NetworkModificationNodeEditor = () => {
     }, [selectedNetworkModifications, saveInProgress, isRootNode, isCompositeNestingLimitReached]);
 
     return (
-        <>
+        <Box
+            ref={modificationsTableRef}
+            tabIndex={-1}
+            sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}
+        >
             <Toolbar sx={styles.toolbar}>
                 <Box sx={styles.filler} />
                 {currentNode?.type === NodeType.NETWORK_MODIFICATION && (
@@ -1414,14 +1514,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCutModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                !currentNode ||
-                                isRootNode ||
-                                selectionContainsLockedModification
-                            }
+                            disabled={isCutDisabled || selectionContainsLockedModification}
                             data-testid="CutModification"
                         >
                             <ContentCutIcon />
@@ -1433,12 +1526,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doCopyModifications}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                isRootNode
-                            }
+                            disabled={isCopyDisabled}
                             data-testid="CopyModification"
                         >
                             <ContentCopyIcon />
@@ -1448,7 +1536,7 @@ const NetworkModificationNodeEditor = () => {
                 <Tooltip
                     title={
                         <FormattedMessage
-                            id={isPasteButtonDisabled ? 'paste' : 'NbModificationToPaste'}
+                            id={hasModificationsToPaste ? 'NbModificationToPaste' : 'paste'}
                             values={{
                                 nb: networkModificationsToCopy.length,
                                 several: networkModificationsToCopy.length > 1 ? 's' : '',
@@ -1460,7 +1548,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doPasteModifications}
                             size={'small'}
-                            disabled={isPasteButtonDisabled || isRootNode || selectionContainsLockedModification}
+                            disabled={isPasteDisabled}
                             data-testid="PasteModification"
                         >
                             <ContentPasteIcon />
@@ -1472,14 +1560,7 @@ const NetworkModificationNodeEditor = () => {
                         <IconButton
                             onClick={doStashModification}
                             size={'small'}
-                            disabled={
-                                selectedNetworkModifications.length === 0 ||
-                                isEditBlocked ||
-                                mapDataLoading ||
-                                !currentNode ||
-                                isRootNode ||
-                                selectionContainsLockedModification
-                            }
+                            disabled={isStashDisabled || selectionContainsLockedModification}
                             data-testid="DeleteModification"
                         >
                             <DeleteIcon />
@@ -1523,7 +1604,7 @@ const NetworkModificationNodeEditor = () => {
                 menuSections={menuDefinition}
             />
             {editDialogOpen && renderDialog()}
-        </>
+        </Box>
     );
 };
 
