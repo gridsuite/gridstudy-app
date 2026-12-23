@@ -171,8 +171,12 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 };
 
                 // Only show tooltip if the equipment type is in the hoverable list
-                const isEquipmentHoverable = equipmentsWithPopover.includes(equipmentType);
-                const convertedEquipmentType = getEquipmentTypeFromFeederType(equipmentType);
+                const isEquipmentHoverable =
+                    equipmentsWithPopover.includes(equipmentType) || equipmentType === 'TEXT_NODE';
+                const convertedEquipmentType =
+                    equipmentType === 'TEXT_NODE'
+                        ? { equipmentType: EquipmentType.VOLTAGE_LEVEL }
+                        : getEquipmentTypeFromFeederType(equipmentType);
 
                 setAnchorPosition(anchorPosition);
                 setHoveredEquipmentId(equipmentId);
@@ -269,7 +273,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const handleRightClick = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
             if (latestRef.current.isEditNadMode) {
-                if (equipmentType === EquipmentType.VOLTAGE_LEVEL) {
+                if (equipmentType === EquipmentType.VOLTAGE_LEVEL || equipmentType === 'TEXT_NODE') {
                     setSelectedVoltageLevelId(equipmentId);
                     setShouldDisplayMenu(true);
                     setMenuAnchorPosition(mousePosition ? { mouseX: mousePosition.x, mouseY: mousePosition.y } : null);
@@ -282,7 +286,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const showEquipmentMenu = useEffectEvent(
         (svgId: string, equipmentId: string, equipmentType: string, mousePosition: Point) => {
-            if (!equipmentsWithContextualMenu.includes(equipmentType)) {
+            if (!equipmentsWithContextualMenu.includes(equipmentType) && equipmentType !== 'TEXT_NODE') {
                 return;
             }
 
@@ -306,7 +310,10 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             };
             setShouldDisplayTooltip(false);
 
-            const convertedType = getEquipmentTypeFromFeederType(equipmentType);
+            const convertedType =
+                equipmentType === 'TEXT_NODE'
+                    ? { equipmentType: EquipmentType.VOLTAGE_LEVEL }
+                    : getEquipmentTypeFromFeederType(equipmentType);
             if (convertedType?.equipmentType) {
                 openMenu(convertedType.equipmentType, convertedType.equipmentSubtype ?? null);
             }
