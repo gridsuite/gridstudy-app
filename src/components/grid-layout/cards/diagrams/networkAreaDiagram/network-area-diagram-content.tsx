@@ -45,7 +45,12 @@ import {
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import DiagramControls from './diagram-controls';
-import { createDiagramConfig, type DiagramConfigPosition, updateDiagramConfig } from 'services/explore';
+import {
+    createDiagramConfig,
+    type DiagramConfig,
+    type DiagramConfigPosition,
+    updateDiagramConfig,
+} from 'services/explore';
 import NodeContextMenu from './node-context-menu';
 import useEquipmentMenu from 'hooks/use-equipment-menu';
 import { MapEquipment } from 'components/menus/base-equipment-menu';
@@ -81,7 +86,7 @@ type NetworkAreaDiagramContentProps = {
     readonly visible: boolean;
     readonly onVoltageLevelClick: (voltageLevelId: string) => void;
     readonly onEdit: (edit: NadEdit) => void;
-    readonly onReplaceNad: (name: string, nadConfigUuid?: UUID, filterUuid?: UUID) => void;
+    readonly toNadConfig: () => DiagramConfig;
     readonly editHistory: NadHistory;
     readonly restoreHistoryState: (target: number) => DiagramConfigPosition[];
 };
@@ -91,7 +96,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         visible,
         onVoltageLevelClick,
         onEdit,
-        onReplaceNad,
+        toNadConfig,
         editHistory,
         restoreHistoryState,
         nadPanelId,
@@ -125,7 +130,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const isEditNadMode = useSelector((state: RootState) => selectPanelEditMode(state, nadPanelId));
     const panelTitle = useSelector((state: RootState) => selectPanel(state, nadPanelId)?.title);
-    const { setPanelEditMode } = useWorkspacePanelActions();
+    const { replaceNAD, setPanelEditMode } = useWorkspacePanelActions();
     const workspaceId = useSelector(selectActiveWorkspaceId);
 
     // Workaround for https://github.com/react/react/issues/35187 and https://github.com/react/react/issues/35034:
@@ -192,16 +197,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     });
 
     const handleSaveNadConfig = (directoryData: IElementCreationDialog) => {
-        createDiagramConfig(
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
-            directoryData.name,
-            directoryData.description,
-            directoryData.folderId
-        )
+        createDiagramConfig(toNadConfig(), directoryData.name, directoryData.description, directoryData.folderId)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigCreationMsg',
@@ -214,16 +210,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     };
 
     const handleUpdateNadConfig = (data: IElementUpdateDialog) => {
-        updateDiagramConfig(
-            data.id,
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
-            data.name,
-            data.description
-        )
+        updateDiagramConfig(data.id, toNadConfig(), data.name, data.description)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigUpdateMsg',
@@ -361,18 +348,23 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const handleReplaceNadConfig = useCallback(
         (elementUuid: UUID, elementType: ElementType, elementName: string) => {
-            // Since we want to replace the NAD with a new one, we ditch the previous diagram
-            // viewer reference and viewbox because we do not want to use an obsolete viewbox on the new NAD.
-            diagramViewerRef.current = null;
-            initialLocalStorageViewBox.current = null;
-            saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox: undefined });
-            onReplaceNad(
-                elementName,
-                elementType === ElementType.DIAGRAM_CONFIG ? elementUuid : undefined,
-                elementType === ElementType.FILTER ? elementUuid : undefined
-            );
+            replaceNAD({
+                panelId: nadPanelId,
+                title: elementName,
+                source:
+                    elementType === ElementType.FILTER
+                        ? { filterUuid: elementUuid, filterName: elementName }
+                        : { diagramConfigUuid: elementUuid },
+                onReplaced: () => {
+                    // Since we want to replace the NAD with a new one, we ditch the previous diagram
+                    // viewer reference and viewbox because we do not want to use an obsolete viewbox on the new NAD.
+                    diagramViewerRef.current = null;
+                    initialLocalStorageViewBox.current = null;
+                    saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox: undefined });
+                },
+            });
         },
-        [onReplaceNad, studyUuid, workspaceId, nadPanelId]
+        [replaceNAD, studyUuid, workspaceId, nadPanelId]
     );
 
     const handleFocusVoltageLevel = useCallback(

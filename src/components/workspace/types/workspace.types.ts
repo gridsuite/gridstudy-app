@@ -53,20 +53,9 @@ interface BasePanel {
 
 export interface NADPanel extends BasePanel {
     type: PanelType.NAD;
-    nadConfigUuid?: UUID;
-    filterUuid?: UUID;
-    filterName?: string;
-    voltageLevelToOmitIds?: string[];
     currentNadConfigUuid?: UUID;
     navigationHistory?: string[];
-    initialVoltageLevelIds?: string[]; // Client-only, not persisted to backend
 }
-
-// Everything that decides which NAD a panel shows, the same set the save endpoint writes
-export type NadPanelFields = Pick<
-    NADPanel,
-    'title' | 'nadConfigUuid' | 'filterUuid' | 'filterName' | 'currentNadConfigUuid' | 'voltageLevelToOmitIds'
->;
 
 export interface SLDVoltageLevelPanel extends BasePanel {
     type: PanelType.SLD_VOLTAGE_LEVEL;

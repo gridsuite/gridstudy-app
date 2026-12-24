@@ -829,6 +829,7 @@ const messages_fr = {
     diagramConfigUpdateMsg: "Mise à jour de l'image nodale de zone {item}",
     diagramConfigCreationError: "Une erreur est survenue lors de la création de l'image nodale de zone",
     diagramConfigUpdateError: "Une erreur est survenue lors de la mise à jour de l'image nodale de zone {item}",
+    diagramConfigLoadError: "Une erreur est survenue lors du chargement de l'image nodale de zone {item}",
     diagramConfigSave: 'Créer une image nodale de zone',
     diagramConfigUpdate: 'Remplacer une image nodale de zone',
     EditNad: 'Éditer',

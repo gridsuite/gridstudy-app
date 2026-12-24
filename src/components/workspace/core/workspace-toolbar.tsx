@@ -114,9 +114,9 @@ export const WorkspaceToolbar = () => {
         if (selectedElements.length > 0 && selectedElements[0].type) {
             const element = selectedElements[0];
             if (element.type === ElementType.DIAGRAM_CONFIG) {
-                openNAD({ title: element.name, nadConfigUuid: element.id });
+                openNAD({ title: element.name, source: { diagramConfigUuid: element.id } });
             } else if (element.type === ElementType.FILTER) {
-                openNAD({ title: element.name, filterUuid: element.id, filterName: element.name });
+                openNAD({ title: element.name, source: { filterUuid: element.id, filterName: element.name } });
             }
         }
         setIsLoadSelectorOpen(false);

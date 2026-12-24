@@ -8,9 +8,9 @@
 import { backendFetch, backendFetchJson } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
 import { getStudyUrl } from './index';
-import type { PanelState } from '../../components/workspace/types/workspace.types';
+import type { NADPanel, PanelState } from '../../components/workspace/types/workspace.types';
 import { getClientId } from '../../utils/client-id';
-import type { DiagramConfigPosition } from '../explore';
+import type { DiagramConfig } from '../explore';
 
 const PREFIX_STUDY_CONFIG_QUERIES = import.meta.env.VITE_API_GATEWAY + '/study-config';
 
@@ -68,7 +68,13 @@ export function replaceWorkspace(workspaceId: UUID, sourceWorkspaceConfigId: UUI
     }).then(() => {});
 }
 
-export function updatePanels(studyUuid: UUID, workspaceId: UUID, panels: PanelState[]): Promise<void> {
+type NADPanelWithConfig = NADPanel & { nadConfig: Partial<DiagramConfig> };
+
+export function updatePanels(
+    studyUuid: UUID,
+    workspaceId: UUID,
+    panels: (PanelState | NADPanelWithConfig)[]
+): Promise<void> {
     console.info('update panels');
     const url = `${getStudyUrl(studyUuid)}/workspaces/${workspaceId}/panels`;
     console.debug(url);
@@ -109,32 +115,26 @@ export function getPanels(studyUuid: UUID, workspaceId: UUID, panelIds?: UUID[])
     return backendFetchJson(url);
 }
 
-export function saveNadConfig(
-    studyUuid: UUID,
-    workspaceId: UUID,
-    panelId: UUID,
-    request: {
-        title?: string;
-        nadConfig: {
-            scalingFactor?: number;
-            voltageLevelIds: string[];
-            positions: DiagramConfigPosition[];
-        } | null;
-        nadConfigUuid?: UUID;
-        filterUuid?: UUID;
-        filterName?: string;
-        voltageLevelToOmitIds: string[];
-    }
-): Promise<UUID | null> {
-    console.info('save NAD config');
-    const url = `${getStudyUrl(studyUuid)}/workspaces/${workspaceId}/panels/${panelId}/current-nad-config`;
+const getNadConfigUrl = (studyUuid: UUID, nadConfigUuid: UUID) =>
+    `${getStudyUrl(studyUuid)}/workspaces/nad-configs/${nadConfigUuid}`;
+
+export function getNadConfig(studyUuid: UUID, nadConfigUuid: UUID): Promise<DiagramConfig> {
+    console.info('get NAD config');
+    const url = getNadConfigUrl(studyUuid, nadConfigUuid);
     console.debug(url);
-    return backendFetchJson(url, {
-        method: 'POST',
+    return backendFetchJson(url);
+}
+
+export function saveNadConfig(studyUuid: UUID, nadConfigUuid: UUID, nadConfig: DiagramConfig): Promise<void> {
+    console.info('save NAD config');
+    const url = getNadConfigUrl(studyUuid, nadConfigUuid);
+    console.debug(url);
+    return backendFetch(url, {
+        method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
             clientId: getClientId(),
         },
-        body: JSON.stringify(request),
-    });
+        body: JSON.stringify(nadConfig),
+    }).then(() => {});
 }

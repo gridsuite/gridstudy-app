@@ -58,6 +58,7 @@ const workspacesSlice = createSlice({
                     activeWorkspace.panels[index] = {
                         ...updatedPanel,
                         zIndex: updatedPanel.zIndex ?? activeWorkspace.panels[index].zIndex,
+                        editMode: updatedPanel.editMode ?? activeWorkspace.panels[index].editMode,
                         focusMode: updatedPanel.focusMode ?? activeWorkspace.panels[index].focusMode,
                     };
                 } else {
