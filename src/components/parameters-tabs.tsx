@@ -667,7 +667,11 @@ const ParametersTabs: FunctionComponent = () => {
                     sx={[tabStyles.parametersBox, isXsScreen && { flexGrow: 1, height: 'auto', minHeight: 0 }]}
                 >
                     <GlassPane active={shouldDisplayGlassPane} loadingMessageText="computationInProgress">
-                        <Box sx={[tabStyles.contentBox]}>
+                        <Box
+                            sx={[tabStyles.contentBox]}
+                            inert={shouldDisplayGlassPane}
+                            aria-busy={shouldDisplayGlassPane}
+                        >
                             <ParameterLayoutProvider isXsScreen={isXsScreen}>{displayTab()}</ParameterLayoutProvider>
                         </Box>
                     </GlassPane>
