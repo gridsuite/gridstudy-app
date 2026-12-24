@@ -99,6 +99,17 @@ enum TAB_VALUES {
     networkVisualizationsParams = 'networkVisualizationsParams',
 }
 
+const BLOCKING_COMPUTATIONS: Record<string, ComputingType[]> = {
+    [TAB_VALUES.lfParamsTabValue]: [
+        ComputingType.SECURITY_ANALYSIS,
+        ComputingType.SENSITIVITY_ANALYSIS,
+        ComputingType.DYNAMIC_SIMULATION,
+        ComputingType.DYNAMIC_SECURITY_ANALYSIS,
+        ComputingType.DYNAMIC_MARGIN_CALCULATION,
+    ],
+    [TAB_VALUES.shortCircuitParamsTabValue]: [ComputingType.SHORT_CIRCUIT_ONE_BUS, ComputingType.PCC_MIN],
+};
+
 const ParametersTabs: FunctionComponent = () => {
     const dispatch = useDispatch();
     const attemptedLeaveParametersTabIndex = useSelector((state: AppState) => state.attemptedLeaveParametersTabIndex);
@@ -136,12 +147,6 @@ const ParametersTabs: FunctionComponent = () => {
 
     const networkVisualizationsParameters = useSelector((state: AppState) => state.networkVisualizationsParameters);
 
-    const computationStatus = useSelector((state: AppState) => state.computingStatus[tabValue as ComputingType]);
-
-    const shortCircuitOneBusStatus = useSelector(
-        (state: AppState) => state.computingStatus[ComputingType.SHORT_CIRCUIT_ONE_BUS]
-    );
-
     const setDirtyFields = useCallback(
         (isDirty: boolean) => {
             dispatch(setDirtyComputationParameters(isDirty));
@@ -149,15 +154,17 @@ const ParametersTabs: FunctionComponent = () => {
         [dispatch]
     );
 
+    const allComputingStatus = useSelector((state: AppState) => state.computingStatus);
+
+    // Parameters of a computation are locked while it runs, and also while a computation depending on them runs
     const shouldDisplayGlassPane = useMemo(() => {
-        return (
-            computationStatus === RunningStatus.RUNNING ||
-            computationStatus === RunningStatus.PRELOADING ||
-            (tabValue === TAB_VALUES.shortCircuitParamsTabValue &&
-                (shortCircuitOneBusStatus === RunningStatus.RUNNING ||
-                    shortCircuitOneBusStatus === RunningStatus.PRELOADING))
+        const blockingTypes = [tabValue as ComputingType, ...(BLOCKING_COMPUTATIONS[tabValue] ?? [])];
+        return blockingTypes.some(
+            (type) =>
+                allComputingStatus[type] === RunningStatus.RUNNING ||
+                allComputingStatus[type] === RunningStatus.PRELOADING
         );
-    }, [computationStatus, shortCircuitOneBusStatus, tabValue]);
+    }, [allComputingStatus, tabValue]);
 
     const loadFlowParametersBackend = useParametersBackend(
         userProfile,
@@ -502,9 +509,7 @@ const ParametersTabs: FunctionComponent = () => {
             {
                 value: TAB_VALUES.lfParamsTabValue,
                 labelId: 'LoadFlow',
-                disabled:
-                    (computationStatus === RunningStatus.RUNNING || computationStatus === RunningStatus.PRELOADING) &&
-                    tabValue === TAB_VALUES.lfParamsTabValue,
+                disabled: shouldDisplayGlassPane && tabValue === TAB_VALUES.lfParamsTabValue,
             },
             {
                 value: TAB_VALUES.securityAnalysisParamsTabValue,
@@ -567,7 +572,7 @@ const ParametersTabs: FunctionComponent = () => {
         ];
         return options;
     }, [
-        computationStatus,
+        shouldDisplayGlassPane,
         tabValue,
         securityAnalysisAvailability,
         sensitivityAnalysisAvailability,
