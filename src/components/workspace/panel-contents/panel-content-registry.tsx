@@ -5,6 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+import type { RefObject } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { SpreadsheetView } from '../../spreadsheet-view/spreadsheet-view';
 import { ReportViewerTab } from '../../report-viewer-tab.jsx';
@@ -25,6 +26,7 @@ import type { CurrentTreeNode } from '../../../components/graph/tree-node.type';
 
 export interface PanelContentProps {
     panelId: UUID;
+    panelRef: RefObject<HTMLDivElement | null>;
     studyUuid: UUID;
     currentRootNetworkUuid: UUID;
     currentNode: CurrentTreeNode;
@@ -107,7 +109,7 @@ export const PANEL_CONTENT_REGISTRY: Record<PanelType, PanelRenderer> = {
         />
     ),
 
-    [PanelType.MODIFICATIONS]: () => <NodeEditor />,
+    [PanelType.MODIFICATIONS]: ({ panelRef }) => <NodeEditor hotkeyContainerRef={panelRef} />,
 
     [PanelType.EVENT_SCENARIO]: () => <EventModificationScenarioEditor />,
 };

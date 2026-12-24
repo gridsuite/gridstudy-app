@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { Box, Theme, useTheme } from '@mui/material';
 import { Rnd, type RndDragCallback, type RndResizeCallback } from 'react-rnd';
 import { useSelector } from 'react-redux';
@@ -77,6 +77,7 @@ const getZIndex = (theme: Theme, zIndex: number, isFocusMode: boolean, isFocusMo
 
 export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview, isFocused }: PanelProps) => {
     const theme = useTheme();
+    const panelRef = useRef<HTMLDivElement>(null);
     const { updatePanelGeometry, focusPanel } = useWorkspacePanelActions();
     const panel = useSelector((state: RootState) => selectPanel(state, panelId));
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
@@ -145,6 +146,8 @@ export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview,
         ? { x: 0, y: 0, width: containerRect.width, height: containerRect.height }
         : calculatePanelDimensions(panel.position, panel.size, containerRect, { width: minWidth, height: minHeight });
 
+    // tabIndex={-1} makes the panel focusable by click (but not with the Tab key): the hotkeys of the panel content only
+    // work when the focus is inside the panel, so clicking on its title bar or on an empty area has to give it the focus
     return (
         <Rnd
             position={{ x: dimensions.x, y: dimensions.y }}
@@ -167,6 +170,8 @@ export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview,
             }}
         >
             <Box
+                ref={panelRef}
+                tabIndex={-1}
                 onPointerDown={ensureFocused}
                 sx={(theme) => ({
                     ...styles.panel,
@@ -187,6 +192,7 @@ export const Panel = memo(({ panelId, containerRect, snapPreview, onSnapPreview,
                         <PanelErrorBoundary key={`${panelId}-${panel.type}`}>
                             {PANEL_CONTENT_REGISTRY[panel.type]({
                                 panelId,
+                                panelRef,
                                 studyUuid,
                                 currentRootNetworkUuid,
                                 currentNode,
