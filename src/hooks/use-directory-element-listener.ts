@@ -13,8 +13,11 @@ import {
     NotificationsUrlKeys,
     useNotificationsListener,
 } from '@gridsuite/commons-ui';
-import { directoriesNotificationType } from '../utils/directories-notification-type';
-import { DIRECTORIES_INFOS, type DirectoryInfos } from '../types/directory-server-types';
+import {
+    directoriesNotificationType,
+    type DirectoryUpdateInfos,
+    getNotifiedDirectoryUuids,
+} from '../utils/directories-notification-type';
 
 const isNotFound = (error: unknown) => error instanceof CustomError && error.status === 404;
 
@@ -31,7 +34,7 @@ export const useDirectoryElementListener = (elementUuid: UUID | undefined, liste
     latestRef.current = { elementUuid, listeners };
     const directoryUuidsRef = useRef<UUID[]>([]);
 
-    const refresh = useCallback((uuid: UUID, changedNames: (string | null)[] = []) => {
+    const refresh = useCallback((uuid: UUID, isUpdated = false) => {
         const isFollowed = () => latestRef.current.elementUuid === uuid;
         // From the root directory to the element
         fetchDirectoryElementPath(uuid)
@@ -44,8 +47,7 @@ export const useDirectoryElementListener = (elementUuid: UUID | undefined, liste
                 const name = path.at(-1)?.elementName;
                 if (name) {
                     onName?.(name);
-                    // Directory notifications carry the names of the changed elements, not their uuids
-                    if (changedNames.includes(name)) {
+                    if (isUpdated) {
                         onUpdate?.();
                     }
                 }
@@ -74,14 +76,14 @@ export const useDirectoryElementListener = (elementUuid: UUID | undefined, liste
     // On a change in one of its directories, the element is fetched again: it may have been edited, renamed or deleted
     const handleDirectoryNotification = useCallback(
         (event: MessageEvent<string>) => {
-            const { headers } = JSON.parse(event.data);
+            const { headers, payload } = JSON.parse(event.data);
             const { elementUuid } = latestRef.current;
             if (!elementUuid || headers?.notificationType !== directoriesNotificationType.UPDATE_DIRECTORY) {
                 return;
             }
-            const directoriesInfos: DirectoryInfos[] = JSON.parse(headers[DIRECTORIES_INFOS] ?? '[]');
-            if (directoriesInfos.some((info) => directoryUuidsRef.current.includes(info.uuid))) {
-                refresh(elementUuid, headers.elementNames ?? []);
+            const updateInfos: DirectoryUpdateInfos = JSON.parse(payload);
+            if (getNotifiedDirectoryUuids(updateInfos).some((uuid) => directoryUuidsRef.current.includes(uuid))) {
+                refresh(elementUuid, updateInfos.elementUuids.includes(elementUuid));
             }
         },
         [refresh]
