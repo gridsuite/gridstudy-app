@@ -19,19 +19,11 @@ import {
     ColumnStateDto,
     SpreadsheetCollectionDto,
     SpreadsheetConfig,
-    SpreadsheetConfigDto,
 } from 'components/spreadsheet-view/types/spreadsheet.type';
 
 export function getNetworkVisualizationParameters(studyUuid: UUID): Promise<NetworkVisualizationParameters> {
     console.info('get network visualization parameters');
     const url = getStudyUrl(studyUuid) + '/network-visualizations/parameters';
-    console.debug(url);
-    return backendFetchJson(url);
-}
-
-export function getSpreadsheetModel(studyUuid: UUID, spreadsheetModelUuid: UUID): Promise<SpreadsheetConfigDto> {
-    console.info('get spreadsheet model');
-    const url = `${getStudyUrl(studyUuid)}/spreadsheet-config/${spreadsheetModelUuid}`;
     console.debug(url);
     return backendFetchJson(url);
 }
@@ -285,7 +277,7 @@ export function setComputationResultGlobalFilters(
 
 export function updateComputationResultFiltersColumn(
     studyUuid: UUID,
-    filterType: TableType,
+    filterType: string,
     filterSubType: string,
     columnFilterInfos: any
 ) {
