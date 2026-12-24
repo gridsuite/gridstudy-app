@@ -1111,7 +1111,6 @@ const NetworkModificationNodeEditor = () => {
         if (copyInfos.copyType === NetworkModificationCopyType.MOVE) {
             const modifications: ModificationMoveInfos[] = networkModificationsToCopy.map((modification) => ({
                 modificationUuid: modification.uuid,
-                sourceCompositeUuid: modification.parentCompositeUuid,
             }));
             moveModifications(studyUuid, currentNode.id, modifications, copyInfos.originNodeUuid)
                 .then(() => {
