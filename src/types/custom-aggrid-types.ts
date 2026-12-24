@@ -44,6 +44,7 @@ export enum FILTER_TEXT_COMPARATORS {
     STARTS_WITH = 'startsWith',
     IS_EMPTY = 'blank',
     IS_NOT_EMPTY = 'notBlank',
+    DOES_NOT_CONTAIN = 'notContains',
 }
 
 export enum FILTER_NUMBER_COMPARATORS {
@@ -98,6 +99,8 @@ export enum SPREADSHEET_FILTER_NUMBER_COMPARATORS {
     GREATER_THAN_OR_EQUAL = 'greaterThanOrEqual',
     IS_EMPTY = 'blank',
     IS_NOT_EMPTY = 'notBlank',
+    BETWEEN = 'between',
+    NOT_IN = 'notIn',
 }
 
 // not visible in the base interface :
