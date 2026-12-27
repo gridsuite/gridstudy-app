@@ -20,7 +20,7 @@ import {
 import { type NadEdit, NadEditType } from 'components/workspace/diagrams/nad/nad-edits';
 
 const EDIT_MESSAGE_IDS: Record<NadEditType, string> = {
-    [NadEditType.MOVE_NODE]: 'nadEditMoveNode',
+    [NadEditType.MOVE_NODES]: 'nadEditMoveNodes',
     [NadEditType.MOVE_LABEL]: 'nadEditMoveLabel',
     [NadEditType.ADD_VOLTAGE_LEVEL]: 'nadEditAddVoltageLevel',
     [NadEditType.ADD_FROM_FILTER]: 'nadEditAddFromFilter',
@@ -62,6 +62,7 @@ function StateLabel({ edit }: Readonly<{ edit?: NadEdit }>) {
             values={{
                 voltageLevelId: 'voltageLevelId' in edit ? edit.voltageLevelId : undefined,
                 filterName: 'filterName' in edit ? edit.filterName : undefined,
+                count: 'count' in edit ? edit.count : undefined,
             }}
         />
     );

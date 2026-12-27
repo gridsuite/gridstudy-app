@@ -209,6 +209,7 @@ export async function createMapFilter(
 
     switch (equipmentType) {
         case EquipmentType.SUBSTATION:
+        case EquipmentType.VOLTAGE_LEVEL:
         case EquipmentType.LINE:
         case EquipmentType.HVDC_LINE:
         case EquipmentType.TIE_LINE:

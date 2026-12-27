@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { useCallback, useEffect } from 'react';
+import { type ReactNode, useCallback, useEffect } from 'react';
 import { Box, Button, Grid } from '@mui/material';
 import {
     CustomFormProvider,
@@ -15,7 +15,7 @@ import {
     Nullable,
 } from '@gridsuite/commons-ui';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import {
     DESTINATION_FOLDER,
     EQUIPMENT_TYPE_FIELD,
@@ -43,6 +43,10 @@ type SelectionCreationPanelProps = {
     getEquipments: (equipmentType: EquipmentType) => Equipment[];
     onCancel: () => void;
     nominalVoltages: number[];
+    // Smaller, to fit in a popover rather than in a side panel
+    compact?: boolean;
+    // Shown at the left of the form once the selection type is chosen
+    selectionList?: ReactNode;
 };
 
 const emptyFormData = {
@@ -62,6 +66,8 @@ const SelectionCreationPanel: React.FC<SelectionCreationPanelProps> = ({
     getEquipments,
     onCancel,
     nominalVoltages,
+    compact = false,
+    selectionList,
 }) => {
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const intl = useIntl();
@@ -74,7 +80,8 @@ const SelectionCreationPanel: React.FC<SelectionCreationPanelProps> = ({
         resolver: yupResolver<Nullable<SelectionCreationPanelFormSchema>>(formSchema),
     });
 
-    const { setValue } = formMethods;
+    const { setValue, control } = formMethods;
+    const selectionType = useWatch({ control, name: SELECTION_TYPE });
 
     const fetchDefaultDirectoryForStudy = useCallback(() => {
         if (studyUuid) {
@@ -94,29 +101,25 @@ const SelectionCreationPanel: React.FC<SelectionCreationPanelProps> = ({
         fetchDefaultDirectoryForStudy();
     }, [fetchDefaultDirectoryForStudy]);
 
+    // The voltage levels carried by the selected substations, of the selected nominal voltages
+    const getSelectedVoltageLevelIds = () =>
+        getEquipments(EquipmentType.VOLTAGE_LEVEL)
+            .flatMap((selectedSubstation) => selectedSubstation.voltageLevels ?? [])
+            .filter((vl): vl is VoltageLevel => isVoltageLevel(vl) && nominalVoltages.includes(vl.nominalV))
+            .map((vl) => vl.id);
+
     const handleValidate = (formData: SelectionCreationPaneFields) => {
         if (formData.selectionType === SELECTION_TYPES.NAD) {
-            const selectedSubstationsWithVl = getEquipments(EquipmentType.VOLTAGE_LEVEL);
-            const voltageLevelIds = selectedSubstationsWithVl
-                .flatMap((selectedSubstation) =>
-                    selectedSubstation.voltageLevels
-                        ?.filter(
-                            (vl): vl is VoltageLevel => isVoltageLevel(vl) && nominalVoltages.includes(vl.nominalV)
-                        )
-                        .map((vl) => vl.id)
-                )
-                .filter((id): id is string => !!id);
-
-            openNAD({ title: formData.name, initialVoltageLevelIds: voltageLevelIds });
+            openNAD({ title: formData.name, initialVoltageLevelIds: getSelectedVoltageLevelIds() });
             return;
         }
 
-        onSaveSelection(
-            getEquipments(formData.equipmentType),
-            formData,
-            formData.destinationFolder,
-            nominalVoltages
-        ).then((result) => {
+        // Only the selected voltage levels, not all those of their substations
+        const equipments =
+            formData.equipmentType === EquipmentType.VOLTAGE_LEVEL
+                ? getSelectedVoltageLevelIds().map((id) => ({ id, type: EquipmentType.VOLTAGE_LEVEL }))
+                : getEquipments(formData.equipmentType);
+        onSaveSelection(equipments, formData, formData.destinationFolder, nominalVoltages).then((result) => {
             if (result) {
                 setValue(NAME, '', {
                     shouldDirty: true,
@@ -127,34 +130,49 @@ const SelectionCreationPanel: React.FC<SelectionCreationPanelProps> = ({
 
     return (
         <CustomFormProvider removeOptional={true} validationSchema={formSchema} {...formMethods}>
-            <Box
-                sx={{
-                    p: 4,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    flexDirection: 'column',
-                    height: '100%',
-                }}
-            >
-                <SelectionCreationPanelForm pendingState={pendingState} />
-                <Grid
-                    container
-                    sx={{
-                        justifyContent: 'flex-end',
-                    }}
+            <Box sx={{ display: 'flex', height: '100%' }}>
+                {selectionType && selectionList}
+                <Box
+                    sx={(theme) => ({
+                        p: compact ? 1.5 : 4,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        flexDirection: 'column',
+                        flexGrow: 1,
+                        ...(compact && {
+                            width: theme.spacing(32),
+                            gap: 1,
+                            // the small fields keep the default font size
+                            '& .MuiInputBase-root, & .MuiInputLabel-root, & .MuiTypography-root': {
+                                fontSize: theme.typography.body2.fontSize,
+                            },
+                        }),
+                    })}
                 >
-                    <Button onClick={onCancel} size={'large'}>
-                        {intl.formatMessage({
-                            id: 'cancel',
-                        })}
-                    </Button>
-                    <Box
+                    <SelectionCreationPanelForm pendingState={pendingState} compact={compact} />
+                    <Grid
+                        container
                         sx={{
-                            m: 1,
+                            justifyContent: 'flex-end',
                         }}
-                    />
-                    <SelectionCreationPanelSubmitButton handleValidate={handleValidate} pendingState={pendingState} />
-                </Grid>
+                    >
+                        <Button onClick={onCancel} size={compact ? 'small' : 'large'}>
+                            {intl.formatMessage({
+                                id: 'cancel',
+                            })}
+                        </Button>
+                        <Box
+                            sx={{
+                                m: 1,
+                            }}
+                        />
+                        <SelectionCreationPanelSubmitButton
+                            handleValidate={handleValidate}
+                            pendingState={pendingState}
+                            size={compact ? 'small' : 'large'}
+                        />
+                    </Grid>
+                </Box>
             </Box>
         </CustomFormProvider>
     );

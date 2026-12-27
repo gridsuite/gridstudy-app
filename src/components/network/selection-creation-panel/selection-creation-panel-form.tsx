@@ -16,10 +16,12 @@ import { SelectionCreationPaneFields } from './selection-creation-schema';
 
 interface SelectionCreationPanelFormProps {
     pendingState: boolean;
+    // Without the title and with small fields
+    compact?: boolean;
 }
 
 export const SelectionCreationPanelForm: FC<SelectionCreationPanelFormProps> = (props) => {
-    const { pendingState } = props;
+    const { pendingState, compact = false } = props;
     const watchSelectionType = useWatch<Nullable<SelectionCreationPaneFields>, typeof SELECTION_TYPE>({
         name: SELECTION_TYPE,
     });
@@ -30,7 +32,7 @@ export const SelectionCreationPanelForm: FC<SelectionCreationPanelFormProps> = (
 
     return (
         <Stack spacing={2}>
-            <GridSection title="createNewSelection" />
+            {!compact && <GridSection title="createNewSelection" />}
             <SelectInput
                 name={SELECTION_TYPE}
                 options={Object.values(SELECTION_TYPES).map((value) => ({
@@ -39,12 +41,16 @@ export const SelectionCreationPanelForm: FC<SelectionCreationPanelFormProps> = (
                 }))}
                 label={SELECTION_TYPE}
                 fullWidth
-                size={'medium'}
+                size={compact ? 'small' : 'medium'}
                 disableClearable={true}
                 disabled={pendingState}
             />
             {isFilterOrContingenciesSelected && (
-                <ContingencyFilterCreationFields selectionType={watchSelectionType} pendingState={pendingState} />
+                <ContingencyFilterCreationFields
+                    selectionType={watchSelectionType}
+                    pendingState={pendingState}
+                    compact={compact}
+                />
             )}
             {isNadSelected && (
                 <TextInput
@@ -52,6 +58,7 @@ export const SelectionCreationPanelForm: FC<SelectionCreationPanelFormProps> = (
                     label={'Name'}
                     formProps={{
                         variant: 'standard',
+                        size: compact ? 'small' : 'medium',
                         disabled: pendingState,
                     }}
                 />

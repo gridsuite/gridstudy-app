@@ -14,8 +14,8 @@ import { DESTINATION_FOLDER, FOLDER_ID, FOLDER_NAME } from 'components/utils/fie
 import { useState } from 'react';
 import type { UUID } from 'node:crypto';
 
-export const SelectionCreationPanelDirectorySelector = (props: { pendingState: boolean }) => {
-    const { pendingState } = props;
+export const SelectionCreationPanelDirectorySelector = (props: { pendingState: boolean; compact?: boolean }) => {
+    const { pendingState, compact = false } = props;
     const intl = useIntl();
 
     const { setValue } = useFormContext<SelectionCreationPanelFormSchema>();
@@ -41,7 +41,8 @@ export const SelectionCreationPanelDirectorySelector = (props: { pendingState: b
 
     return (
         <>
-            <Grid container>
+            {/* the button is not stretched to the folder name height when compact */}
+            <Grid container sx={{ alignItems: compact ? 'center' : undefined }}>
                 {/* icon directory */}
 
                 <Typography
@@ -58,7 +59,7 @@ export const SelectionCreationPanelDirectorySelector = (props: { pendingState: b
                             alignItems: 'center',
                         }}
                     >
-                        <FolderOutlined />
+                        <FolderOutlined fontSize={compact ? 'small' : 'medium'} />
                         <span>
                             &nbsp;{destinationFolderWatcher?.folderName || ''}
                             &nbsp;

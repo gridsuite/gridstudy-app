@@ -84,6 +84,7 @@ export interface VoltageLevel {
     substationId: UUID;
     country?: string;
     name?: string;
+    nominalV: number;
 }
 
 export interface DiagramAdditionalMetadata {

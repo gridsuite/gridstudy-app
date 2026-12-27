@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
@@ -30,6 +30,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import AddLocationAltOutlinedIcon from '@mui/icons-material/AddLocationAltOutlined';
 import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import GetAppIcon from '@mui/icons-material/GetApp';
+import HighlightAltIcon from '@mui/icons-material/HighlightAlt';
 import { FormControlLabel, Switch, type Theme, Tooltip } from '@mui/material';
 import { AppState } from 'redux/reducer.type';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -62,6 +63,12 @@ const styles = {
         position: 'absolute',
         top: theme.spacing(1),
         left: theme.spacing(1),
+    }),
+    underToolbar: (theme) => ({
+        position: 'absolute',
+        top: '100%',
+        left: 0,
+        marginTop: theme.spacing(1),
     }),
     icon: {
         fontSize: 'medium',
@@ -104,6 +111,10 @@ interface DiagramControlsProps {
     onOpenVoltageLevel?: (vlId: string) => void;
     editHistory: NadHistory;
     onRestoreHistoryState: (target: number) => void;
+    isInDrawingMode: boolean;
+    onToggleDrawingMode: () => void;
+    // Displayed under the toolbar
+    children?: ReactNode;
 }
 
 const DiagramControls: React.FC<DiagramControlsProps> = ({
@@ -125,6 +136,9 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     onOpenVoltageLevel,
     editHistory,
     onRestoreHistoryState,
+    isInDrawingMode,
+    onToggleDrawingMode,
+    children,
 }) => {
     const intl = useIntl();
     // A deleted filter keeps the filter mode actions until the user removes or changes it
@@ -392,6 +406,15 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     >
                         <SearchIcon sx={styles.icon} />
                     </TooltipIconButton>
+                    <TooltipIconButton
+                        tooltip={<FormattedMessage id={'drawNadSelection'} />}
+                        sx={styles.actionIcon}
+                        color={isInDrawingMode ? 'primary' : 'default'}
+                        onClick={onToggleDrawingMode}
+                        disabled={isDiagramLoading || !shownVoltageLevelIds || shownVoltageLevelIds.length === 0}
+                    >
+                        <HighlightAltIcon sx={styles.icon} />
+                    </TooltipIconButton>
                     {isFilterMode && (
                         <>
                             <Divider orientation="vertical" flexItem sx={styles.divider} />
@@ -407,6 +430,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     )}
                     {isEditNadMode && renderEditActions()}
                 </Box>
+                <Box sx={styles.underToolbar}>{children}</Box>
             </Box>
             <FormControlLabel
                 sx={styles.editModeSwitch}

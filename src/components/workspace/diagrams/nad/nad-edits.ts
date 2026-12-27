@@ -11,7 +11,7 @@ import type { DiagramConfigPosition } from '../../../../services/explore';
 import { getShownVoltageLevelIds, getSvgVoltageLevelIds } from './nad-diagram-utils';
 
 export enum NadEditType {
-    MOVE_NODE = 'move-node',
+    MOVE_NODES = 'move-nodes',
     MOVE_LABEL = 'move-label',
     ADD_VOLTAGE_LEVEL = 'add-voltage-level',
     ADD_FROM_FILTER = 'add-from-filter',
@@ -24,11 +24,9 @@ export enum NadEditType {
 
 // Filter names label the edit in the history
 export type NadEdit =
-    | {
-          type: NadEditType.MOVE_NODE | NadEditType.MOVE_LABEL;
-          voltageLevelId: string;
-          position: Partial<DiagramConfigPosition>;
-      }
+    | { type: NadEditType.MOVE_LABEL; voltageLevelId: string; position: Partial<DiagramConfigPosition> }
+    // Labelled by the voltage level moved, or by their count when several are moved together
+    | { type: NadEditType.MOVE_NODES; voltageLevelId: string; count: number; positions: DiagramConfigPosition[] }
     | { type: NadEditType.ADD_VOLTAGE_LEVEL | NadEditType.EXPAND | NadEditType.HIDE; voltageLevelId: string }
     | { type: NadEditType.EXPAND_ALL }
     | { type: NadEditType.ADD_FROM_FILTER | NadEditType.APPLY_FILTER; filterUuid: UUID; filterName: string }
@@ -38,13 +36,21 @@ export type NadEdit =
 export const applyEdit = (diagram: NetworkAreaDiagram, edit: NadEdit): Partial<NetworkAreaDiagram> | undefined => {
     const { svg, voltageLevelIds, voltageLevelToExpandIds, voltageLevelToOmitIds, filterUuid, positions } = diagram;
     switch (edit.type) {
-        case NadEditType.MOVE_NODE:
         case NadEditType.MOVE_LABEL:
             return {
                 positions: positions.map((position) =>
                     position.voltageLevelId === edit.voltageLevelId ? { ...position, ...edit.position } : position
                 ),
             };
+        case NadEditType.MOVE_NODES: {
+            const movedPositions = new Map(edit.positions.map((moved) => [moved.voltageLevelId, moved]));
+            return {
+                positions: positions.map((position) => {
+                    const moved = movedPositions.get(position.voltageLevelId);
+                    return moved ? { ...position, ...moved } : position;
+                }),
+            };
+        }
         case NadEditType.ADD_VOLTAGE_LEVEL:
             if (voltageLevelIds.includes(edit.voltageLevelId)) {
                 return undefined;

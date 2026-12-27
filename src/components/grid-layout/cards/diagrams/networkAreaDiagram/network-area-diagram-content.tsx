@@ -22,8 +22,11 @@ import {
     DiagramMetadata,
     NadViewerParametersOptions,
     NetworkAreaDiagramViewer,
-    OnSelectNodeCallbackType,
+    OnClickNodeCallbackType,
+    OnMoveNodesCallbackType,
+    OnSelectionChangeCallbackType,
     OnToggleNadHoverCallbackType,
+    SelectedNode,
 } from '@powsybl/network-viewer';
 import LinearProgress from '@mui/material/LinearProgress';
 import Box from '@mui/material/Box';
@@ -62,6 +65,8 @@ import { getNadPanelLocalState, saveNadPanelLocalState } from 'redux/session-sto
 import { DiagramAdditionalMetadata } from '../diagram.type';
 import type { NadHistory } from 'components/workspace/diagrams/nad/nad-edit-history';
 import { type NadEdit, NadEditType } from 'components/workspace/diagrams/nad/nad-edits';
+import SelectionChip from './selection-chip';
+import { getNadSelection, getShownNodeIds, type NadSelection } from './nad-selection';
 
 type NetworkAreaDiagramContentProps = {
     readonly nadPanelId: UUID;
@@ -127,6 +132,23 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const panelTitle = useSelector((state: RootState) => selectPanel(state, nadPanelId)?.title);
     const { setPanelEditMode } = useWorkspacePanelActions();
     const workspaceId = useSelector(selectActiveWorkspaceId);
+    // Selection polygon being drawn in the viewer
+    const [isInDrawingMode, setIsInDrawingMode] = useState(false);
+    // Voltage level nodes selected in the viewer
+    const [selectedNodes, setSelectedNodes] = useState<SelectedNode[]>([]);
+    // CSS classes of the voltage-level bands unchecked in the filter
+    const hiddenVoltageClasses = useMemo(
+        () => (hiddenVoltageBands ?? []).map((band) => `nad-${band}`),
+        [hiddenVoltageBands]
+    );
+
+    // Selected voltage levels and their edges
+    const selection = useMemo((): NadSelection => {
+        if (!svgMetadata) {
+            return { voltageLevels: [], edges: [] };
+        }
+        return getNadSelection(svgMetadata, additionalMetadata?.voltageLevels ?? [], selectedNodes);
+    }, [selectedNodes, svgMetadata, additionalMetadata]);
 
     // Workaround for https://github.com/react/react/issues/35187 and https://github.com/react/react/issues/35034:
     // useEffectEvent retains the first render value when is used inside a component wrapped in memo()
@@ -141,6 +163,9 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         currentNode,
         currentRootNetworkUuid,
         onEdit,
+        svgMetadata,
+        hiddenVoltageClasses,
+        selectedNodes,
     };
     const latestRef = useRef(latestValues);
     latestRef.current = latestValues;
@@ -185,7 +210,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         }
     );
 
-    const handleNodeLeftClick: OnSelectNodeCallbackType = useEffectEvent((equipmentId, nodeId, mousePosition) => {
+    const handleNodeLeftClick: OnClickNodeCallbackType = useEffectEvent((equipmentId, nodeId, mousePosition) => {
         if (mousePosition && !latestRef.current.loadingState && !latestRef.current.isEditNadMode) {
             latestRef.current.onVoltageLevelClick(equipmentId);
         }
@@ -323,11 +348,21 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         [onEdit]
     );
 
-    const handleMoveNode = useEffectEvent((equipmentId: string, nodeId: string, x: number, y: number) => {
+    // The nodes dragged together make one edit
+    const handleMoveNodes: OnMoveNodesCallbackType = useEffectEvent((movedNodes) => {
+        const voltageLevelIds = new Set(latestRef.current.additionalMetadata?.voltageLevels.map((vl) => vl.id));
+        const movedVoltageLevels = movedNodes.filter(({ equipmentId }) => voltageLevelIds.has(equipmentId));
         latestRef.current.onEdit({
-            type: NadEditType.MOVE_NODE,
-            voltageLevelId: equipmentId,
-            position: { xPosition: x, yPosition: y },
+            type: NadEditType.MOVE_NODES,
+            // The dragged voltage levels come first, then the boundary and transformer nodes following them
+            voltageLevelId: movedNodes[0].equipmentId,
+            // A boundary or transformer node can also be dragged alone
+            count: movedVoltageLevels.length || 1,
+            positions: movedNodes.map(({ equipmentId, x, y }) => ({
+                voltageLevelId: equipmentId,
+                xPosition: x,
+                yPosition: y,
+            })),
         });
     });
 
@@ -400,6 +435,47 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         [svgMetadata]
     );
 
+    const handleToggleDrawingMode = useCallback(() => {
+        if (isInDrawingMode) {
+            diagramViewerRef.current?.stopPolygonSelection();
+        } else {
+            diagramViewerRef.current?.startPolygonSelection();
+        }
+    }, [isInDrawingMode]);
+
+    // The voltage levels hidden by the nominal voltage filter are not selected, so they are not moved either
+    const handleSelectionChange: OnSelectionChangeCallbackType = useEffectEvent((nodes) => {
+        const nodeIds = nodes.map(({ nodeId }) => nodeId);
+        const { svgMetadata, hiddenVoltageClasses } = latestRef.current;
+        const shownNodeIds = svgMetadata ? getShownNodeIds(svgMetadata, nodeIds, hiddenVoltageClasses) : nodeIds;
+        if (shownNodeIds.length < nodeIds.length) {
+            // Called back with the shown nodes
+            diagramViewerRef.current?.setSelectedNodeIds(shownNodeIds);
+        } else {
+            setSelectedNodes(nodes);
+        }
+    });
+
+    const clearSelection = useCallback(() => diagramViewerRef.current?.setSelectedNodeIds([]), []);
+
+    const selectVoltageLevels = useCallback(
+        (voltageLevelIds: string[], selected: boolean) => {
+            const diagramViewer = diagramViewerRef.current;
+            if (!diagramViewer || !svgMetadata) {
+                return;
+            }
+            const ids = new Set(voltageLevelIds);
+            const nodeIds = new Set(
+                svgMetadata.nodes.filter((node) => ids.has(node.equipmentId)).map((node) => node.svgId)
+            );
+            const currentNodeIds = [...diagramViewer.selectedNodeIds];
+            diagramViewer.setSelectedNodeIds(
+                selected ? [...currentNodeIds, ...nodeIds] : currentNodeIds.filter((nodeId) => !nodeIds.has(nodeId))
+            );
+        },
+        [svgMetadata]
+    );
+
     const saveViewBoxToLocalStorage = useCallback(() => {
         if (!diagramViewerRef.current) {
             return;
@@ -427,6 +503,11 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
      */
 
     useLayoutEffect(() => {
+        // Kept while loading: the drawing is lost with its viewer, the selection is restored below
+        if (!loadingState) {
+            setIsInDrawingMode(false);
+            setSelectedNodes([]);
+        }
         if (svg && svgRef.current && !loadingState) {
             const nadViewerParameters: NadViewerParametersOptions = {
                 minWidth: MIN_WIDTH,
@@ -434,12 +515,15 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 maxWidth: MAX_WIDTH_NETWORK_AREA_DIAGRAM,
                 maxHeight: MAX_HEIGHT_NETWORK_AREA_DIAGRAM,
                 enableDragInteraction: latestRef.current.isEditNadMode,
+                enableMultiSelection: true,
                 enableLevelOfDetail: true,
                 zoomLevels: NAD_ZOOM_LEVELS,
                 addButtons: false,
-                onMoveNodeCallback: handleMoveNode,
+                onMoveNodesCallback: handleMoveNodes,
+                onSelectionChangeCallback: handleSelectionChange,
+                onPolygonSelectionModeCallback: setIsInDrawingMode,
                 onMoveTextNodeCallback: handleMoveTextnode,
-                onSelectNodeCallback: handleNodeLeftClick,
+                onClickNodeCallback: handleNodeLeftClick,
                 onToggleHoverCallback: handleToggleHover,
                 onRightClickCallback: handleRightClick,
                 initialViewBox:
@@ -461,12 +545,30 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
             // We keep a reference of the diagram viewer to get its viewbox for the next render.
             diagramViewerRef.current = diagramViewer;
+
+            // The voltage levels still in the diagram stay selected (node ids may change from one diagram to another)
+            const selectedVoltageLevelIds = new Set(latestRef.current.selectedNodes.map((node) => node.equipmentId));
+            diagramViewer.setSelectedNodeIds(
+                (svgMetadata?.nodes ?? [])
+                    .filter((node) => selectedVoltageLevelIds.has(node.equipmentId))
+                    .map((node) => node.svgId)
+            );
         } else if (!svg && svgRef.current) {
             // Empty diagram: the previous one is cleared
             svgRef.current.replaceChildren();
             diagramViewerRef.current = null;
         }
     }, [svg, svgMetadata, nadPanelId, loadingState]);
+
+    // Unchecking a voltage band in the filter unselects its voltage levels
+    useLayoutEffect(() => {
+        const diagramViewer = diagramViewerRef.current;
+        if (diagramViewer && svgMetadata) {
+            diagramViewer.setSelectedNodeIds(
+                getShownNodeIds(svgMetadata, [...diagramViewer.selectedNodeIds], hiddenVoltageClasses)
+            );
+        }
+    }, [svgMetadata, hiddenVoltageClasses]);
 
     const closeMenu = () => {
         setMenuAnchorPosition(null);
@@ -476,11 +578,11 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     // Visually hide the voltage-level bands unchecked in the filter
     const hiddenVoltagesSx = useMemo(
         () =>
-            (hiddenVoltageBands ?? []).reduce<Record<string, { display: 'none' }>>((acc, band) => {
-                acc[`& .nad-${band}`] = { display: 'none' };
+            hiddenVoltageClasses.reduce<Record<string, { display: 'none' }>>((acc, hiddenClass) => {
+                acc[`& .${hiddenClass}`] = { display: 'none' };
                 return acc;
             }, {}),
-        [hiddenVoltageBands]
+        [hiddenVoltageClasses]
     );
 
     // Visually hide the information layers turned off in the "Information" sidebar section
@@ -580,7 +682,15 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 onOpenVoltageLevel={onVoltageLevelClick}
                 editHistory={editHistory}
                 onRestoreHistoryState={handleRestoreHistoryState}
-            />
+                isInDrawingMode={isInDrawingMode}
+                onToggleDrawingMode={handleToggleDrawingMode}
+            >
+                <SelectionChip
+                    selection={selection}
+                    onSelectVoltageLevels={selectVoltageLevels}
+                    onClear={clearSelection}
+                />
+            </DiagramControls>
             {renderEquipmentMenu()}
             {renderModificationDialog()}
             {renderDeletionDialog()}

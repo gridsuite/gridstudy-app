@@ -239,6 +239,27 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
     display: none;
 }
 
+/* Highlights the voltage levels selected with ctrl + click or a polygon, in the color of the polygon */
+.nad-vl-nodes > .nad-selected > .nad-busnode:last-child { /* The outermost bus */
+    stroke: #3bb2d0;
+    stroke-width: 8px;
+    vector-effect: non-scaling-stroke;
+    paint-order: stroke; /* Drawn under the fill: only the outer half shows, as a border */
+}
+.nad-vl-nodes > .nad-selected > .nad-unknown-busnode {
+    stroke: #3bb2d0;
+    stroke-width: 4px;
+    stroke-dasharray: none;
+    vector-effect: non-scaling-stroke;
+}
+.nad-text-nodes > .nad-selected > .nad-label-box {
+    border-color: #3bb2d0;
+    box-shadow:
+        0 0 0 3px #3bb2d0,
+        0 0 12px 4px #3bb2d0;
+    background-color: #3bb2d099;
+}
+
 /* Help visibility when hovering over a NAD's VL or label */
 .nad-textnode-highlight {
     z-index: 99999;

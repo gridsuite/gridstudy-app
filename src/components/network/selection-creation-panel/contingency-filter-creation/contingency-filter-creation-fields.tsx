@@ -25,6 +25,7 @@ import { useParameterState } from 'components/dialogs/parameters/use-parameters-
 interface ContingencyFilterCreationListProps {
     pendingState: boolean;
     selectionType: SELECTION_TYPES.CONTIGENCY_LIST | SELECTION_TYPES.FILTER;
+    compact?: boolean;
 }
 
 const selectionTypeToElementType = (selectionType: SELECTION_TYPES.CONTIGENCY_LIST | SELECTION_TYPES.FILTER) => {
@@ -36,7 +37,7 @@ const selectionTypeToElementType = (selectionType: SELECTION_TYPES.CONTIGENCY_LI
 };
 
 export const ContingencyFilterCreationFields: FC<ContingencyFilterCreationListProps> = (props) => {
-    const { selectionType, pendingState } = props;
+    const { selectionType, pendingState, compact = false } = props;
     const destinationFolderWatcher = useWatch<SelectionCreationPanelFormSchema, typeof DESTINATION_FOLDER>({
         name: `${DESTINATION_FOLDER}`,
     });
@@ -74,13 +75,13 @@ export const ContingencyFilterCreationFields: FC<ContingencyFilterCreationListPr
     }, [filteredContingencyEquipments, selectionType, FILTER_EQUIPMENTS_WITHOUT_SWITCH]);
 
     return (
-        <Stack spacing={2}>
+        <Stack spacing={compact ? 1 : 2}>
             <SelectInput
                 name={EQUIPMENT_TYPE_FIELD}
                 options={equipmentTypesOptions}
                 label={'EquipmentType'}
                 fullWidth
-                size={'medium'}
+                size={compact ? 'small' : 'medium'}
                 disableClearable={true}
                 disabled={pendingState}
             />
@@ -93,10 +94,11 @@ export const ContingencyFilterCreationFields: FC<ContingencyFilterCreationListPr
                 autoFocus
                 formProps={{
                     variant: 'standard',
+                    size: compact ? 'small' : 'medium',
                     disabled: pendingState,
                 }}
             />
-            <SelectionCreationPanelDirectorySelector pendingState={pendingState} />
+            <SelectionCreationPanelDirectorySelector pendingState={pendingState} compact={compact} />
         </Stack>
     );
 };

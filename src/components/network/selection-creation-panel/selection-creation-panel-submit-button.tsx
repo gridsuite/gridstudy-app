@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import { Button, CircularProgress } from '@mui/material';
+import { Button, type ButtonProps, CircularProgress } from '@mui/material';
 import { NAME, SELECTION_TYPE } from 'components/utils/field-constants';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { FormattedMessage } from 'react-intl';
@@ -15,9 +15,10 @@ import { Nullable } from '@gridsuite/commons-ui';
 interface SelectionCreationPanelSubmitButtonProps {
     handleValidate: (formData: SelectionCreationPaneFields) => void;
     pendingState: boolean;
+    size?: ButtonProps['size'];
 }
 export const SelectionCreationPanelSubmitButton = (props: SelectionCreationPanelSubmitButtonProps) => {
-    const { handleValidate, pendingState } = props;
+    const { handleValidate, pendingState, size = 'large' } = props;
     const {
         handleSubmit,
         formState: { errors, isDirty },
@@ -43,7 +44,7 @@ export const SelectionCreationPanelSubmitButton = (props: SelectionCreationPanel
             }
             variant="outlined"
             type={'submit'}
-            size={'large'}
+            size={size}
         >
             {(pendingState && <CircularProgress size={24} />) || <FormattedMessage id={submitLabel} />}
         </Button>

@@ -274,7 +274,7 @@ export const useNadDiagram = ({
             updateDiagram(updates);
 
             switch (edit.type) {
-                case NadEditType.MOVE_NODE:
+                case NadEditType.MOVE_NODES:
                 case NadEditType.MOVE_LABEL:
                 case NadEditType.REMOVE_FILTER:
                     // Already shown by the viewer
