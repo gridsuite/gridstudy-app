@@ -34,8 +34,7 @@ import {
 } from './workspace-panel-utils';
 import { getPanelConfig } from '../constants/workspace.constants';
 import { panelBackendManager } from '../utils/panel-backend-manager';
-import { getPanels, updatePanels as updatePanelsOnBackend } from '../../../services/study/workspace';
-import { type DiagramConfig, getDiagramConfig } from '../../../services/explore';
+import { type NadConfigToSave, saveNadPanel } from '../../../services/study/workspace';
 import {
     deleteLocalStoragePanelStates,
     saveLocalStoragePanelZIndex,
@@ -46,8 +45,6 @@ import {
 const getNextZIndex = (panels: PanelState[]): number => {
     return Math.max(0, ...panels.map((p) => p.zIndex ?? 0)) + 1;
 };
-
-type NadSource = { diagramConfigUuid: UUID } | Partial<DiagramConfig>;
 
 export const useWorkspacePanelActions = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -307,51 +304,33 @@ export const useWorkspacePanelActions = () => {
     );
 
     // NAD operations
-    const showNAD = useCallback(
-        (panel: NADPanel, source: NadSource, onShown?: () => void) => {
+    const saveAndFocusNAD = useCallback(
+        (panel: NADPanel, nadConfig: NadConfigToSave, onSaved?: () => void) => {
             if (!studyUuid || !workspaceId) return;
-            const show = async () => {
-                const nadConfig =
-                    'diagramConfigUuid' in source ? await getDiagramConfig(source.diagramConfigUuid) : source;
-                await updatePanelsOnBackend(studyUuid, workspaceId, [{ ...panel, nadConfig }]);
-                // Read again for the NAD config id given by the backend
-                const [savedPanel] = await getPanels(studyUuid, workspaceId, [panel.id]);
-                saveAndFocusPanel(savedPanel, false);
-                onShown?.();
-            };
-            show().catch((error) =>
-                snackWithFallback(snackError, error, {
-                    headerId: 'diagramConfigLoadError',
-                    headerValues: { item: panel.title },
+            saveNadPanel(studyUuid, workspaceId, panel, nadConfig)
+                .then((savedPanel) => {
+                    saveAndFocusPanel(savedPanel, false);
+                    onSaved?.();
                 })
-            );
+                .catch((error) => snackWithFallback(snackError, error, { headerId: 'diagramConfigLoadError' }));
         },
         [studyUuid, workspaceId, saveAndFocusPanel, snackError]
     );
 
     const openNAD = useCallback(
-        ({ title, source }: { title?: string; source: NadSource }) => showNAD(createNADPanel({ title }), source),
-        [showNAD]
+        ({ title, nadConfig }: { title?: string; nadConfig: NadConfigToSave }) =>
+            saveAndFocusNAD(createNADPanel({ title }), nadConfig),
+        [saveAndFocusNAD]
     );
 
     const replaceNAD = useCallback(
-        ({
-            panelId,
-            title,
-            source,
-            onReplaced,
-        }: {
-            panelId: UUID;
-            title: string;
-            source: NadSource;
-            onReplaced: () => void;
-        }) => {
+        ({ panelId, title, nadConfig }: { panelId: UUID; title: string; nadConfig: NadConfigToSave }) => {
             const panel = selectPanel(store.getState(), panelId);
             if (!panel || !isNADPanel(panel)) return;
 
-            showNAD({ ...panel, title }, source, onReplaced);
+            saveAndFocusNAD({ ...panel, title }, nadConfig);
         },
-        [showNAD]
+        [saveAndFocusNAD]
     );
 
     const setPanelEditMode = useCallback(
@@ -403,11 +382,11 @@ export const useWorkspacePanelActions = () => {
                 position: sldPanel.position,
                 size: sldPanel.size,
             });
-            showNAD(newNadPanel, { voltageLevelIds: [voltageLevelId] }, () =>
+            saveAndFocusNAD(newNadPanel, { voltageLevelIds: [voltageLevelId] }, () =>
                 associateSldToNad({ sldPanelId, nadPanelId: newNadPanel.id })
             );
         },
-        [showNAD, associateSldToNad]
+        [saveAndFocusNAD, associateSldToNad]
     );
 
     // Associated SLD operations

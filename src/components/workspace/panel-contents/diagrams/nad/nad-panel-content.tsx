@@ -38,7 +38,11 @@ export const NadPanelContent = memo(function NadPanelContent({
     // Voltages checked in the voltage filter, kept here so that loading another NAD can reset them:
     // back to `undefined`, all the voltages of the new NAD get checked once drawn.
     const [voltageSelection, setVoltageSelection] = useNadPanelLocalState(panelId, 'selectedNominalVoltages');
-    const resetVoltageSelection = useCallback(() => setVoltageSelection(undefined), [setVoltageSelection]);
+    const [, saveViewBox] = useNadPanelLocalState(panelId, 'viewBox');
+    const resetView = useCallback(() => {
+        setVoltageSelection(undefined);
+        saveViewBox(undefined);
+    }, [setVoltageSelection, saveViewBox]);
 
     const {
         diagram,
@@ -48,7 +52,7 @@ export const NadPanelContent = memo(function NadPanelContent({
         loading,
         globalError,
         editDiagram,
-        toNadConfig,
+        getCurrentNadConfig,
         editHistory,
         restoreHistoryState,
     } = useNadDiagram({
@@ -56,7 +60,7 @@ export const NadPanelContent = memo(function NadPanelContent({
         studyUuid,
         currentNodeId,
         currentRootNetworkUuid,
-        onNadReplaced: resetVoltageSelection,
+        onNadReplaced: resetView,
     });
 
     const { handleShowInSpreadsheet } = useDiagramNavigation();
@@ -107,7 +111,7 @@ export const NadPanelContent = memo(function NadPanelContent({
                         visible
                         onVoltageLevelClick={handleVoltageLevelClick}
                         onEdit={editDiagram}
-                        toNadConfig={toNadConfig}
+                        getCurrentNadConfig={getCurrentNadConfig}
                         editHistory={editHistory}
                         restoreHistoryState={restoreHistoryState}
                         nadPanelId={panelId}

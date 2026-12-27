@@ -70,6 +70,9 @@ export function replaceWorkspace(workspaceId: UUID, sourceWorkspaceConfigId: UUI
 
 type NADPanelWithConfig = NADPanel & { nadConfig: Partial<DiagramConfig> };
 
+// A promise when it is read from GridExplore
+export type NadConfigToSave = Partial<DiagramConfig> | Promise<DiagramConfig>;
+
 export function updatePanels(
     studyUuid: UUID,
     workspaceId: UUID,
@@ -115,14 +118,26 @@ export function getPanels(studyUuid: UUID, workspaceId: UUID, panelIds?: UUID[])
     return backendFetchJson(url);
 }
 
+// Returns the panel with the id the backend gave to its NAD config
+export async function saveNadPanel(
+    studyUuid: UUID,
+    workspaceId: UUID,
+    panel: NADPanel,
+    nadConfig: NadConfigToSave
+): Promise<PanelState> {
+    await updatePanels(studyUuid, workspaceId, [{ ...panel, nadConfig: await nadConfig }]);
+    const [savedPanel] = await getPanels(studyUuid, workspaceId, [panel.id]);
+    return savedPanel;
+}
+
 const getNadConfigUrl = (studyUuid: UUID, nadConfigUuid: UUID) =>
     `${getStudyUrl(studyUuid)}/workspaces/nad-configs/${nadConfigUuid}`;
 
-export function getNadConfig(studyUuid: UUID, nadConfigUuid: UUID): Promise<DiagramConfig> {
+export function getNadConfig(studyUuid: UUID, nadConfigUuid: UUID, signal: AbortSignal): Promise<DiagramConfig> {
     console.info('get NAD config');
     const url = getNadConfigUrl(studyUuid, nadConfigUuid);
     console.debug(url);
-    return backendFetchJson(url);
+    return backendFetchJson(url, { signal });
 }
 
 export function saveNadConfig(studyUuid: UUID, nadConfigUuid: UUID, nadConfig: DiagramConfig): Promise<void> {

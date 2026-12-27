@@ -17,7 +17,7 @@ import {
 } from '@gridsuite/commons-ui';
 import { AppState } from '../../../../redux/reducer.type';
 import { DiagramType, type DiagramSvg, NetworkAreaDiagram } from '../../../grid-layout/cards/diagrams/diagram.type';
-import { fetchSvg, getNetworkAreaDiagramUrl } from '../../../../services/study';
+import { fetchNetworkAreaDiagram } from '../../../../services/study';
 import { getNadConfig, saveNadConfig } from '../../../../services/study/workspace';
 import { mergePositions } from '../../../grid-layout/cards/diagrams/diagram-utils';
 import type { DiagramConfig, DiagramConfigPosition } from '../../../../services/explore';
@@ -28,12 +28,7 @@ import type { RootState } from '../../../../redux/store';
 import { useDirectoryElementListener } from '../../../../hooks/use-directory-element-listener';
 import { changedPositions, isLayoutOnlyChange, useNadEditHistory } from './nad-edit-history';
 import { applyEdit, type NadEdit, NadEditType } from './nad-edits';
-import {
-    getActiveFilterUuid,
-    getShownVoltageLevelIds,
-    getSvgVoltageLevelIds,
-    isFilterDeleted,
-} from './nad-diagram-utils';
+import { getShownVoltageLevelIds, getSvgVoltageLevelIds, isFilterDeleted, toNadConfig } from './nad-diagram-utils';
 
 interface UseNadDiagramProps {
     panelId: UUID;
@@ -52,17 +47,14 @@ const isEmptyDiagramError = (error: unknown) =>
 
 const EMPTY_DIAGRAM: NetworkAreaDiagram = {
     type: DiagramType.NETWORK_AREA_DIAGRAM,
-    nadConfigUuid: undefined,
     filterUuid: undefined,
     filterName: undefined,
-    deletedFilterUuid: undefined,
     voltageLevelIds: [],
     voltageLevelToExpandIds: [],
     filterToAddUuid: undefined,
     positions: [],
     voltageLevelToOmitIds: [],
     svg: null,
-    hasUnsavedEdits: false,
 };
 
 export const useNadDiagram = ({
@@ -74,7 +66,10 @@ export const useNadDiagram = ({
 }: UseNadDiagramProps) => {
     const nadConfigUuid = useSelector((state: RootState) => selectNadConfigUuid(state, panelId));
     const isCurrentNodeBuilt = useSelector((state: AppState) => isNodeBuilt(state.currentTreeNode));
-    const networkVisuParams = useSelector((state: AppState) => state.networkVisualizationsParameters);
+    const nadPositionsGenerationMode = useSelector(
+        (state: AppState) =>
+            state.networkVisualizationsParameters?.networkAreaDiagramParameters.nadPositionsGenerationMode
+    );
     const language = useSelector((state: AppState) => state[PARAM_LANGUAGE]);
     const isEditMode = useSelector((state: RootState) => selectPanelEditMode(state, panelId));
 
@@ -86,6 +81,9 @@ export const useNadDiagram = ({
 
     const diagramRef = useRef(diagram);
 
+    // The NAD config on the server, as last loaded or saved
+    const savedNadRef = useRef<{ uuid: UUID; config: DiagramConfig } | undefined>(undefined);
+
     const updateDiagram = useCallback((updates: Partial<NetworkAreaDiagram>) => {
         diagramRef.current = { ...diagramRef.current, ...updates };
         setDiagram(diagramRef.current);
@@ -93,36 +91,38 @@ export const useNadDiagram = ({
 
     const { history, recordEdit, restoreState, clearHistory } = useNadEditHistory(isEditMode);
 
-    const toNadConfig = useCallback((): DiagramConfig => {
-        const { voltageLevelIds, voltageLevelToOmitIds, positions, filterUuid, filterName } = diagramRef.current;
-        return { voltageLevelIds, voltageLevelToOmitIds, positions, filterUuid, filterName };
-    }, []);
+    const getCurrentNadConfig = useCallback(() => toNadConfig(diagramRef.current), []);
 
     const saveNad = useCallback(() => {
-        const current = diagramRef.current;
-        if (!current.nadConfigUuid || !current.hasUnsavedEdits) {
+        if (!savedNadRef.current) {
             return;
         }
-        updateDiagram({ hasUnsavedEdits: false });
-        saveNadConfig(studyUuid, current.nadConfigUuid, toNadConfig()).catch((error) =>
-            console.error('Failed to save NAD config:', error)
-        );
-    }, [studyUuid, toNadConfig, updateDiagram]);
+        const { uuid } = savedNadRef.current;
+        const config = getCurrentNadConfig();
+        savedNadRef.current = { uuid, config };
+        saveNadConfig(studyUuid, uuid, config).catch((error) => console.error('Failed to save NAD config:', error));
+    }, [studyUuid, getCurrentNadConfig]);
 
     const debounceSaveNad = useDebounce(saveNad, NAD_CONFIG_SAVE_DEBOUNCE_MS);
 
     const loadNadConfig = useCallback(
         async (uuid: UUID, signal: AbortSignal) => {
-            if (diagramRef.current.nadConfigUuid) {
+            if (savedNadRef.current?.uuid === uuid) {
+                return;
+            }
+            // Empty when the same NAD is only reloaded: the view is kept
+            if (savedNadRef.current) {
                 onNadReplaced();
             }
+            debounceSaveNad.clear();
             clearHistory();
+            savedNadRef.current = undefined;
             updateDiagram(EMPTY_DIAGRAM);
-            const nadConfig = await getNadConfig(studyUuid, uuid);
-            signal.throwIfAborted();
-            updateDiagram({ ...nadConfig, nadConfigUuid: uuid });
+            const config = await getNadConfig(studyUuid, uuid, signal);
+            savedNadRef.current = { uuid, config };
+            updateDiagram(config);
         },
-        [studyUuid, onNadReplaced, clearHistory, updateDiagram]
+        [studyUuid, onNadReplaced, debounceSaveNad, clearHistory, updateDiagram]
     );
 
     const processSvgData = useCallback(
@@ -131,31 +131,39 @@ export const useNadDiagram = ({
 
             console.info(`Number of voltage levels for NAD panel '${panelId}' : '${vlIdsFromSvg.length}'`);
 
-            const current = diagramRef.current;
-            const { voltageLevelIds, voltageLevelToOmitIds, positions } = current;
+            const { filterUuid, voltageLevelIds, voltageLevelToOmitIds, positions } = diagramRef.current;
             updateDiagram({
                 svg: svgData,
-                // With an active filter, the diagram has no voltage levels of its own
-                voltageLevelIds: getActiveFilterUuid(current)
-                    ? voltageLevelIds
-                    : [...new Set([...voltageLevelIds, ...vlIdsFromSvg])],
+                // With a filter, the diagram has no voltage levels of its own
+                voltageLevelIds: filterUuid ? voltageLevelIds : [...new Set([...voltageLevelIds, ...vlIdsFromSvg])],
                 voltageLevelToExpandIds: [],
                 filterToAddUuid: undefined,
                 voltageLevelToOmitIds: voltageLevelToOmitIds.filter((id) => !vlIdsFromSvg.includes(id)),
                 positions: mergePositions(positions, svgData?.metadata ?? undefined),
             });
-            debounceSaveNad();
+
+            // Edits are saved once drawn, to save what the server adds, like the neighbours of an expanded voltage level
+            if (savedNadRef.current && !isLayoutOnlyChange(savedNadRef.current.config, diagramRef.current)) {
+                debounceSaveNad();
+            }
         },
         [panelId, updateDiagram, debounceSaveNad]
     );
 
     const fetchDiagram = useCallback(() => {
-        if (!nadConfigUuid || !networkVisuParams) {
+        if (!nadConfigUuid || !nadPositionsGenerationMode) {
             return;
         }
 
         // Abort any still pending fetch so its response can be ignored
         abortControllerRef.current?.abort();
+
+        if (!isCurrentNodeBuilt) {
+            setGlobalError(NODE_NOT_BUILT_ERROR);
+            setLoading(false);
+            return;
+        }
+
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
         const { signal } = abortController;
@@ -163,45 +171,34 @@ export const useNadDiagram = ({
         setLoading(true);
         setGlobalError(undefined);
 
-        const draw = async () => {
-            if (diagramRef.current.nadConfigUuid !== nadConfigUuid) {
-                await loadNadConfig(nadConfigUuid, signal);
-            }
-
-            if (!isCurrentNodeBuilt) {
-                setGlobalError(NODE_NOT_BUILT_ERROR);
-                return;
-            }
-
-            // Edits are saved after the svg, to save what the server adds, like the neighbours of an expanded voltage level
-            debounceSaveNad.clear();
-
-            const current = diagramRef.current;
-            const body = {
-                nadPositionsGenerationMode: networkVisuParams.networkAreaDiagramParameters.nadPositionsGenerationMode,
-                voltageLevelIds: current.voltageLevelIds,
-                voltageLevelToExpandIds: current.voltageLevelToExpandIds,
-                voltageLevelToOmitIds: current.voltageLevelToOmitIds,
-                positions: current.positions,
-                filterUuid: getActiveFilterUuid(current) ?? current.filterToAddUuid,
-                language,
-            };
-            const svgData = await fetchSvg(getNetworkAreaDiagramUrl(studyUuid, currentNodeId, currentRootNetworkUuid), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-                signal,
-            });
-            if (svgData) {
-                processSvgData(svgData as DiagramSvg);
-            } else {
-                setGlobalError(NODE_NOT_BUILT_ERROR);
-            }
-        };
-
-        draw()
+        loadNadConfig(nadConfigUuid, signal)
+            .then(() => {
+                const current = diagramRef.current;
+                return fetchNetworkAreaDiagram(
+                    studyUuid,
+                    currentNodeId,
+                    currentRootNetworkUuid,
+                    {
+                        nadPositionsGenerationMode,
+                        voltageLevelIds: current.voltageLevelIds,
+                        voltageLevelToExpandIds: current.voltageLevelToExpandIds,
+                        voltageLevelToOmitIds: current.voltageLevelToOmitIds,
+                        positions: current.positions,
+                        filterUuid: current.filterUuid ?? current.filterToAddUuid,
+                        language,
+                    },
+                    signal
+                );
+            })
+            .then((svgData) => {
+                if (svgData) {
+                    processSvgData(svgData);
+                } else {
+                    setGlobalError(NODE_NOT_BUILT_ERROR);
+                }
+            })
             .catch((error) => {
-                // A newer fetchDiagram call already aborted this one, so its response is no longer relevant
+                // A newer fetchDiagram call already aborted this request, so its response is no longer relevant
                 if (signal.aborted) {
                     return;
                 }
@@ -224,10 +221,9 @@ export const useNadDiagram = ({
         currentNodeId,
         currentRootNetworkUuid,
         nadConfigUuid,
-        networkVisuParams,
+        nadPositionsGenerationMode,
         loadNadConfig,
         processSvgData,
-        debounceSaveNad,
     ]);
 
     // Fetch on mount, and whenever what the request is built from changes
@@ -236,9 +232,10 @@ export const useNadDiagram = ({
     }, [fetchDiagram]);
 
     const reloadDiagram = useCallback(() => {
-        updateDiagram({ nadConfigUuid: undefined });
+        // Once empty, fetchDiagram loads the NAD config again
+        savedNadRef.current = undefined;
         fetchDiagram();
-    }, [updateDiagram, fetchDiagram]);
+    }, [fetchDiagram]);
 
     useDiagramNotifications({
         currentRootNetworkUuid,
@@ -255,7 +252,7 @@ export const useNadDiagram = ({
                 return;
             }
             recordEdit(current, edit);
-            updateDiagram({ ...updates, hasUnsavedEdits: true });
+            updateDiagram(updates);
 
             switch (edit.type) {
                 case NadEditType.MOVE_NODE:
@@ -279,7 +276,7 @@ export const useNadDiagram = ({
             if (!restored) {
                 return [];
             }
-            updateDiagram({ ...restored, hasUnsavedEdits: true });
+            updateDiagram(restored);
 
             if (isLayoutOnlyChange(current, restored)) {
                 debounceSaveNad();
@@ -291,24 +288,18 @@ export const useNadDiagram = ({
         [restoreState, updateDiagram, debounceSaveNad, fetchDiagram]
     );
 
-    // The filter stays, shown as deleted, until the user removes or changes it. The diagram becomes a list of the
+    // Its name stays, shown as deleted, until the user removes or changes it. The diagram becomes a list of the
     // voltage levels it showed, so the history restarts: its states have no list to go back to.
     const handleFilterDeleted = useCallback(() => {
-        const current = diagramRef.current;
-        if (isFilterDeleted(current)) {
-            return;
-        }
+        const { svg, filterName, voltageLevelIds } = diagramRef.current;
         clearHistory();
-        updateDiagram({ deletedFilterUuid: current.filterUuid });
-        if (current.svg) {
-            // Already shown
-            updateDiagram({ voltageLevelIds: getSvgVoltageLevelIds(current.svg), hasUnsavedEdits: true });
-            debounceSaveNad();
-        } else {
-            // Nothing shown, its drawing failed or was empty: drawn again without the filter
-            fetchDiagram();
-        }
-    }, [clearHistory, updateDiagram, debounceSaveNad, fetchDiagram]);
+        updateDiagram({
+            filterUuid: undefined,
+            filterName: filterName ?? '',
+            voltageLevelIds: svg ? getSvgVoltageLevelIds(svg) : voltageLevelIds,
+        });
+        fetchDiagram();
+    }, [clearHistory, updateDiagram, fetchDiagram]);
 
     // In filter mode, the diagram follows its filter in GridExplore
     useDirectoryElementListener(diagram.filterUuid, {
@@ -321,10 +312,10 @@ export const useNadDiagram = ({
         onDelete: handleFilterDeleted,
     });
 
-    const { svg, voltageLevelIds, filterUuid, deletedFilterUuid } = diagram;
+    const { svg, voltageLevelIds, filterUuid } = diagram;
     const shownVoltageLevelIds = useMemo(
-        () => getShownVoltageLevelIds({ svg, voltageLevelIds, filterUuid, deletedFilterUuid }),
-        [svg, voltageLevelIds, filterUuid, deletedFilterUuid]
+        () => getShownVoltageLevelIds({ svg, voltageLevelIds, filterUuid }),
+        [svg, voltageLevelIds, filterUuid]
     );
 
     return {
@@ -335,7 +326,7 @@ export const useNadDiagram = ({
         loading,
         globalError,
         editDiagram,
-        toNadConfig,
+        getCurrentNadConfig,
         editHistory: history,
         restoreHistoryState,
     };

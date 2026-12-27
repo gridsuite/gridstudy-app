@@ -49,6 +49,7 @@ import {
     createDiagramConfig,
     type DiagramConfig,
     type DiagramConfigPosition,
+    getDiagramConfig,
     updateDiagramConfig,
 } from 'services/explore';
 import NodeContextMenu from './node-context-menu';
@@ -60,7 +61,12 @@ import { styles } from '../diagram-styles';
 import GenericEquipmentPopover from 'components/tooltips/generic-equipment-popover';
 import { GenericEquipmentInfos } from 'components/tooltips/equipment-popover-type';
 import { GenericPopoverContent } from 'components/tooltips/generic-popover-content';
-import { selectActiveWorkspaceId, selectPanel, selectPanelEditMode } from 'redux/slices/workspace-selectors';
+import {
+    selectActiveWorkspaceId,
+    selectNadConfigUuid,
+    selectPanel,
+    selectPanelEditMode,
+} from 'redux/slices/workspace-selectors';
 import { type RootState, store } from 'redux/store';
 import { useWorkspacePanelActions } from 'components/workspace/hooks/use-workspace-panel-actions';
 import { getNadPanelLocalState, saveNadPanelLocalState } from 'redux/session-storage/workspace-local-storage';
@@ -86,7 +92,7 @@ type NetworkAreaDiagramContentProps = {
     readonly visible: boolean;
     readonly onVoltageLevelClick: (voltageLevelId: string) => void;
     readonly onEdit: (edit: NadEdit) => void;
-    readonly toNadConfig: () => DiagramConfig;
+    readonly getCurrentNadConfig: () => DiagramConfig;
     readonly editHistory: NadHistory;
     readonly restoreHistoryState: (target: number) => DiagramConfigPosition[];
 };
@@ -96,7 +102,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         visible,
         onVoltageLevelClick,
         onEdit,
-        toNadConfig,
+        getCurrentNadConfig,
         editHistory,
         restoreHistoryState,
         nadPanelId,
@@ -197,7 +203,12 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     });
 
     const handleSaveNadConfig = (directoryData: IElementCreationDialog) => {
-        createDiagramConfig(toNadConfig(), directoryData.name, directoryData.description, directoryData.folderId)
+        createDiagramConfig(
+            getCurrentNadConfig(),
+            directoryData.name,
+            directoryData.description,
+            directoryData.folderId
+        )
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigCreationMsg',
@@ -210,7 +221,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     };
 
     const handleUpdateNadConfig = (data: IElementUpdateDialog) => {
-        updateDiagramConfig(data.id, toNadConfig(), data.name, data.description)
+        updateDiagramConfig(data.id, getCurrentNadConfig(), data.name, data.description)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigUpdateMsg',
@@ -351,20 +362,13 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
             replaceNAD({
                 panelId: nadPanelId,
                 title: elementName,
-                source:
+                nadConfig:
                     elementType === ElementType.FILTER
                         ? { filterUuid: elementUuid, filterName: elementName }
-                        : { diagramConfigUuid: elementUuid },
-                onReplaced: () => {
-                    // Since we want to replace the NAD with a new one, we ditch the previous diagram
-                    // viewer reference and viewbox because we do not want to use an obsolete viewbox on the new NAD.
-                    diagramViewerRef.current = null;
-                    initialLocalStorageViewBox.current = null;
-                    saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox: undefined });
-                },
+                        : getDiagramConfig(elementUuid),
             });
         },
-        [replaceNAD, studyUuid, workspaceId, nadPanelId]
+        [replaceNAD, nadPanelId]
     );
 
     const handleFocusVoltageLevel = useCallback(
@@ -401,6 +405,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     }, [nadPanelId, studyUuid, workspaceId]);
 
     useEffect(() => {
+        const nadConfigUuid = selectNadConfigUuid(store.getState(), nadPanelId);
         // Save viewbox on workspace switch
         globalThis.addEventListener('workspace:switchWorkspace', saveViewBoxToLocalStorage);
         // Save viewbox on page close/refresh
@@ -408,8 +413,8 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         return () => {
             globalThis.removeEventListener('workspace:switchWorkspace', saveViewBoxToLocalStorage);
             globalThis.removeEventListener('beforeunload', saveViewBoxToLocalStorage);
-            // Save viewbox on unmount (node not built, fetch error...), unless the panel was closed
-            if (selectPanel(store.getState(), nadPanelId)) {
+            // Save viewbox on unmount (node not built, fetch error...), unless the panel was closed or shows another NAD
+            if (selectNadConfigUuid(store.getState(), nadPanelId) === nadConfigUuid) {
                 saveViewBoxToLocalStorage();
             }
         };

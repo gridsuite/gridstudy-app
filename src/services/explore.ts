@@ -217,7 +217,9 @@ export interface DiagramConfig {
     voltageLevelIds: string[];
     voltageLevelToOmitIds: string[];
     positions: DiagramConfigPosition[];
+    // Filter mode: the diagram shows what this filter matches on the current node
     filterUuid?: UUID;
+    // Kept without its uuid once the filter is deleted, to still name it
     filterName?: string;
 }
 

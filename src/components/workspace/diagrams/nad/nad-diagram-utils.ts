@@ -6,19 +6,33 @@
  */
 
 import type { DiagramSvg, NetworkAreaDiagram } from '../../../grid-layout/cards/diagrams/diagram.type';
+import type { DiagramConfig } from '../../../../services/explore';
 
-export const isFilterDeleted = ({
+// Without what only lives in the panel
+export const toNadConfig = ({
+    voltageLevelIds,
+    voltageLevelToOmitIds,
+    positions,
     filterUuid,
-    deletedFilterUuid,
-}: Pick<NetworkAreaDiagram, 'filterUuid' | 'deletedFilterUuid'>) => !!filterUuid && filterUuid === deletedFilterUuid;
+    filterName,
+}: NetworkAreaDiagram): DiagramConfig => ({
+    voltageLevelIds,
+    voltageLevelToOmitIds,
+    positions,
+    filterUuid,
+    filterName,
+});
 
-export const getActiveFilterUuid = (diagram: Pick<NetworkAreaDiagram, 'filterUuid' | 'deletedFilterUuid'>) =>
-    isFilterDeleted(diagram) ? undefined : diagram.filterUuid;
+// Only its name is kept, empty if it was never saved
+export const isFilterDeleted = ({ filterUuid, filterName }: DiagramConfig) => !filterUuid && filterName !== undefined;
 
 export const getSvgVoltageLevelIds = (svg: DiagramSvg | null) =>
     svg?.additionalMetadata?.voltageLevels.map((vl) => vl.id) ?? [];
 
-// Its own voltage levels, or with an active filter those its filter matches on the current node
-export const getShownVoltageLevelIds = (
-    diagram: Pick<NetworkAreaDiagram, 'svg' | 'voltageLevelIds' | 'filterUuid' | 'deletedFilterUuid'>
-) => (getActiveFilterUuid(diagram) ? getSvgVoltageLevelIds(diagram.svg) : diagram.voltageLevelIds);
+// Its own voltage levels, or with a filter those it matches on the current node
+export const getShownVoltageLevelIds = ({
+    svg,
+    voltageLevelIds,
+    filterUuid,
+}: Pick<NetworkAreaDiagram, 'svg' | 'voltageLevelIds' | 'filterUuid'>) =>
+    filterUuid ? getSvgVoltageLevelIds(svg) : voltageLevelIds;

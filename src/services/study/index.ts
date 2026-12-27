@@ -24,7 +24,8 @@ import {
     ModificationMoveOrCopyInfos,
     NetworkModificationCopyInfos,
 } from 'components/graph/menus/network-modifications/network-modification.type';
-import type { Svg } from 'components/grid-layout/cards/diagrams/diagram.type';
+import type { DiagramSvg, Svg } from 'components/grid-layout/cards/diagrams/diagram.type';
+import type { DiagramConfig } from '../explore';
 
 export const PREFIX_STUDY_QUERIES = import.meta.env.VITE_API_GATEWAY + '/study';
 
@@ -50,16 +51,6 @@ export const getStudyUrlWithRootNetworkUuid = (
 
 export const getStudyUrlWithNodeUuid = (studyUuid: string | null | undefined, nodeUuid: string | undefined) =>
     `${PREFIX_STUDY_QUERIES}/v1/studies/${safeEncodeURIComponent(studyUuid)}/nodes/${safeEncodeURIComponent(nodeUuid)}`;
-
-export function getNetworkAreaDiagramUrl(studyUuid: UUID, currentNodeUuid: UUID, currentRootNetworkUuid: UUID) {
-    console.info(
-        `Getting url of network area diagram of study '${studyUuid}' on root network '${currentRootNetworkUuid}' and node '${currentNodeUuid}'...`
-    );
-    return (
-        getStudyUrlWithNodeUuidAndRootNetworkUuid(studyUuid, currentNodeUuid, currentRootNetworkUuid) +
-        '/network-area-diagram'
-    );
-}
 
 export function fetchParentNodesReport(
     studyUuid: UUID | null,
@@ -173,6 +164,36 @@ export function fetchNodeSeverities(
 export function fetchSvg(svgUrl: string, fetchOptions?: RequestInit): Promise<Svg> {
     console.debug(svgUrl);
     return backendFetch(svgUrl, fetchOptions).then((response) => (response.status === 204 ? null : response.json()));
+}
+
+type NetworkAreaDiagramRequest = Pick<
+    DiagramConfig,
+    'voltageLevelIds' | 'voltageLevelToOmitIds' | 'positions' | 'filterUuid'
+> & {
+    voltageLevelToExpandIds: string[];
+    nadPositionsGenerationMode: string;
+    language: string;
+};
+
+export function fetchNetworkAreaDiagram(
+    studyUuid: UUID,
+    currentNodeUuid: UUID,
+    currentRootNetworkUuid: UUID,
+    request: NetworkAreaDiagramRequest,
+    signal: AbortSignal
+): Promise<DiagramSvg | null> {
+    console.info(
+        `Fetching network area diagram of study '${studyUuid}' on root network '${currentRootNetworkUuid}' and node '${currentNodeUuid}'...`
+    );
+    const url =
+        getStudyUrlWithNodeUuidAndRootNetworkUuid(studyUuid, currentNodeUuid, currentRootNetworkUuid) +
+        '/network-area-diagram';
+    return fetchSvg(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        signal,
+    }) as Promise<DiagramSvg | null>;
 }
 
 export function searchEquipmentsInfos(
