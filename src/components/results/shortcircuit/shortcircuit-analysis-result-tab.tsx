@@ -19,24 +19,24 @@ import { ComputationReportViewer } from '../common/computation-report-viewer';
 import { useSelector } from 'react-redux';
 import { AppState } from '../../../redux/reducer.type';
 import {
+    downloadFile,
+    buildValidGlobalFilters,
     ComputingType,
+    convertFilterValues,
     EquipmentType,
+    FROM_COLUMN_TO_FIELD,
+    FROM_COLUMN_TO_FIELD_ONE_BUS,
     ManagedExportCsvButton,
+    mappingTabs,
+    RESULTS_LOADING_DELAY,
     RunningStatus,
+    ShortCircuitAnalysisType,
     snackWithFallback,
+    TableType,
     useOpenLoaderShortWait,
     useSnackMessage,
-    buildValidGlobalFilters,
-    RESULTS_LOADING_DELAY,
-    mappingTabs,
-    FROM_COLUMN_TO_FIELD_ONE_BUS,
-    FROM_COLUMN_TO_FIELD,
-    convertFilterValues,
-    ShortCircuitAnalysisType,
-    TableType,
 } from '@gridsuite/commons-ui';
 import { ShortCircuitAnalysisOneBusResult } from './shortcircuit-analysis-one-bus-result';
-import { ShortCircuitAnalysisAllBusesResultWrapper } from 'components/results/shortcircuit/shortcircuit-analysis-all-buses-result-wrapper';
 import type { UUID } from 'node:crypto';
 import { ColDef, DisplayedColumnsChangedEvent, GridApi, GridReadyEvent, RowDataUpdatedEvent } from 'ag-grid-community';
 import GlobalFilterSelector from '../common/global-filter/global-filter-selector';
@@ -52,8 +52,8 @@ import {
     downloadShortCircuitResultZippedCsv,
     ShortCircuitCsvExportParams,
 } from '../../../services/study/short-circuit-analysis';
-import { downloadZipFile } from '../../../services/utils';
 import { getSelectedGlobalFilters } from '../common/global-filter/hooks/use-selected-global-filters';
+import { ShortCircuitAnalysisAllBusesResult } from './shortcircuit-analysis-all-buses-result';
 
 interface ShortCircuitAnalysisResultTabProps {
     studyUuid: UUID;
@@ -256,7 +256,7 @@ export const ShortCircuitAnalysisResultTab: FunctionComponent<ShortCircuitAnalys
         });
 
         const fileBlob = await response.blob();
-        downloadZipFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
+        downloadFile(fileBlob, oneBusCase ? 'oneBus-results.zip' : 'allBuses_results.zip');
     }, [tabIndex, sortConfig, csvHeader, enumValueTranslations, language, studyUuid, nodeUuid, currentRootNetworkUuid]);
 
     const handleExportError = useCallback(
@@ -310,7 +310,7 @@ export const ShortCircuitAnalysisResultTab: FunctionComponent<ShortCircuitAnalys
             </Box>
             {resultOrLogIndex === RESULTS_TAB_INDEX &&
                 (tabIndex === ShortCircuitAnalysisResultTabs.ALL_BUSES ? (
-                    <ShortCircuitAnalysisAllBusesResultWrapper
+                    <ShortCircuitAnalysisAllBusesResult
                         onGridColumnsChanged={handleGridColumnsChanged}
                         onRowDataUpdated={handleRowDataUpdated}
                         onDisplayedColumnsChanged={handleDisplayedColumnsChanged}

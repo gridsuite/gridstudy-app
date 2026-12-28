@@ -24,7 +24,6 @@ import {
     type EquipmentInfos,
     EquipmentType,
     type ExtendedEquipmentType,
-    type MuiStyles,
     OperatingStatus,
     snackWithFallback,
     useSnackMessage,
@@ -48,15 +47,7 @@ import { getCommonEquipmentType } from 'components/grid-layout/cards/diagrams/di
 import type { UUID } from 'node:crypto';
 import { useParameterState } from 'components/dialogs/parameters/use-parameters-state';
 import { CurrentTreeNode } from '../graph/tree-node.type';
-
-const styles = {
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
+import { contextMenuStyles } from './styles';
 
 export type MenuBranchProps = {
     equipment: MapEquipment;
@@ -204,7 +195,7 @@ const withOperatingStatusMenu =
                         EquipmentType.HVDC_LINE,
                     ].includes(equipmentType) && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleLockout()}
                             disabled={
                                 !isNodeEditable || equipmentInfos?.operatingStatus === OperatingStatus.PLANNED_OUTAGE
@@ -226,7 +217,7 @@ const withOperatingStatusMenu =
                         </CustomMenuItem>
                     )}
                     <CustomMenuItem
-                        sx={styles.menuItem}
+                        sx={contextMenuStyles.menuItem}
                         onClick={handleTrip}
                         disabled={!isNodeEditable || equipmentInfos?.operatingStatus === OperatingStatus.FORCED_OUTAGE}
                     >
@@ -256,7 +247,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleEnergise(BRANCH_SIDE.ONE)}
                             disabled={
                                 !isNodeEditable ||
@@ -288,7 +279,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleEnergise(BRANCH_SIDE.TWO)}
                             disabled={
                                 !isNodeEditable ||
@@ -320,7 +311,7 @@ const withOperatingStatusMenu =
                     )}
                     {equipmentType === EquipmentType.LINE && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleSwitchOn()}
                             disabled={
                                 !isNodeEditable ||
@@ -343,7 +334,7 @@ const withOperatingStatusMenu =
                         </CustomMenuItem>
                     )}
                     <CustomMenuItem
-                        sx={styles.menuItem}
+                        sx={contextMenuStyles.menuItem}
                         onClick={() => {
                             const commonType = getCommonEquipmentType(equipmentType);
                             if (commonType) {
@@ -370,7 +361,7 @@ const withOperatingStatusMenu =
                         equipmentType === EquipmentType.LINE ||
                         (equipmentType === EquipmentType.HVDC_LINE && equipmentSubtype !== null)) && (
                         <CustomMenuItem
-                            sx={styles.menuItem}
+                            sx={contextMenuStyles.menuItem}
                             onClick={() => handleOpenModificationDialog(equipment.id, equipmentType, equipmentSubtype)}
                             disabled={!isNodeEditable}
                         >

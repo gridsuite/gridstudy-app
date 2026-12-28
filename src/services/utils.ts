@@ -21,30 +21,6 @@ export const getRequestParamFromList = (params: any[], paramName: string) => {
     return new URLSearchParams(params?.length ? params.map((param) => [paramName, param]) : []);
 };
 
-const FILE_TYPE = {
-    ZIP: 'ZIP',
-};
-export const downloadZipFile = (blob: Blob, fileName: string) => {
-    downloadFile(blob, fileName, FILE_TYPE.ZIP);
-};
-
-const downloadFile = (blob: Blob, filename: string, type: string) => {
-    let contentType;
-    if (type === FILE_TYPE.ZIP) {
-        contentType = 'application/octet-stream';
-    }
-    //BlobPropertyBag does not contain contentType as attribute
-    // @ts-ignore
-    const href = window.URL.createObjectURL(new Blob([blob], { contentType }));
-    const link = document.createElement('a');
-    link.href = href;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click(); // start download
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(href); // tell browser we are done with this url
-};
-
 function fetchEnv() {
     return fetch('env.json').then((res) => res.json());
 }

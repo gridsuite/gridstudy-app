@@ -13,11 +13,11 @@ import {
     ArrowsOutputIcon,
     CsvPicker,
     DirectoryItemSelector,
+    downloadCsv,
     ElementSaveDialog,
     ElementType,
     type EquipmentInfos,
     EquipmentType,
-    getCsvDelimiter,
     type IElementCreationDialog,
     type IElementUpdateDialog,
     isFieldTypeOk,
@@ -43,11 +43,10 @@ import type { UUID } from 'node:crypto';
 import { AddLocationOutlined, UploadFile } from '@mui/icons-material';
 import EquipmentSearchDialog from 'components/dialogs/equipment-search-dialog';
 import TooltipIconButton from 'components/common/tooltip-icon-button';
-import { useCSVDownloader } from 'react-papaparse';
 import {
     DIAGRAM_CONFIG_POSITION_COLUMNS,
     DIAGRAM_CONFIG_POSITION_FIELDS,
-    DiagramConfigPosition,
+    type DiagramConfigPosition,
 } from 'services/explore';
 import { fetchNetworkElementInfos } from 'services/study/network';
 import { EQUIPMENT_INFOS_TYPES } from 'components/utils/equipment-types';
@@ -159,7 +158,11 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     const currentNodeUuid = useSelector((state: AppState) => state.currentTreeNode?.id ?? null);
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const language = useSelector((state: AppState) => state.computedLanguage);
-    const { CSVDownloader } = useCSVDownloader();
+
+    const handleExportPositions = useCallback(
+        () => downloadCsv({ data: getPositions(), fileName: `nad-${panelTitle}-positions`, language }),
+        [getPositions, panelTitle, language]
+    );
 
     // Only number and boolean columns are dynamically typed, the others (voltageLevelId) remain strings
     const parseConfig = useMemo<Partial<ParseConfig<Record<string, unknown>>>>(() => {
@@ -451,15 +454,9 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                     </TooltipIconButton>
                     <Tooltip title={<FormattedMessage id={'exportNadPositions'} />}>
                         <span>
-                            <CSVDownloader
-                                data={getPositions}
-                                filename={`nad-${panelTitle}-positions`}
-                                config={{ delimiter: getCsvDelimiter(language) }}
-                            >
-                                <IconButton sx={styles.actionIcon}>
-                                    <GetAppIcon sx={styles.icon} />
-                                </IconButton>
-                            </CSVDownloader>
+                            <IconButton sx={styles.actionIcon} onClick={handleExportPositions}>
+                                <GetAppIcon sx={styles.icon} />
+                            </IconButton>
                         </span>
                     </Tooltip>
                     <TooltipIconButton

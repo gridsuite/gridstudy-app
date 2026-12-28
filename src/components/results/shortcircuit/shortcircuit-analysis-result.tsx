@@ -6,33 +6,36 @@
  */
 
 import { useSelector } from 'react-redux';
+import { useIntl } from 'react-intl';
+import { Button } from '@mui/material';
+import {
+    DisplayedColumnsChangedEvent,
+    GridReadyEvent,
+    ICellRendererParams,
+    RowDataUpdatedEvent,
+} from 'ag-grid-community';
+import {
+    buildValidGlobalFilters,
+    ComputingType,
+    convertFilterValues,
+    FROM_COLUMN_TO_FIELD,
+    FROM_COLUMN_TO_FIELD_ONE_BUS,
+    getShortCircuitResultColumns,
+    mappingTabs,
+    OverflowableText,
+    RunningStatus,
+    SCAFaultResult,
+    SCAFeederResult,
+    SCAPagedResults,
+    ShortCircuitAnalysisResultView,
+    ShortCircuitAnalysisType,
+    snackWithFallback,
+    TableType,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import { AppState } from 'redux/reducer.type';
 import { FunctionComponent, useCallback, useEffect, useState } from 'react';
 import { fetchShortCircuitAnalysisPagedResults } from '../../../services/study/short-circuit-analysis';
-import {
-    ComputingType,
-    CustomTablePagination,
-    RunningStatus,
-    snackWithFallback,
-    useOpenLoaderShortWait,
-    useSnackMessage,
-    buildValidGlobalFilters,
-    RESULTS_LOADING_DELAY,
-    ShortCircuitAnalysisResultTable,
-    RESULT_PAGE_OPTIONS,
-    ShortCircuitAnalysisType,
-    SCAFaultResult,
-    SCAFeederResult,
-    FROM_COLUMN_TO_FIELD_ONE_BUS,
-    FROM_COLUMN_TO_FIELD,
-    mappingTabs,
-    convertFilterValues,
-    SCAPagedResults,
-    TableType,
-} from '@gridsuite/commons-ui';
-import { useIntl } from 'react-intl';
-import { Box, LinearProgress } from '@mui/material';
-import { DisplayedColumnsChangedEvent, GridReadyEvent, RowDataUpdatedEvent } from 'ag-grid-community';
 import { SHORTCIRCUIT_ANALYSIS_RESULT_SORT_STORE } from 'utils/store-sort-filter-fields';
 import { fetchAvailableFilterEnumValues } from '../../../services/study';
 import { FilterEnumsType, PaginationType, ShortcircuitAnalysisTab } from '../../../types/custom-aggrid-types';
@@ -43,6 +46,7 @@ import { useComputationColumnFilters } from '../common/column-filter/use-computa
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import { PanelType } from '../../workspace/types/workspace.types';
 import { useWorkspacePanelActions } from '../../workspace/hooks/use-workspace-panel-actions';
+import { resultsStyles } from '../common/utils';
 
 interface IShortCircuitAnalysisGlobalResultProps {
     analysisType: ShortCircuitAnalysisType;
@@ -226,15 +230,9 @@ export const ShortCircuitAnalysisResult: FunctionComponent<IShortCircuitAnalysis
         currentRootNetworkUuid,
     ]);
 
-    const openLoader = useOpenLoaderShortWait({
-        isLoading:
-            analysisStatus === RunningStatus.RUNNING || analysisStatus === RunningStatus.PRELOADING || isFetching,
-        delay: RESULTS_LOADING_DELAY,
-    });
-
     const onGridReady = useAgGridInitialColumnFilters(
         TableType.ShortcircuitAnalysis,
-        mappingTabs(ShortCircuitAnalysisType.ONE_BUS),
+        mappingTabs(analysisType),
         onGridColumnsChanged
     );
 
@@ -246,29 +244,53 @@ export const ShortCircuitAnalysisResult: FunctionComponent<IShortCircuitAnalysis
         [openSLD]
     );
 
+    // column definitions
+    const voltageLevelIdRenderer = useCallback(
+        (props: ICellRendererParams) => {
+            const { value } = props || {};
+            const onClick = () => {
+                handleVoltageLevelClick(value);
+            };
+            if (value) {
+                return (
+                    <Button sx={resultsStyles.sldLink} onClick={onClick}>
+                        <OverflowableText text={value} />
+                    </Button>
+                );
+            }
+            return null;
+        },
+        [handleVoltageLevelClick]
+    );
+
+    const columnDefs = getShortCircuitResultColumns(
+        intl,
+        analysisType,
+        SHORTCIRCUIT_ANALYSIS_RESULT_SORT_STORE,
+        TableType.ShortcircuitAnalysis,
+        filterEnums,
+        voltageLevelIdRenderer
+    );
+
     return (
-        <>
-            <Box sx={{ height: '4px' }}>{openLoader && <LinearProgress />}</Box>
-            <ShortCircuitAnalysisResultTable
-                result={result}
-                analysisType={analysisType}
-                isFetching={isFetching}
-                filterEnums={filterEnums}
-                shortCircuitAnalysisStatus={analysisStatus}
-                onDisplayedColumnsChanged={onDisplayedColumnsChanged}
-                onRowDataUpdated={onRowDataUpdated}
-                onGridReady={onGridReady}
-                onVoltageLevelClick={handleVoltageLevelClick}
-            />
-            <CustomTablePagination
-                rowsPerPageOptions={RESULT_PAGE_OPTIONS}
-                count={count}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                {...customTablePaginationProps}
-            />
-        </>
+        <ShortCircuitAnalysisResultView
+            analysisType={analysisType}
+            result={result}
+            columnDefs={columnDefs}
+            computationStatus={analysisStatus}
+            isFetching={isFetching}
+            pagination={{
+                count,
+                page,
+                rowsPerPage: rowsPerPage as number,
+                onPageChange: handleChangePage,
+                onRowsPerPageChange: handleChangeRowsPerPage,
+            }}
+            hasColumnFilters={filters.length > 0}
+            onRowDataUpdated={onRowDataUpdated}
+            onDisplayedColumnsChanged={onDisplayedColumnsChanged}
+            onGridReady={onGridReady ?? onGridColumnsChanged}
+            customTablePaginationProps={customTablePaginationProps}
+        />
     );
 };

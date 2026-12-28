@@ -5,15 +5,18 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { FunctionComponent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, MouseEvent } from 'react';
+import { FunctionComponent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
 import type { DisplayedColumnsChangedEvent, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
 import { Box, Button } from '@mui/material';
 import {
+    downloadFile,
     buildValidGlobalFilters,
     ComputingType,
+    FROM_COLUMN_TO_FIELD_PCC_MIN,
+    getPccMinResultColumns,
     ManagedExportCsvButton,
     MuiStyles,
     OverflowableText,
@@ -22,9 +25,7 @@ import {
     snackWithFallback,
     TableType,
     useSnackMessage,
-    FROM_COLUMN_TO_FIELD_PCC_MIN,
 } from '@gridsuite/commons-ui';
-import { downloadZipFile } from '../../../services/utils';
 import { PARAM_COMPUTED_LANGUAGE } from '../../../utils/config-params';
 import { exportPccMinResultsAsCsv, fetchPccMinPagedResults } from '../../../services/study/pcc-min';
 import { PagedPccMinResults, PccMinResultTabProps, SinglePccMinResultInfos } from './pcc-min-result.type';
@@ -39,7 +40,6 @@ import { useWorkspacePanelActions } from '../../workspace/hooks/use-workspace-pa
 import { getColumnHeaderDisplayNames } from '../../utils/column-constant';
 import { useAgGridInitialColumnFilters } from '../common/use-ag-grid-initial-column-filters';
 import type { AppState } from '../../../redux/reducer.type';
-import { getPccMinResultColumns } from './pcc-min-result-util';
 import { resultsStyles } from '../common/utils';
 
 interface PccMinResultProps extends PccMinResultTabProps {
@@ -122,7 +122,10 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
         [handleVoltageLevelClick]
     );
 
-    const columns = useMemo(() => getPccMinResultColumns(intl, voltageLevelIdRenderer), [intl, voltageLevelIdRenderer]);
+    const columnDefs = useMemo(
+        () => getPccMinResultColumns(intl, PCCMIN_ANALYSIS_RESULT_SORT_STORE, TableType.PccMin, voltageLevelIdRenderer),
+        [intl, voltageLevelIdRenderer]
+    );
 
     const exportCsv = useCallback(async () => {
         const filter = filters ? mapFieldsToColumnsFilter(filters, FROM_COLUMN_TO_FIELD_PCC_MIN) : null;
@@ -140,7 +143,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
         );
 
         const blob = await response.blob();
-        downloadZipFile(blob, 'pccmin_results.zip');
+        downloadFile(blob, 'pccmin_results.zip');
     }, [
         studyUuid,
         nodeUuid,
@@ -260,7 +263,7 @@ export const PccMinResult: FunctionComponent<PccMinResultProps> = ({
 
             <PccMinResultView
                 result={result}
-                columnDefs={columns}
+                columnDefs={columnDefs}
                 isFetching={isFetching}
                 computationStatus={pccMinStatus ?? RunningStatus.IDLE}
                 hasColumnFilters={Boolean(filters?.length)}
