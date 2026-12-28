@@ -18,6 +18,7 @@ import {
     type FilterConfig,
     type GlobalFilter,
     isCriteriaFilterType,
+    isFilterRange,
 } from '@gridsuite/commons-ui';
 
 type UseFilteredRowCounterInfoParams = {
@@ -179,8 +180,11 @@ export function useFilteredRowCounterInfo({
             for (const filterModel of columnsFilters) {
                 const headerName =
                     gridRef.current?.api.getColumn(filterModel.column)?.getColDef()?.headerName ?? filterModel.column;
+                const value = isFilterRange(filterModel.value)
+                    ? `${filterModel.value.min} ; ${filterModel.value.max}`
+                    : filterModel.value;
                 lines.push(
-                    `- ${headerName} : ${intl.formatMessage({ id: 'filter.' + filterModel.type })} "${filterModel.value}"`.replaceAll(
+                    `- ${headerName} : ${intl.formatMessage({ id: 'filter.' + filterModel.type })} "${value}"`.replaceAll(
                         ',',
                         ', '
                     )

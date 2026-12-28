@@ -76,6 +76,7 @@ export const textColumnDefinition = (
                     comparators: [
                         FILTER_TEXT_COMPARATORS.STARTS_WITH,
                         FILTER_TEXT_COMPARATORS.CONTAINS,
+                        FILTER_TEXT_COMPARATORS.DOES_NOT_CONTAIN,
                         FILTER_TEXT_COMPARATORS.IS_EMPTY,
                         FILTER_TEXT_COMPARATORS.IS_NOT_EMPTY,
                     ],
