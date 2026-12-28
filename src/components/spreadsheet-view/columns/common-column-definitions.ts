@@ -73,9 +73,13 @@ export const textColumnDefinition = (
                     type: TableType.Spreadsheet,
                     tab,
                     dataType: FILTER_DATA_TYPES.TEXT,
-                    comparators: Object.values(FILTER_TEXT_COMPARATORS).filter(
-                        (comparator) => comparator !== FILTER_TEXT_COMPARATORS.EQUALS
-                    ),
+                    comparators: [
+                        FILTER_TEXT_COMPARATORS.STARTS_WITH,
+                        FILTER_TEXT_COMPARATORS.CONTAINS,
+                        FILTER_TEXT_COMPARATORS.DOES_NOT_CONTAIN,
+                        FILTER_TEXT_COMPARATORS.IS_EMPTY,
+                        FILTER_TEXT_COMPARATORS.IS_NOT_EMPTY,
+                    ],
                     debounceMs: 500,
                 },
             },
