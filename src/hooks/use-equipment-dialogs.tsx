@@ -135,10 +135,10 @@ export const useEquipmentDialogs = ({ studyUuid, currentNode, currentRootNetwork
                             removeEquipment(equipmentType, equipmentId);
                         }
                     })
-                    .catch(() => {
-                        snackError({
-                            messageId: 'NetworkEquipmentNotFound',
-                            messageValues: { equipmentId: equipmentId },
+                    .catch((error) => {
+                        snackWithFallback(snackError, error, {
+                            headerId: 'NetworkEquipmentNotFound',
+                            headerValues: { equipmentId: equipmentId },
                         });
                     });
             } else {

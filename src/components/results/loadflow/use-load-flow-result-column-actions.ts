@@ -11,7 +11,7 @@ import { ColDef } from 'ag-grid-community';
 import { fetchVoltageLevelIdForLineOrTransformerBySide } from '../../../services/study/network-map';
 import { BranchSide } from '../../utils/constants';
 import type { UUID } from 'node:crypto';
-import { useSnackMessage } from '@gridsuite/commons-ui';
+import { snackWithFallback, useSnackMessage } from '@gridsuite/commons-ui';
 import { useIntl } from 'react-intl';
 import { PanelType } from '../../workspace/types/workspace.types';
 import { useWorkspacePanelActions } from 'components/workspace/hooks/use-workspace-panel-actions';
@@ -64,17 +64,16 @@ export const useLoadFlowResultColumnActions = ({
                                 vlId = subjectId;
                             }
                         })
+                        .catch((error) => {
+                            snackWithFallback(snackError, error, {
+                                headerId: 'NetworkEquipmentNotFound',
+                                headerValues: { equipmentId: row.subjectId || '' },
+                            });
+                        })
                         .finally(() => {
                             if (vlId) {
                                 openSLD({ equipmentId: vlId, panelType: PanelType.SLD_VOLTAGE_LEVEL });
-                                return;
                             }
-                            snackError({
-                                messageId: 'NetworkEquipmentNotFound',
-                                messageValues: {
-                                    equipmentId: row.subjectId || '',
-                                },
-                            });
                         });
                 }
             }

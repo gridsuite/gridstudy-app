@@ -240,7 +240,7 @@ export function StudyContainer() {
                 });
             }
             if (updateTypeHeader === NotificationType.VOLTAGE_INIT_CANCEL_FAILED) {
-                snackError({
+                snackWithFallback(snackError, parseError(errorMessage), {
                     headerId: 'voltageInitCancelError',
                 });
             }
@@ -404,11 +404,9 @@ export function StudyContainer() {
                 }
                 return status;
             })
-            .catch(() => {
+            .catch((error) => {
                 // unknown error when checking root network indexation status
-                snackError({
-                    headerId: 'checkRootNetworkIndexationError',
-                });
+                snackWithFallback(snackError, error, { headerId: 'checkRootNetworkIndexationError' });
             });
     }, [studyUuid, currentRootNetworkUuid, dispatch, snackError]);
 
