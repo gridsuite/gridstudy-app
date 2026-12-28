@@ -40,6 +40,7 @@
         "react-dom": "^19.2.0",
         "react-grid-layout": "^1.5.2",
         "react-hook-form": "^7.62.0",
+        "react-hotkeys-hook": "^5.4.0",
         "react-intl": "^7.1.11",
         "react-plotly.js": "^2.6.0",
         "react-redux": "^9.2.0",
