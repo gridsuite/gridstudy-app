@@ -279,7 +279,7 @@ export const WorkspaceSwitcher = memo(() => {
             }
             const sourceWorkspaceConfigId = selectedElements[0].id;
 
-            replaceWorkspace(workspaceAction.workspaceId, sourceWorkspaceConfigId)
+            replaceWorkspace(studyUuid, workspaceAction.workspaceId, sourceWorkspaceConfigId)
                 .then(async () => {
                     snackInfo({
                         messageTxt: intl.formatMessage({ id: 'workspaceReplaceSuccess' }),
