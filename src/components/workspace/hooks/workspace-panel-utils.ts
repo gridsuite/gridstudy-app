@@ -81,12 +81,10 @@ export const createSLDPanel = ({
 
 export const createNADPanel = ({
     title,
-    navigationHistory,
     position,
     size,
 }: {
     title?: string;
-    navigationHistory?: string[];
     position?: { x: number; y: number };
     size?: { width: number; height: number };
 }): NADPanel => {
@@ -95,7 +93,7 @@ export const createNADPanel = ({
         ...createPanelBase(PanelType.NAD),
         type: PanelType.NAD,
         title: title || config.title,
-        navigationHistory: navigationHistory || [],
+        navigationHistory: [],
         ...(position && { position }),
         ...(size && { size }),
     };

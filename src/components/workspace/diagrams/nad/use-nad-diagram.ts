@@ -110,7 +110,7 @@ export const useNadDiagram = ({
             if (savedNadRef.current?.uuid === uuid) {
                 return;
             }
-            // Empty when the same NAD is only reloaded: the view is kept
+            // Reset the view only when another NAD replaces this one, not on a reload
             if (savedNadRef.current) {
                 onNadReplaced();
             }
@@ -232,7 +232,7 @@ export const useNadDiagram = ({
     }, [fetchDiagram]);
 
     const reloadDiagram = useCallback(() => {
-        // Once empty, fetchDiagram loads the NAD config again
+        // Clear the saved config, so that fetchDiagram loads it from the server again
         savedNadRef.current = undefined;
         fetchDiagram();
     }, [fetchDiagram]);
@@ -288,17 +288,17 @@ export const useNadDiagram = ({
         [restoreState, updateDiagram, debounceSaveNad, fetchDiagram]
     );
 
-    // Its name stays, shown as deleted, until the user removes or changes it. The diagram becomes a list of the
-    // voltage levels it showed, so the history restarts: its states have no list to go back to.
+    // The diagram keeps the voltage levels it showed, as a plain list. The filter name stays, shown as deleted, until
+    // the user removes or changes it. The history is cleared: its states rely on the deleted filter.
     const handleFilterDeleted = useCallback(() => {
-        const { svg, filterName, voltageLevelIds } = diagramRef.current;
+        const current = diagramRef.current;
         clearHistory();
         updateDiagram({
             filterUuid: undefined,
-            filterName: filterName ?? '',
-            voltageLevelIds: svg ? getSvgVoltageLevelIds(svg) : voltageLevelIds,
+            filterName: current.filterName ?? '',
+            voltageLevelIds: getShownVoltageLevelIds(current),
         });
-        if (svg) {
+        if (current.svg) {
             // Saved now, in case the redraw fails or the node is not built
             debounceSaveNad();
         }
