@@ -55,17 +55,17 @@ import {
     updateColumnFiltersAction,
     updateTableColumns,
 } from '../redux/actions';
-import { getNetworkVisualizationParameters, getSpreadsheetConfigCollection } from '../services/study/study-config';
+import {
+    getNetworkVisualizationParameters,
+    getSpreadsheetConfigCollection,
+    getSpreadsheetModel,
+} from '../services/study/study-config';
 import {
     isComputationResultColumnFilterUpdatedNotification,
     isComputationResultGlobalFilterUpdatedNotification,
     isNetworkVisualizationParametersUpdatedNotification,
     NotificationType,
 } from 'types/notification-types';
-import {
-    getSpreadsheetConfigCollection as getSpreadsheetConfigCollectionFromId,
-    getSpreadsheetModel,
-} from '../services/study-config';
 import {
     extractColumnsFilters,
     mapColumnsDto,
@@ -214,7 +214,10 @@ const App = () => {
     const updateSpreadsheetTabOnNotification = useCallback(
         (configUuid) => {
             console.debug('Update spreadsheet tab on notification', configUuid);
-            getSpreadsheetModel(configUuid)
+            if (!studyUuid) {
+                return;
+            }
+            getSpreadsheetModel(studyUuid, configUuid)
                 .then((model) => {
                     const tabUuid = model.id;
                     const formattedColumns = mapColumnsDto(model.columns);
@@ -241,13 +244,16 @@ const App = () => {
                     });
                 });
         },
-        [dispatch, snackError]
+        [dispatch, snackError, studyUuid]
     );
 
     const updateSpreadsheetCollectionOnNotification = useCallback(
         (collectionUuid) => {
             console.debug('Reset spreadsheet collection on notification', collectionUuid);
-            getSpreadsheetConfigCollectionFromId(collectionUuid)
+            if (!studyUuid) {
+                return;
+            }
+            getSpreadsheetConfigCollection(studyUuid)
                 .then((collection) => {
                     resetTableDefinitions(collection);
                 })
@@ -257,7 +263,7 @@ const App = () => {
                     });
                 });
         },
-        [resetTableDefinitions, snackError]
+        [resetTableDefinitions, snackError, studyUuid]
     );
 
     const onSpreadsheetNotification = useCallback(
