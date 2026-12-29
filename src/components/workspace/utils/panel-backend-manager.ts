@@ -81,11 +81,8 @@ export class PanelBackendManager implements IPanelBackendManager {
         this.currentWorkspaceId = workspaceId;
 
         panelIds.forEach((panelId) => {
-            if (this.pendingUpdates.has(panelId)) {
-                this.pendingUpdates.delete(panelId);
-            } else {
-                this.pendingDeletes.add(panelId);
-            }
+            this.pendingUpdates.delete(panelId);
+            this.pendingDeletes.add(panelId);
         });
 
         this.debouncedFlush();

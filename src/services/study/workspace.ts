@@ -122,10 +122,10 @@ export async function saveNadPanel(
     workspaceId: UUID,
     panel: NADPanel,
     nadConfig: NadConfigToSave
-): Promise<PanelState> {
+): Promise<NADPanel> {
     await updatePanels(studyUuid, workspaceId, [{ ...panel, nadConfig: await nadConfig }]);
     const [savedPanel] = await getPanels(studyUuid, workspaceId, [panel.id]);
-    return savedPanel;
+    return savedPanel as NADPanel;
 }
 
 const getNadConfigUrl = (studyUuid: UUID, nadConfigUuid: UUID) =>

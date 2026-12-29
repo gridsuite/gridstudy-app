@@ -298,8 +298,12 @@ export const useNadDiagram = ({
             filterName: filterName ?? '',
             voltageLevelIds: svg ? getSvgVoltageLevelIds(svg) : voltageLevelIds,
         });
+        if (svg) {
+            // Saved now, in case the redraw fails or the node is not built
+            debounceSaveNad();
+        }
         fetchDiagram();
-    }, [clearHistory, updateDiagram, fetchDiagram]);
+    }, [clearHistory, updateDiagram, debounceSaveNad, fetchDiagram]);
 
     // In filter mode, the diagram follows its filter in GridExplore
     useDirectoryElementListener(diagram.filterUuid, {

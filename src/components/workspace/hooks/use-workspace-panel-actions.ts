@@ -304,23 +304,25 @@ export const useWorkspacePanelActions = () => {
     );
 
     // NAD operations
-    const saveAndFocusNAD = useCallback(
-        (panel: NADPanel, nadConfig: NadConfigToSave, onSaved?: () => void) => {
+    const saveNAD = useCallback(
+        (panel: NADPanel, nadConfig: NadConfigToSave, onSaved: (savedPanel: NADPanel) => void) => {
             if (!studyUuid || !workspaceId) return;
             saveNadPanel(studyUuid, workspaceId, panel, nadConfig)
                 .then((savedPanel) => {
-                    saveAndFocusPanel(savedPanel, false);
-                    onSaved?.();
+                    // Panels are only kept for the active workspace, the user may have switched to another one meanwhile
+                    if (selectActiveWorkspaceId(store.getState()) === workspaceId) {
+                        onSaved(savedPanel);
+                    }
                 })
                 .catch((error) => snackWithFallback(snackError, error, { headerId: 'diagramConfigLoadError' }));
         },
-        [studyUuid, workspaceId, saveAndFocusPanel, snackError]
+        [studyUuid, workspaceId, snackError]
     );
 
     const openNAD = useCallback(
         ({ title, nadConfig }: { title?: string; nadConfig: NadConfigToSave }) =>
-            saveAndFocusNAD(createNADPanel({ title }), nadConfig),
-        [saveAndFocusNAD]
+            saveNAD(createNADPanel({ title }), nadConfig, (savedPanel) => saveAndFocusPanel(savedPanel, false)),
+        [saveNAD, saveAndFocusPanel]
     );
 
     const replaceNAD = useCallback(
@@ -328,9 +330,16 @@ export const useWorkspacePanelActions = () => {
             const panel = selectPanel(store.getState(), panelId);
             if (!panel || !isNADPanel(panel)) return;
 
-            saveAndFocusNAD({ ...panel, title }, nadConfig);
+            saveNAD({ ...panel, title }, nadConfig, ({ currentNadConfigUuid }) => {
+                // The panel may have been moved, pinned or closed meanwhile
+                const currentPanel = selectPanel(store.getState(), panelId);
+                if (!currentPanel || !isNADPanel(currentPanel)) return;
+
+                // Synced to backend, where such a change was saved with the previous title
+                saveAndFocusPanel({ ...currentPanel, title, currentNadConfigUuid });
+            });
         },
-        [saveAndFocusNAD]
+        [saveNAD, saveAndFocusPanel]
     );
 
     const setPanelEditMode = useCallback(
@@ -382,11 +391,12 @@ export const useWorkspacePanelActions = () => {
                 position: sldPanel.position,
                 size: sldPanel.size,
             });
-            saveAndFocusNAD(newNadPanel, { voltageLevelIds: [voltageLevelId] }, () =>
-                associateSldToNad({ sldPanelId, nadPanelId: newNadPanel.id })
-            );
+            saveNAD(newNadPanel, { voltageLevelIds: [voltageLevelId] }, (savedPanel) => {
+                saveAndFocusPanel(savedPanel, false);
+                associateSldToNad({ sldPanelId, nadPanelId: savedPanel.id });
+            });
         },
-        [saveAndFocusNAD, associateSldToNad]
+        [saveNAD, saveAndFocusPanel, associateSldToNad]
     );
 
     // Associated SLD operations
