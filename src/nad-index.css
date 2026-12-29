@@ -3,7 +3,7 @@
 .nad-branch-edges .nad-winding,
 .nad-3wt-nodes .nad-winding {
     stroke: var(--vl-color, lightgrey);
-    stroke-width: 0.25%;
+    stroke-width: calc(0.25% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     fill: none;
     cursor: default;
 }
@@ -25,11 +25,11 @@
 }
 .nad-hvdc-edge polyline.nad-hvdc {
     stroke: grey;
-    stroke-width: 1%;
+    stroke-width: calc(1% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
 }
 .nad-pst-arrow {
     stroke: var(--vl-color, lightgrey);
-    stroke-width: 0.2%;
+    stroke-width: calc(0.2% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     fill: none;
 }
 .nad-active {
@@ -79,25 +79,25 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
 @keyframes line-blink {
     50% {
         stroke: #F50057;
-        stroke-width: 0.6%;
+        stroke-width: calc(0.6% + var(--nad-highlight-stroke-extra, 0px));
     }
 }
 @keyframes line-blink-nad-zoom-0 {
     50% {
         stroke: #F50057;
-        stroke-width: 8;
+        stroke-width: calc(8px + var(--nad-highlight-stroke-extra, 0px));
     }
 }
 @keyframes line-blink-nad-zoom-9000 {
     50% {
         stroke: #F50057;
-        stroke-width: 0.5%;
+        stroke-width: calc(0.5% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     }
 }
 @keyframes line-blink-nad-zoom-12000-15000 {
     50% {
         stroke: #F50057;
-        stroke-width: 0.3%;
+        stroke-width: calc(0.3% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     }
 }
 @keyframes node-over-blink {
@@ -155,7 +155,7 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
         .nad-branch-edges .nad-winding, .nad-3wt-nodes .nad-winding,
         .nad-vl-nodes circle.nad-unknown-busnode
         ) {
-        stroke-width: 3;
+        stroke-width: calc(3px + var(--nad-highlight-stroke-extra, 0px));
     }
     :is(
         .nad-branch-edges .nad-overload .nad-edge-path
@@ -179,7 +179,7 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
         .nad-branch-edges .nad-winding, .nad-3wt-nodes .nad-winding,
         .nad-vl-nodes circle.nad-unknown-busnode
         ) {
-        stroke-width: 0.2%;
+        stroke-width: calc(0.2% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     }
     :is(
         .nad-branch-edges .nad-overload .nad-edge-path
@@ -205,7 +205,7 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
         .nad-branch-edges .nad-winding, .nad-3wt-nodes .nad-winding,
         .nad-vl-nodes circle.nad-unknown-busnode
         ) {
-        stroke-width: 0.1%;
+        stroke-width: calc(0.1% * var(--nad-highlight-stroke-factor, 1) + var(--nad-highlight-stroke-extra, 0px));
     }
     :is(
         .nad-branch-edges .nad-overload .nad-edge-path
@@ -240,6 +240,22 @@ g.nad-disconnected > .nad-disconnected.nad-edge-path {
 }
 
 /* Help visibility when hovering over a NAD's VL or label */
+/* circles */
+:is(.nad-edge-highlight,.nad-3wt-node-highlight) circle {
+    --nad-highlight-stroke-extra: 2px;
+}
+:is(.nad-zoom-9000, .nad-zoom-12000, .nad-zoom-15000) :is(.nad-edge-highlight,.nad-3wt-node-highlight) circle {
+    --nad-highlight-stroke-extra: 0px;
+    --nad-highlight-stroke-factor: 1.5;
+}
+/* edges */
+:is(.nad-edge-highlight,.nad-3wt-node-highlight) polyline {
+    --nad-highlight-stroke-extra: 5px;
+}
+:is(.nad-zoom-9000, .nad-zoom-12000, .nad-zoom-15000) :is(.nad-edge-highlight,.nad-3wt-node-highlight) polyline {
+    --nad-highlight-stroke-extra: 0px;
+    --nad-highlight-stroke-factor: 2;
+}
 .nad-textnode-highlight {
     z-index: 99999;
     border: 2px solid #90929477;
