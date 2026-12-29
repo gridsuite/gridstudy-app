@@ -147,7 +147,7 @@ export function fetchLogMatches(
         url += '&message=' + encodeURIComponent(messageFilter);
     }
     if (searchTerm !== undefined && pageSize !== undefined) {
-        url += '&searchTerm=' + searchTerm + '&pageSize=' + pageSize;
+        url += '&searchTerm=' + encodeURIComponent(searchTerm) + '&pageSize=' + pageSize;
     }
 
     return backendFetchJson(url);
