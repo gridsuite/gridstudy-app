@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-
+import { contextMenuStyles } from 'components/menus/styles';
 import EditIcon from '@mui/icons-material/Edit';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
@@ -20,19 +20,9 @@ import {
     type Equipment,
     EquipmentType,
     type ExtendedEquipmentType,
-    type MuiStyles,
 } from '@gridsuite/commons-ui';
 import { useCanModifyEquipment } from './use-can-modify-equipment';
 import { EquipmentMenuHeader } from './equipment-menu-header';
-
-const styles = {
-    menuItem: {
-        // NestedMenu item manages only label prop of string type
-        // It fix paddings itself then we must force this padding
-        // to justify menu items texts
-        paddingLeft: '12px',
-    },
-} as const satisfies MuiStyles;
 
 type HandleViewInSpreadsheet = (equipmentType: EquipmentType, equipmentId: string) => void;
 type HandleDeleteEquipment = (equipmentType: EquipmentType, equipmentId: string) => void;
@@ -55,7 +45,7 @@ const ViewInSpreadsheetItem = ({
 }) => {
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => handleViewInSpreadsheet(equipmentType, equipmentId)}
             selected={false}
         >
@@ -83,7 +73,7 @@ const DeleteEquipmentItem = ({
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => {
                 const commonType = getCommonEquipmentType(equipmentType);
                 if (commonType) {
@@ -118,7 +108,7 @@ const ModifyEquipmentItem = ({
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => {
                 const commonType = getCommonEquipmentType(equipmentType);
                 if (commonType) {
@@ -158,7 +148,7 @@ const ItemViewInForm = ({
 
     return (
         <CustomMenuItem
-            sx={styles.menuItem}
+            sx={contextMenuStyles.menuItem}
             onClick={() => handleOpenModificationDialog(equipmentId, equipmentType, equipmentSubtype)}
             disabled={!canModifyEquipment}
         >

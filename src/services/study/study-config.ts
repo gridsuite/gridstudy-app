@@ -285,7 +285,7 @@ export function setComputationResultGlobalFilters(
 
 export function updateComputationResultFiltersColumn(
     studyUuid: UUID,
-    filterType: TableType,
+    filterType: string,
     filterSubType: string,
     columnFilterInfos: any
 ) {

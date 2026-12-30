@@ -534,7 +534,14 @@ const messages_en = {
     LimitSetNamingError: "Two limits sets can't have the same name and be applicable on a same side.",
     LimitSetCreationEmptyError: "Limit sets names can't be empty",
 
-    NbModificationToPaste: 'Paste {nb} modification{several}',
+    NbModificationToPaste: 'Paste {nb} modification{several} (Ctrl+V)',
+    errInsufficientRightsToCut: 'Insufficient rights to cut from this location.',
+    errInsufficientRightsToDelete: 'Insufficient rights to delete.',
+    networkModificationsCopied:
+        '{count, plural,=1 {Item copied and placed in your clipboard.} other {Items copied and placed in your clipboard.}}',
+    networkModificationsCut:
+        '{count, plural,=1 {Item cut and placed in your clipboard.} other {Items cut and placed in your clipboard.}}',
+    networkModificationsPasted: '{count, plural,=1 {Item successfully pasted.} other {Items successfully pasted.}}',
     NbModificationToRestore: 'Restore {nb} modification{several}',
     energySource: 'Energy source',
     ReactivePowerRegulationText: 'Reactive regulation',
@@ -638,8 +645,6 @@ const messages_en = {
 
     DeleteRows: 'Delete',
 
-    GenerateTemplateFromFilter: 'Generate from filter',
-    GenerateFromFilterError: 'Error while generating template from filter',
     uploadMessage: ' No file selected',
 
     GeneratePrefilledModel: 'Generate prefilled model',
@@ -785,9 +790,9 @@ const messages_en = {
     undergroundAreas: 'Area',
     ShuntCompensator: 'Shunt compensator',
     StaticVarCompensator: 'Static var compensator',
-    cut: 'Cut',
-    copy: 'Copy',
-    paste: 'Paste',
+    cut: 'Cut (Ctrl+X)',
+    copy: 'Copy (Ctrl+C)',
+    paste: 'Paste (Ctrl+V)',
     restore: 'Restore',
     delete: 'Delete',
     elementSelection: 'Element selection',
@@ -1316,7 +1321,7 @@ const messages_en = {
     CopyError: 'Copy Error',
     Copied: 'Copied',
     downloadNetworkModifications: 'Download modifications',
-    moveToTrash: 'Move to trash',
+    moveToTrash: 'Move to trash (Del)',
     visualizedRootNetwork: 'Visualized root network : {tag}',
     activateModification: 'Activate network modification',
     deactivateModification: 'Deactivate network modification',
