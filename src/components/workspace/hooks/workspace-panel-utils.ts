@@ -81,20 +81,10 @@ export const createSLDPanel = ({
 
 export const createNADPanel = ({
     title,
-    initialVoltageLevelIds,
-    navigationHistory,
-    nadConfigUuid,
-    filterUuid,
-    filterName,
     position,
     size,
 }: {
     title?: string;
-    initialVoltageLevelIds?: string[];
-    navigationHistory?: string[];
-    nadConfigUuid?: UUID;
-    filterUuid?: UUID;
-    filterName?: string;
     position?: { x: number; y: number };
     size?: { width: number; height: number };
 }): NADPanel => {
@@ -103,11 +93,7 @@ export const createNADPanel = ({
         ...createPanelBase(PanelType.NAD),
         type: PanelType.NAD,
         title: title || config.title,
-        initialVoltageLevelIds,
-        navigationHistory: navigationHistory || [],
-        ...(nadConfigUuid && { nadConfigUuid }),
-        ...(filterUuid && { filterUuid }),
-        ...(filterName && { filterName }),
+        navigationHistory: [],
         ...(position && { position }),
         ...(size && { size }),
     };
