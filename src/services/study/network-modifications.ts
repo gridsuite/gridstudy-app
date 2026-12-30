@@ -65,6 +65,15 @@ function getNetworkModificationUrl(studyUuid: string | null | undefined, nodeUui
     return getStudyUrlWithNodeUuid(studyUuid, nodeUuid) + '/network-modifications';
 }
 
+export function fetchStudyNetworkModification(
+    studyUuid: UUID | null,
+    nodeUuid: UUID | undefined,
+    modificationUuid: UUID
+): Promise<Response> {
+    const url = `${getNetworkModificationUrl(studyUuid, nodeUuid)}/${safeEncodeURIComponent(modificationUuid)}`;
+    return backendFetch(url);
+}
+
 export function changeNetworkModificationOrder(
     studyUuid: UUID | null,
     nodeUuid: UUID | undefined,

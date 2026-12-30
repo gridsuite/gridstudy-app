@@ -46,7 +46,8 @@ export default function useDebugNotification() {
                         });
                     } else {
                         // perform download debug file once
-                        resultUuid && downloadDebugFile(resultUuid, computingType);
+                        resultUuid &&
+                            downloadDebugFile(resultUuid, computingType, studyUuid, rootNetworkUuid, nodeUuid);
                     }
                 }
             }

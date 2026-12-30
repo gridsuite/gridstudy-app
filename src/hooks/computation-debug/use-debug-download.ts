@@ -7,8 +7,8 @@
 import { useCallback } from 'react';
 import type { UUID } from 'node:crypto';
 import {
-    downloadFile,
     ComputingType,
+    downloadFile,
     formatComputingTypeLabel,
     snackWithFallback,
     useSnackMessage,
@@ -29,13 +29,17 @@ const downloadDebugFileFetchers = {
     [ComputingType.SHORT_CIRCUIT]: downloadDebugFileShortCircuitAnalysis,
     [ComputingType.SHORT_CIRCUIT_ONE_BUS]: downloadDebugFileShortCircuitAnalysis,
     [ComputingType.STATE_ESTIMATION]: downloadDebugFileStateEstimationServer,
-} as Record<ComputingType, ((resultUuid: UUID) => Promise<Response>) | null>;
+} as Record<
+    ComputingType,
+    ((resultUuid: UUID, studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) => Promise<Response>) | null
+>;
 
 export default function useDebugDownload() {
     const { snackWarning, snackError } = useSnackMessage();
-    const downloadDebugFile = useCallback(
-        (resultUuid: UUID, computingType: ComputingType) => {
-            downloadDebugFileFetchers[computingType]?.(resultUuid) // download a debug file from a specific computation server
+
+    return useCallback(
+        (resultUuid: UUID, computingType: ComputingType, studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) => {
+            downloadDebugFileFetchers[computingType]?.(resultUuid, studyUuid, rootNetworkUuid, nodeUuid) // download a debug file from a specific computation server
                 .then(async (response) => {
                     // Get the filename
                     const contentDisposition = response.headers.get('Content-Disposition');
@@ -66,6 +70,4 @@ export default function useDebugDownload() {
         },
         [snackWarning, snackError]
     );
-
-    return downloadDebugFile;
 }

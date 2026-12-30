@@ -8,16 +8,23 @@ import { backendFetch } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
 import { PREFIX_STUDY_QUERIES } from './study';
 
-const PREFIX_DYNAMIC_MARGIN_CALCULATION_QUERIES = PREFIX_STUDY_QUERIES + '/v1/dynamic-margin-calculation';
-
-function getDynamicMarginCalculationUrl() {
-    return `${PREFIX_DYNAMIC_MARGIN_CALCULATION_QUERIES}/`;
+function getDynamicMarginCalculationUrl(studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) {
+    return `${PREFIX_STUDY_QUERIES}/v1/studies/${encodeURIComponent(studyUuid)}/root-networks/${encodeURIComponent(
+        rootNetworkUuid
+    )}/nodes/${encodeURIComponent(nodeUuid)}/dynamic-margin-calculation/`;
 }
 
-export function downloadDebugFileDynamicMarginCalculation(resultUuid: UUID): Promise<Response> {
+export function downloadDebugFileDynamicMarginCalculation(
+    resultUuid: UUID,
+    studyUuid: UUID,
+    rootNetworkUuid: UUID,
+    nodeUuid: UUID
+): Promise<Response> {
     console.info(`Download dynamic margin calculation debug file of '${resultUuid}' ...`);
 
-    const url = getDynamicMarginCalculationUrl() + `results/${resultUuid}/download-debug-file`;
+    const url =
+        getDynamicMarginCalculationUrl(studyUuid, rootNetworkUuid, nodeUuid) +
+        `results/${encodeURIComponent(resultUuid)}/download-debug-file`;
 
     console.debug(url);
     return backendFetch(url, {
