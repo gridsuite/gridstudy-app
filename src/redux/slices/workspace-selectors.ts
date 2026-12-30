@@ -133,17 +133,9 @@ export const selectSldDiagramFields = createSelector(
     }
 );
 
-export const selectNadDiagramFields = createSelector([selectPanel], (panel) => {
+export const selectNadConfigUuid = createSelector([selectPanel], (panel): UUID | undefined => {
     if (panel?.type !== PanelType.NAD) return undefined;
-    return {
-        title: panel.title,
-        nadConfigUuid: panel.nadConfigUuid,
-        filterUuid: panel.filterUuid,
-        filterName: panel.filterName,
-        initialVoltageLevelIds: panel.initialVoltageLevelIds,
-        voltageLevelToOmitIds: panel.voltageLevelToOmitIds,
-        currentNadConfigUuid: panel.currentNadConfigUuid,
-    };
+    return panel.currentNadConfigUuid;
 });
 
 export const selectNadNavigationHistory = createSelector([selectPanel], (panel): string[] | undefined => {

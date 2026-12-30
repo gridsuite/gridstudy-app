@@ -7,7 +7,6 @@
 
 import type { UUID } from 'node:crypto';
 import { useCallback } from 'react';
-import { useSelector } from 'react-redux';
 import { NotificationsUrlKeys, useNotificationsListener } from '@gridsuite/commons-ui';
 import {
     isLoadflowResultNotification,
@@ -16,12 +15,11 @@ import {
     isWorkspaceNadConfigUpdatedNotification,
 } from '../../../../types/notification-types';
 import { getClientId } from '../../../../utils/client-id';
-import { selectActiveWorkspaceId } from '../../../../redux/slices/workspace-selectors';
 
 interface UseDiagramNotificationsProps {
     currentRootNetworkUuid: UUID;
     onNotification: () => void;
-    panelId?: UUID;
+    nadConfigUuid?: UUID;
     onNadConfigUpdate?: () => void;
 }
 
@@ -32,11 +30,9 @@ interface UseDiagramNotificationsProps {
 export const useDiagramNotifications = ({
     currentRootNetworkUuid,
     onNotification,
-    panelId,
+    nadConfigUuid,
     onNadConfigUpdate,
 }: UseDiagramNotificationsProps) => {
-    const workspaceId = useSelector(selectActiveWorkspaceId);
-
     const handleNotification = useCallback(
         (event: MessageEvent) => {
             const eventData = JSON.parse(event.data);
@@ -47,13 +43,9 @@ export const useDiagramNotifications = ({
                     isStudyNotification(eventData)) &&
                 eventData.headers.rootNetworkUuid === currentRootNetworkUuid;
 
-            // NAD config update: only trigger if notification is for this specific panel
             const isMatchingNadConfigNotification =
-                workspaceId &&
-                panelId &&
                 isWorkspaceNadConfigUpdatedNotification(eventData) &&
-                eventData.headers?.workspaceUuid === workspaceId.toString() &&
-                eventData.headers?.panelId === panelId.toString() &&
+                eventData.payload === nadConfigUuid &&
                 eventData.headers?.clientId !== getClientId();
 
             if (isRootNetworkNotification) {
@@ -62,7 +54,7 @@ export const useDiagramNotifications = ({
                 onNadConfigUpdate?.();
             }
         },
-        [currentRootNetworkUuid, onNotification, onNadConfigUpdate, workspaceId, panelId]
+        [currentRootNetworkUuid, onNotification, onNadConfigUpdate, nadConfigUuid]
     );
 
     useNotificationsListener(NotificationsUrlKeys.STUDY, { listenerCallbackMessage: handleNotification });

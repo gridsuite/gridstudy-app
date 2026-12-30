@@ -36,6 +36,7 @@ import { PanelType } from '../types/workspace.types';
 import { useWorkspacePanelActions } from '../hooks/use-workspace-panel-actions';
 import { selectIsFocusModeActive, selectOpenPanels } from '../../../redux/slices/workspace-selectors';
 import { WorkspaceSwitcher } from './workspace-switcher';
+import { getDiagramConfig } from '../../../services/explore';
 
 const styles = {
     container: {
@@ -114,9 +115,9 @@ export const WorkspaceToolbar = () => {
         if (selectedElements.length > 0 && selectedElements[0].type) {
             const element = selectedElements[0];
             if (element.type === ElementType.DIAGRAM_CONFIG) {
-                openNAD({ title: element.name, nadConfigUuid: element.id });
+                openNAD({ title: element.name, nadConfig: getDiagramConfig(element.id) });
             } else if (element.type === ElementType.FILTER) {
-                openNAD({ title: element.name, filterUuid: element.id, filterName: element.name });
+                openNAD({ title: element.name, nadConfig: { filterUuid: element.id, filterName: element.name } });
             }
         }
         setIsLoadSelectorOpen(false);

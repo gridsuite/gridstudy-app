@@ -7,21 +7,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { NetworkAreaDiagram } from '../../../grid-layout/cards/diagrams/diagram.type';
-import type { DiagramConfigPosition } from '../../../../services/explore';
+import type { DiagramConfig, DiagramConfigPosition } from '../../../../services/explore';
+import { toNadConfig } from './nad-diagram-utils';
 import type { NadEdit } from './nad-edits';
 
 // Kept besides the initial state: 9 to go back to and the current one
 const MAX_LATEST_STATES = 10;
 
-// What edits change. Its arrays are shared with the diagram, never copied.
-type NadSnapshot = Pick<
-    NetworkAreaDiagram,
-    'voltageLevelIds' | 'voltageLevelToOmitIds' | 'filterUuid' | 'filterName' | 'positions'
->;
-
-// A state is labelled by the edit that led to it, none for the initial one. Its snapshot is taken when it is left.
+// A state is labelled by the edit that led to it, none for the initial one. Its NAD config is taken when it is left.
 type NadHistoryState = {
-    snapshot?: NadSnapshot;
+    nadConfig?: DiagramConfig;
     edit?: NadEdit;
 };
 
@@ -36,25 +31,10 @@ export type NadHistoryAction = 'undo' | 'redo';
 
 const EMPTY_NAD_HISTORY: NadHistory = { states: [{}], index: 0, hasDroppedStates: false };
 
-// Not the whole diagram: its drawing would stay in memory
-const toNadSnapshot = ({
-    voltageLevelIds,
-    voltageLevelToOmitIds,
-    filterUuid,
-    filterName,
-    positions,
-}: NadSnapshot): NadSnapshot => ({
-    voltageLevelIds,
-    voltageLevelToOmitIds,
-    filterUuid,
-    filterName,
-    positions,
-});
-
 const sameIds = (a: string[], b: string[]) => a === b || (a.length === b.length && a.every((id, i) => id === b[i]));
 
 // Going from one to the other only moves nodes and labels: the viewer can do it without the diagram being drawn again
-export const isLayoutOnlyChange = (from: NadSnapshot, to: NadSnapshot) =>
+export const isLayoutOnlyChange = (from: DiagramConfig, to: DiagramConfig) =>
     sameIds(from.voltageLevelIds, to.voltageLevelIds) &&
     sameIds(from.voltageLevelToOmitIds, to.voltageLevelToOmitIds) &&
     from.filterUuid === to.filterUuid;
@@ -78,10 +58,10 @@ export const historyStep = (history: NadHistory, action: NadHistoryAction): numb
 export const useNadEditHistory = (isEditMode: boolean) => {
     const [history, setHistory] = useState(EMPTY_NAD_HISTORY);
 
-    const recordEdit = useCallback((current: NadSnapshot, edit: NadEdit) => {
+    const recordEdit = useCallback((current: NetworkAreaDiagram, edit: NadEdit) => {
         setHistory(({ states, index, hasDroppedStates }) => {
             const pastStates = states.slice(0, index);
-            const currentState = { ...states[index], snapshot: toNadSnapshot(current) };
+            const currentState = { ...states[index], nadConfig: toNadConfig(current) };
             const newState = { edit };
             const [initialState, ...laterStates] = [...pastStates, currentState, newState];
             const keptStates = [initialState, ...laterStates.slice(-MAX_LATEST_STATES)];
@@ -95,15 +75,15 @@ export const useNadEditHistory = (isEditMode: boolean) => {
     }, []);
 
     const restoreState = useCallback(
-        (target: number, current: NadSnapshot) => {
+        (target: number, current: NetworkAreaDiagram) => {
             const { states, index } = history;
-            const targetSnapshot = states[target]?.snapshot;
-            if (target === index || !targetSnapshot) {
+            const targetNadConfig = states[target]?.nadConfig;
+            if (target === index || !targetNadConfig) {
                 return undefined;
             }
-            const currentState = { ...states[index], snapshot: toNadSnapshot(current) };
+            const currentState = { ...states[index], nadConfig: toNadConfig(current) };
             setHistory({ ...history, states: states.with(index, currentState), index: target });
-            return targetSnapshot;
+            return targetNadConfig;
         },
         [history]
     );
