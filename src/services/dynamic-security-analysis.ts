@@ -9,16 +9,23 @@ import { backendFetch } from '@gridsuite/commons-ui';
 import type { UUID } from 'node:crypto';
 import { PREFIX_STUDY_QUERIES } from './study';
 
-const PREFIX_DYNAMIC_SECURITY_ANALYSIS_QUERIES = PREFIX_STUDY_QUERIES + '/v1/dynamic-security-analysis';
-
-function getDynamicSecurityAnalysisUrl() {
-    return `${PREFIX_DYNAMIC_SECURITY_ANALYSIS_QUERIES}/`;
+function getDynamicSecurityAnalysisUrl(studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) {
+    return `${PREFIX_STUDY_QUERIES}/v1/studies/${encodeURIComponent(studyUuid)}/root-networks/${encodeURIComponent(
+        rootNetworkUuid
+    )}/nodes/${encodeURIComponent(nodeUuid)}/dynamic-security-analysis/`;
 }
 
-export function downloadDebugFileDynamicSecurityAnalysis(resultUuid: UUID): Promise<Response> {
+export function downloadDebugFileDynamicSecurityAnalysis(
+    resultUuid: UUID,
+    studyUuid: UUID,
+    rootNetworkUuid: UUID,
+    nodeUuid: UUID
+): Promise<Response> {
     console.info(`Download dynamic security analysis debug file of '${resultUuid}' ...`);
 
-    const url = getDynamicSecurityAnalysisUrl() + `results/${resultUuid}/download-debug-file`;
+    const url =
+        getDynamicSecurityAnalysisUrl(studyUuid, rootNetworkUuid, nodeUuid) +
+        `results/${encodeURIComponent(resultUuid)}/download-debug-file`;
 
     console.debug(url);
     return backendFetch(url, {
