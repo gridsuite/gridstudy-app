@@ -475,6 +475,16 @@ export const PREFILLED_COLUMNS_CONFIG: Record<string, PrefilledColumnGroup[]> = 
             csvColumns: [FieldConstants.DROOP],
             networkFields: ['activePowerControl.droop'],
         },
+        {
+            labelId: 'withoutunit.directTransX',
+            csvColumns: [FieldConstants.TRANSIENT_REACTANCE],
+            networkFields: ['batteryShortCircuit.directTransX'],
+        },
+        {
+            labelId: 'withoutunit.stepUpTransformerX',
+            csvColumns: [TabularFieldConstants.STEP_UP_TRANSFORMER_REACTANCE],
+            networkFields: ['batteryShortCircuit.stepUpTransformerX'],
+        },
     ],
 
     SHUNT_COMPENSATOR: [
