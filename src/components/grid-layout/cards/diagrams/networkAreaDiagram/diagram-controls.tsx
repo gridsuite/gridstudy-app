@@ -140,7 +140,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
 }) => {
     const intl = useIntl();
     // A deleted filter keeps the filter mode actions until the user removes or changes it
-    const isFilterMode = !!filterUuid;
+    const isFilterMode = !!filterUuid || isFilterDeleted;
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [isLoadSelectorOpen, setIsLoadSelectorOpen] = useState(false);
     const [filterSelectorEdit, setFilterSelectorEdit] = useState<
@@ -148,11 +148,8 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     >();
     // The selector only takes a new array as its selection, so one is made each time it opens
     const filterSelection = useMemo(
-        () =>
-            filterSelectorEdit === NadEditType.APPLY_FILTER && filterUuid && !isFilterDeleted
-                ? [filterUuid]
-                : undefined,
-        [filterSelectorEdit, filterUuid, isFilterDeleted]
+        () => (filterSelectorEdit === NadEditType.APPLY_FILTER && filterUuid ? [filterUuid] : undefined),
+        [filterSelectorEdit, filterUuid]
     );
     const studyUuid = useSelector((state: AppState) => state.studyUuid);
     const currentNodeUuid = useSelector((state: AppState) => state.currentTreeNode?.id ?? null);

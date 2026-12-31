@@ -58,10 +58,7 @@ export const applyEdit = (diagram: NetworkAreaDiagram, edit: NadEdit): Partial<N
         case NadEditType.ADD_FROM_FILTER:
             return { filterToAddUuid: edit.filterUuid };
         case NadEditType.EXPAND:
-            return {
-                voltageLevelIds: voltageLevelIds.filter((id) => id !== edit.voltageLevelId),
-                voltageLevelToExpandIds: [...voltageLevelToExpandIds, edit.voltageLevelId],
-            };
+            return { voltageLevelToExpandIds: [...voltageLevelToExpandIds, edit.voltageLevelId] };
         case NadEditType.EXPAND_ALL:
             return { voltageLevelToExpandIds: getSvgVoltageLevelIds(svg) };
         case NadEditType.HIDE:

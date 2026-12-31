@@ -6,7 +6,7 @@
  */
 
 import type { UUID } from 'node:crypto';
-import { DiagramConfigPosition } from '../../../../services/explore';
+import type { DiagramConfig } from '../../../../services/explore';
 import { DiagramMetadata, SLDMetadata } from '@powsybl/network-viewer';
 
 export enum DiagramType {
@@ -42,25 +42,15 @@ export type SubstationDiagram = DiagramBase & {
     type: DiagramType.SUBSTATION;
     equipmentId: string;
 };
-export type NetworkAreaDiagram = DiagramBase & {
-    type: DiagramType.NETWORK_AREA_DIAGRAM;
-    svg: DiagramSvg | null;
-    title?: string;
-    nadConfigUuid: UUID | undefined;
-    // Filter mode: the diagram shows what this filter matches on the current node
-    filterUuid: UUID | undefined;
-    // Saved, so that the filter can still be named once it is deleted
-    filterName?: string;
-    // While it is the diagram's filter, the diagram is drawn from its own voltage levels
-    deletedFilterUuid?: UUID;
-    currentNadConfigUuid?: UUID;
-    voltageLevelIds: string[];
-    voltageLevelToExpandIds: string[];
-    // Sent once, for the next drawing to add the voltage levels of this filter
-    filterToAddUuid?: UUID;
-    voltageLevelToOmitIds: string[];
-    positions: DiagramConfigPosition[];
-};
+// The NAD config is what is saved, the fields below only live in the panel
+export type NetworkAreaDiagram = DiagramBase &
+    DiagramConfig & {
+        type: DiagramType.NETWORK_AREA_DIAGRAM;
+        svg: DiagramSvg | null;
+        voltageLevelToExpandIds: string[];
+        // Sent once, for the next drawing to add the voltage levels of this filter
+        filterToAddUuid?: UUID;
+    };
 
 export type Diagram = VoltageLevelDiagram | SubstationDiagram | NetworkAreaDiagram;
 

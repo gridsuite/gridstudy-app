@@ -9,16 +9,23 @@ import type { UUID } from 'node:crypto';
 import { backendFetch } from '@gridsuite/commons-ui';
 import { PREFIX_STUDY_QUERIES } from './study';
 
-const PREFIX_VOLTAGE_INIT_QUERIES = PREFIX_STUDY_QUERIES + '/v1/voltage-init';
-
-function getVoltageInitUrl() {
-    return `${PREFIX_VOLTAGE_INIT_QUERIES}/`;
+function getVoltageInitUrl(studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) {
+    return `${PREFIX_STUDY_QUERIES}/v1/studies/${encodeURIComponent(studyUuid)}/root-networks/${encodeURIComponent(
+        rootNetworkUuid
+    )}/nodes/${encodeURIComponent(nodeUuid)}/voltage-init/`;
 }
 
-export function downloadDebugFileVoltageInit(resultUuid: UUID): Promise<Response> {
+export function downloadDebugFileVoltageInit(
+    resultUuid: UUID,
+    studyUuid: UUID,
+    rootNetworkUuid: UUID,
+    nodeUuid: UUID
+): Promise<Response> {
     console.info(`Download voltage init debug file of '${resultUuid}' ...`);
 
-    const url = getVoltageInitUrl() + `results/${resultUuid}/download-debug-file`;
+    const url =
+        getVoltageInitUrl(studyUuid, rootNetworkUuid, nodeUuid) +
+        `results/${encodeURIComponent(resultUuid)}/download-debug-file`;
 
     console.debug(url);
     return backendFetch(url, {

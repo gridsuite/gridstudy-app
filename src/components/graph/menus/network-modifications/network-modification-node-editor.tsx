@@ -12,7 +12,6 @@ import {
     ElementType,
     EquipmentType,
     ErrorMessage,
-    fetchNetworkModification,
     IElementCreationDialog,
     IElementUpdateDialog,
     isCompositeModification,
@@ -107,6 +106,7 @@ import {
 } from '../../../../services/explore';
 import {
     assembleModificationsIntoComposite,
+    fetchStudyNetworkModification,
     fetchNetworkModifications,
     stashModifications,
 } from '../../../../services/study/network-modifications';
@@ -1180,7 +1180,7 @@ const NetworkModificationNodeEditor = () => {
             // with fetching status, waiting for the edit data to be fetched
             setEditDataFetchStatus(FetchStatus.RUNNING);
 
-            const modification = fetchNetworkModification(modificationToEdit.uuid);
+            const modification = fetchStudyNetworkModification(studyUuid, currentNode?.id, modificationToEdit.uuid);
             modification
                 .then((res) => {
                     return res.json().then((data: NetworkModificationData) => {
@@ -1194,7 +1194,7 @@ const NetworkModificationNodeEditor = () => {
                     setEditDataFetchStatus(FetchStatus.FAILED);
                 });
         },
-        [snackError]
+        [snackError, studyUuid, currentNode?.id]
     );
 
     const onItemClick = (id: string) => {

@@ -9,16 +9,23 @@ import type { UUID } from 'node:crypto';
 import { backendFetch } from '@gridsuite/commons-ui';
 import { PREFIX_STUDY_QUERIES } from './study';
 
-const PREFIX_STATE_ESTIMATION_QUERIES = PREFIX_STUDY_QUERIES + '/v1/state-estimation';
-
-function getStateEstimationServerUrl() {
-    return `${PREFIX_STATE_ESTIMATION_QUERIES}/`;
+function getStateEstimationServerUrl(studyUuid: UUID, rootNetworkUuid: UUID, nodeUuid: UUID) {
+    return `${PREFIX_STUDY_QUERIES}/v1/studies/${encodeURIComponent(studyUuid)}/root-networks/${encodeURIComponent(
+        rootNetworkUuid
+    )}/nodes/${encodeURIComponent(nodeUuid)}/state-estimation/`;
 }
 
-export function downloadDebugFileStateEstimationServer(resultUuid: UUID): Promise<Response> {
+export function downloadDebugFileStateEstimationServer(
+    resultUuid: UUID,
+    studyUuid: UUID,
+    rootNetworkUuid: UUID,
+    nodeUuid: UUID
+): Promise<Response> {
     console.info(`Download state estimation debug file of '${resultUuid}' ...`);
 
-    const url = getStateEstimationServerUrl() + `results/${resultUuid}/download-debug-file`;
+    const url =
+        getStateEstimationServerUrl(studyUuid, rootNetworkUuid, nodeUuid) +
+        `results/${encodeURIComponent(resultUuid)}/download-debug-file`;
 
     console.debug(url);
     return backendFetch(url, {

@@ -45,7 +45,13 @@ import {
     useSnackMessage,
 } from '@gridsuite/commons-ui';
 import DiagramControls from './diagram-controls';
-import { createDiagramConfig, type DiagramConfigPosition, updateDiagramConfig } from 'services/explore';
+import {
+    createDiagramConfig,
+    type DiagramConfig,
+    type DiagramConfigPosition,
+    getDiagramConfig,
+    updateDiagramConfig,
+} from 'services/explore';
 import NodeContextMenu from './node-context-menu';
 import useEquipmentMenu from 'hooks/use-equipment-menu';
 import { MapEquipment } from 'components/menus/base-equipment-menu';
@@ -55,7 +61,12 @@ import { styles } from '../diagram-styles';
 import GenericEquipmentPopover from 'components/tooltips/generic-equipment-popover';
 import { GenericEquipmentInfos } from 'components/tooltips/equipment-popover-type';
 import { GenericPopoverContent } from 'components/tooltips/generic-popover-content';
-import { selectActiveWorkspaceId, selectPanel, selectPanelEditMode } from 'redux/slices/workspace-selectors';
+import {
+    selectActiveWorkspaceId,
+    selectNadConfigUuid,
+    selectPanel,
+    selectPanelEditMode,
+} from 'redux/slices/workspace-selectors';
 import { type RootState, store } from 'redux/store';
 import { useWorkspacePanelActions } from 'components/workspace/hooks/use-workspace-panel-actions';
 import { getNadPanelLocalState, saveNadPanelLocalState } from 'redux/session-storage/workspace-local-storage';
@@ -81,7 +92,7 @@ type NetworkAreaDiagramContentProps = {
     readonly visible: boolean;
     readonly onVoltageLevelClick: (voltageLevelId: string) => void;
     readonly onEdit: (edit: NadEdit) => void;
-    readonly onReplaceNad: (name: string, nadConfigUuid?: UUID, filterUuid?: UUID) => void;
+    readonly getCurrentNadConfig: () => DiagramConfig;
     readonly editHistory: NadHistory;
     readonly restoreHistoryState: (target: number) => DiagramConfigPosition[];
 };
@@ -91,7 +102,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         visible,
         onVoltageLevelClick,
         onEdit,
-        onReplaceNad,
+        getCurrentNadConfig,
         editHistory,
         restoreHistoryState,
         nadPanelId,
@@ -125,7 +136,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     const currentRootNetworkUuid = useSelector((state: AppState) => state.currentRootNetworkUuid);
     const isEditNadMode = useSelector((state: RootState) => selectPanelEditMode(state, nadPanelId));
     const panelTitle = useSelector((state: RootState) => selectPanel(state, nadPanelId)?.title);
-    const { setPanelEditMode } = useWorkspacePanelActions();
+    const { replaceNAD, setPanelEditMode } = useWorkspacePanelActions();
     const workspaceId = useSelector(selectActiveWorkspaceId);
 
     // Workaround for https://github.com/react/react/issues/35187 and https://github.com/react/react/issues/35034:
@@ -193,11 +204,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const handleSaveNadConfig = (directoryData: IElementCreationDialog) => {
         createDiagramConfig(
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
+            getCurrentNadConfig(),
             directoryData.name,
             directoryData.description,
             directoryData.folderId
@@ -214,16 +221,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     };
 
     const handleUpdateNadConfig = (data: IElementUpdateDialog) => {
-        updateDiagramConfig(
-            data.id,
-            {
-                scalingFactor: additionalMetadata?.scalingFactor,
-                voltageLevelIds: shownVoltageLevelIds ?? [],
-                positions: svgMetadata ? buildPositionsFromNadMetadata(svgMetadata) : [],
-            },
-            data.name,
-            data.description
-        )
+        updateDiagramConfig(data.id, getCurrentNadConfig(), data.name, data.description)
             .then(() => {
                 snackInfo({
                     headerId: 'diagramConfigUpdateMsg',
@@ -361,18 +359,16 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
 
     const handleReplaceNadConfig = useCallback(
         (elementUuid: UUID, elementType: ElementType, elementName: string) => {
-            // Since we want to replace the NAD with a new one, we ditch the previous diagram
-            // viewer reference and viewbox because we do not want to use an obsolete viewbox on the new NAD.
-            diagramViewerRef.current = null;
-            initialLocalStorageViewBox.current = null;
-            saveNadPanelLocalState(studyUuid, workspaceId, nadPanelId, { viewBox: undefined });
-            onReplaceNad(
-                elementName,
-                elementType === ElementType.DIAGRAM_CONFIG ? elementUuid : undefined,
-                elementType === ElementType.FILTER ? elementUuid : undefined
-            );
+            replaceNAD({
+                panelId: nadPanelId,
+                title: elementName,
+                nadConfig:
+                    elementType === ElementType.FILTER
+                        ? { filterUuid: elementUuid, filterName: elementName }
+                        : getDiagramConfig(elementUuid),
+            });
         },
-        [onReplaceNad, studyUuid, workspaceId, nadPanelId]
+        [replaceNAD, nadPanelId]
     );
 
     const handleFocusVoltageLevel = useCallback(
@@ -409,6 +405,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
     }, [nadPanelId, studyUuid, workspaceId]);
 
     useEffect(() => {
+        const nadConfigUuid = selectNadConfigUuid(store.getState(), nadPanelId);
         // Save viewbox on workspace switch
         globalThis.addEventListener('workspace:switchWorkspace', saveViewBoxToLocalStorage);
         // Save viewbox on page close/refresh
@@ -416,8 +413,8 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         return () => {
             globalThis.removeEventListener('workspace:switchWorkspace', saveViewBoxToLocalStorage);
             globalThis.removeEventListener('beforeunload', saveViewBoxToLocalStorage);
-            // Save viewbox on unmount (node not built, fetch error...), unless the panel was closed
-            if (selectPanel(store.getState(), nadPanelId)) {
+            // Save viewbox on unmount (node not built, fetch error...), unless the panel was closed or shows another NAD
+            if (selectNadConfigUuid(store.getState(), nadPanelId) === nadConfigUuid) {
                 saveViewBoxToLocalStorage();
             }
         };
