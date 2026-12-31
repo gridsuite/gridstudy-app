@@ -29,6 +29,7 @@ const EDIT_MESSAGE_IDS: Record<NadEditType, string> = {
     [NadEditType.HIDE]: 'nadEditHide',
     [NadEditType.APPLY_FILTER]: 'nadEditApplyFilter',
     [NadEditType.REMOVE_FILTER]: 'nadEditRemoveFilter',
+    [NadEditType.IMPORT_POSITION]: 'nadEditImportPosition',
 };
 
 const BUTTONS = [

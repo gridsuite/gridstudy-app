@@ -490,6 +490,11 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
         [hiddenInfoSelectors]
     );
 
+    const handleImportPositions = useCallback(
+        (positions: DiagramConfigPosition[]) => onEdit({ type: NadEditType.IMPORT_POSITION, positions }),
+        [onEdit]
+    );
+
     /**
      * RENDER
      */
@@ -562,6 +567,7 @@ const NetworkAreaDiagramContent = memo(function NetworkAreaDiagramContent(props:
                 onSave={handleSaveNadConfig}
                 onUpdate={handleUpdateNadConfig}
                 onLoad={handleReplaceNadConfig}
+                onImportPositions={handleImportPositions}
                 getPositions={getPositions}
                 panelTitle={panelTitle}
                 isEditNadMode={isEditNadMode}

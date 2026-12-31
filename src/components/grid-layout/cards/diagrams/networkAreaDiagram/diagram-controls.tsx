@@ -11,6 +11,7 @@ import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import {
     ArrowsOutputIcon,
+    CsvPicker,
     DirectoryItemSelector,
     downloadCsv,
     ElementSaveDialog,
@@ -19,10 +20,15 @@ import {
     EquipmentType,
     type IElementCreationDialog,
     type IElementUpdateDialog,
+    type CsvRow,
+    findFirstCsvError,
+    getCsvErrorMessage,
+    makeCsvParseConfig,
     type MuiStyles,
     type TreeViewFinderNodeProps,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
+import type { ParseConfig, ParseResult } from 'papaparse';
 import IconButton from '@mui/material/IconButton';
 import UploadIcon from '@mui/icons-material/Upload';
 import SaveIcon from '@mui/icons-material/Save';
@@ -34,10 +40,14 @@ import { FormControlLabel, Switch, type Theme, Tooltip } from '@mui/material';
 import { AppState } from 'redux/reducer.type';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { UUID } from 'node:crypto';
-import { AddLocationOutlined } from '@mui/icons-material';
+import { AddLocationOutlined, UploadFile } from '@mui/icons-material';
 import EquipmentSearchDialog from 'components/dialogs/equipment-search-dialog';
 import TooltipIconButton from 'components/common/tooltip-icon-button';
-import type { DiagramConfigPosition } from 'services/explore';
+import {
+    DIAGRAM_CONFIG_POSITION_COLUMNS,
+    DIAGRAM_CONFIG_POSITION_FIELDS,
+    type DiagramConfigPosition,
+} from 'services/explore';
 import { fetchNetworkElementInfos } from 'services/study/network';
 import { EQUIPMENT_INFOS_TYPES } from 'components/utils/equipment-types';
 import VoltageLevelSearchMenu from './voltage-level-search-menu';
@@ -89,6 +99,7 @@ interface DiagramControlsProps {
     onSave?: (data: IElementCreationDialog) => void;
     onUpdate?: (data: IElementUpdateDialog) => void;
     onLoad?: (elementUuid: UUID, elementType: ElementType, elementName: string) => void;
+    onImportPositions?: (positions: DiagramConfigPosition[]) => void;
     getPositions: () => DiagramConfigPosition[];
     panelTitle?: string;
     isEditNadMode: boolean;
@@ -110,6 +121,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     onSave,
     onUpdate,
     onLoad,
+    onImportPositions,
     getPositions,
     panelTitle,
     isEditNadMode,
@@ -147,6 +159,16 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     const handleExportPositions = useCallback(
         () => downloadCsv({ data: getPositions(), fileName: `nad-${panelTitle}-positions`, language }),
         [getPositions, panelTitle, language]
+    );
+
+    const getFieldDef = useMemo(() => {
+        const fieldsById = new Map(DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => [field.id as string, field]));
+        return (key: string) => fieldsById.get(key);
+    }, []);
+
+    const parseConfig = useMemo<Partial<ParseConfig<CsvRow>>>(
+        () => ({ ...makeCsvParseConfig(getFieldDef, language), skipEmptyLines: 'greedy' }),
+        [getFieldDef, language]
     );
 
     const handleCloseSaveDialog = () => {
@@ -246,7 +268,7 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
         setIsDialogSearchOpen(false);
     }, []);
 
-    const { snackWarning } = useSnackMessage();
+    const { snackWarning, snackError } = useSnackMessage();
 
     const onSelectionChange = useCallback(
         (equipment: EquipmentInfos) => {
@@ -275,6 +297,34 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
         },
         [handleCloseSearchDialog, currentNodeUuid, currentRootNetworkUuid, studyUuid, onEdit, snackWarning]
     );
+
+    const handleImportCsv = useCallback(
+        (results: ParseResult<CsvRow>) => {
+            const parseError = results.errors[0];
+            if (parseError) {
+                snackError({
+                    messageTxt: intl.formatMessage(
+                        { id: 'nadPositionsCsvParseError' },
+                        { row: parseError.row === undefined ? '-' : parseError.row + 1, message: parseError.message }
+                    ),
+                });
+                return;
+            }
+            // Columns outside of the position fields are dropped, missing ones are kept as undefined to be checked
+            const rows = results.data.map((row) =>
+                Object.fromEntries(DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => [field.id, row[field.id]]))
+            );
+            const error = findFirstCsvError(rows, { getFieldDef, checkRequired: true });
+            if (error) {
+                snackError({ messageTxt: getCsvErrorMessage(error, intl) });
+                return;
+            }
+            const positions = rows as unknown as DiagramConfigPosition[];
+            onImportPositions?.(positions);
+        },
+        [getFieldDef, intl, onImportPositions, snackError]
+    );
+
     function renderSearchEquipment() {
         if (!currentRootNetworkUuid || !currentNodeUuid) {
             return;
@@ -333,6 +383,17 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                         <AddLocationOutlined sx={styles.icon} />
                     </TooltipIconButton>
                 )}
+                <CsvPicker<CsvRow>
+                    label="uploadCSVNadVoltateLevelsPosition"
+                    icon={<UploadFile sx={styles.icon} />}
+                    iconButtonSx={styles.actionIcon}
+                    requiredColumns={DIAGRAM_CONFIG_POSITION_COLUMNS}
+                    language={language}
+                    disabled={isDiagramLoading}
+                    parseConfig={parseConfig}
+                    onFileError={(error) => error && snackError({ messageTxt: error })}
+                    onComplete={handleImportCsv}
+                />
             </>
         );
     }
