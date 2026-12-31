@@ -11,7 +11,12 @@ import { RESULT_TYPE } from './security-analysis.type';
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { fetchVoltageLevelIdForLineOrTransformerBySide } from 'services/study/network-map';
 import { BranchSide } from 'components/utils/constants';
-import { OverflowableText, SecurityAnalysisNmkTableRow, useSnackMessage } from '@gridsuite/commons-ui';
+import {
+    OverflowableText,
+    SecurityAnalysisNmkTableRow,
+    snackWithFallback,
+    useSnackMessage,
+} from '@gridsuite/commons-ui';
 import { Button } from '@mui/material';
 import {
     securityAnalysisTableNColumnsDefinition,
@@ -93,18 +98,17 @@ export const useSecurityAnalysisColumnsDefs: UseSecurityAnalysisColumnsDefsProps
                                 vlId = subjectId;
                             }
                         })
+                        .catch((error) => {
+                            console.error(`Impossible to open the SLD for equipment ID '${row.subjectId}'`);
+                            snackWithFallback(snackError, error, {
+                                headerId: 'NetworkEquipmentNotFound',
+                                headerValues: { equipmentId: row.subjectId || '' },
+                            });
+                        })
                         .finally(() => {
                             if (vlId) {
                                 openSLD({ equipmentId: vlId, panelType: PanelType.SLD_VOLTAGE_LEVEL });
-                                return;
                             }
-                            console.error(`Impossible to open the SLD for equipment ID '${row.subjectId}'`);
-                            snackError({
-                                messageId: 'NetworkEquipmentNotFound',
-                                messageValues: {
-                                    equipmentId: row.subjectId || '',
-                                },
-                            });
                         });
                 }
             }
