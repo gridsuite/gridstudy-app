@@ -20,11 +20,11 @@ import {
     EquipmentType,
     type IElementCreationDialog,
     type IElementUpdateDialog,
-    isFieldTypeOk,
+    type CsvRow,
+    findFirstCsvError,
+    getCsvErrorMessage,
+    makeCsvParseConfig,
     type MuiStyles,
-    TABULAR_BOOLEAN,
-    TABULAR_NUMBER,
-    transformIfFrenchNumber,
     type TreeViewFinderNodeProps,
     useSnackMessage,
 } from '@gridsuite/commons-ui';
@@ -161,20 +161,15 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
         [getPositions, panelTitle, language]
     );
 
-    // Only number and boolean columns are dynamically typed, the others (voltageLevelId) remain strings
-    const parseConfig = useMemo<Partial<ParseConfig<Record<string, unknown>>>>(() => {
-        const getFieldType = (field: string | number) =>
-            DIAGRAM_CONFIG_POSITION_FIELDS.find((positionField) => positionField.id === field)?.type;
-        return {
-            dynamicTyping: (field) => {
-                const type = getFieldType(field);
-                return type === TABULAR_NUMBER || type === TABULAR_BOOLEAN;
-            },
-            transform: (value, field) =>
-                getFieldType(field) === TABULAR_NUMBER ? transformIfFrenchNumber(value, language) : value,
-            skipEmptyLines: 'greedy',
-        };
-    }, [language]);
+    const getFieldDef = useMemo(() => {
+        const fieldsById = new Map(DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => [field.id as string, field]));
+        return (key: string) => fieldsById.get(key);
+    }, []);
+
+    const parseConfig = useMemo<Partial<ParseConfig<CsvRow>>>(
+        () => ({ ...makeCsvParseConfig(getFieldDef, language), skipEmptyLines: 'greedy' }),
+        [getFieldDef, language]
+    );
 
     const handleCloseSaveDialog = () => {
         setIsSaveDialogOpen(false);
@@ -304,39 +299,30 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
     );
 
     const handleImportCsv = useCallback(
-        (results: ParseResult<Record<string, unknown>>) => {
-            for (const row of results.data) {
-                //valide csv
-                for (const field of DIAGRAM_CONFIG_POSITION_FIELDS) {
-                    const value = row[field.id];
-                    if (field.required && (value === undefined || value === null || value === '')) {
-                        snackError({
-                            messageId: 'FieldRequired',
-                            messageValues: {
-                                requiredFieldNameInError: field.id,
-                            },
-                        });
-                        return;
-                    }
-                    if (!isFieldTypeOk(value, field)) {
-                        snackError({
-                            messageId: 'WrongFieldType',
-                            messageValues: {
-                                field: field.id,
-                                type: intl.formatMessage({ id: `fieldType.${field.type}` }),
-                            },
-                        });
-                        return;
-                    }
-                }
+        (results: ParseResult<CsvRow>) => {
+            const parseError = results.errors[0];
+            if (parseError) {
+                snackError({
+                    messageTxt: intl.formatMessage(
+                        { id: 'nadPositionsCsvParseError' },
+                        { row: parseError.row === undefined ? '-' : parseError.row + 1, message: parseError.message }
+                    ),
+                });
+                return;
             }
-            // Columns outside of the position fields are dropped
-            const positions = results.data.map((row) =>
+            // Columns outside of the position fields are dropped, missing ones are kept as undefined to be checked
+            const rows = results.data.map((row) =>
                 Object.fromEntries(DIAGRAM_CONFIG_POSITION_FIELDS.map((field) => [field.id, row[field.id]]))
-            ) as unknown as DiagramConfigPosition[];
+            );
+            const error = findFirstCsvError(rows, { getFieldDef, checkRequired: true });
+            if (error) {
+                snackError({ messageTxt: getCsvErrorMessage(error, intl) });
+                return;
+            }
+            const positions = rows as unknown as DiagramConfigPosition[];
             onImportPositions?.(positions);
         },
-        [intl, onImportPositions, snackError]
+        [getFieldDef, intl, onImportPositions, snackError]
     );
 
     function renderSearchEquipment() {
@@ -397,14 +383,14 @@ const DiagramControls: React.FC<DiagramControlsProps> = ({
                         <AddLocationOutlined sx={styles.icon} />
                     </TooltipIconButton>
                 )}
-                <CsvPicker<Record<string, unknown>>
+                <CsvPicker<CsvRow>
                     label="uploadCSVNadVoltateLevelsPosition"
                     icon={<UploadFile sx={styles.icon} />}
                     iconButtonSx={styles.actionIcon}
                     requiredColumns={DIAGRAM_CONFIG_POSITION_COLUMNS}
                     language={language}
+                    disabled={isDiagramLoading}
                     parseConfig={parseConfig}
-                    onFileChange={() => {}}
                     onFileError={(error) => error && snackError({ messageTxt: error })}
                     onComplete={handleImportCsv}
                 />
