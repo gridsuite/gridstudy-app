@@ -6,7 +6,6 @@
  */
 import { useIntl } from 'react-intl';
 import { Box, FormHelperText } from '@mui/material';
-import React from 'react';
 import { type MuiStyles } from '@gridsuite/commons-ui';
 
 const styles = {

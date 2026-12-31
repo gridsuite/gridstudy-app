@@ -13,7 +13,7 @@ import { useOptionalServiceStatus } from 'hooks/use-optional-service-status';
 import { OptionalServicesNames, OptionalServicesStatus } from './utils/optional-services';
 import { AppState } from 'redux/reducer.type';
 import {
-    getLoadFlowDefaultLimitReductions,
+    getLoadFlowDefaultLimitScalings,
     getLoadFlowProviders,
     getLoadFlowSpecificParametersDescription,
 } from 'services/loadflow';
@@ -37,7 +37,7 @@ import {
     fetchDynamicSecurityAnalysisProviders,
     fetchDynamicSimulationProviders,
     fetchSecurityAnalysisProviders,
-    getSecurityAnalysisDefaultLimitReductions,
+    getSecurityAnalysisDefaultLimitScalings,
     getSecurityAnalysisParameters,
     getSensitivityAnalysisParameters,
     LoadFlowParametersInline,
@@ -170,7 +170,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendUpdateParameters: setLoadFlowParameters,
             backendResetParameters: resetLoadFlowParameters,
             backendFetchSpecificParametersDescription: getLoadFlowSpecificParametersDescription,
-            backendFetchDefaultLimitReductions: getLoadFlowDefaultLimitReductions,
+            backendFetchDefaultLimitScalings: getLoadFlowDefaultLimitScalings,
         }
     );
     useParametersNotification(ComputingType.LOAD_FLOW, OptionalServicesStatus.Up, loadFlowParametersBackend);
@@ -185,7 +185,7 @@ const ParametersTabs: FunctionComponent = () => {
             backendFetchParameters: getSecurityAnalysisParameters,
             backendUpdateParameters: updateSecurityAnalysisParameters,
             backendResetParameters: resetSecurityAnalysisParameters,
-            backendFetchDefaultLimitReductions: getSecurityAnalysisDefaultLimitReductions,
+            backendFetchDefaultLimitScalings: getSecurityAnalysisDefaultLimitScalings,
         }
     );
     useParametersNotification(

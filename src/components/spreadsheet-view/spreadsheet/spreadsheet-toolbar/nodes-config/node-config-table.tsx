@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { SELECTED } from '../../../../utils/field-constants';
 import { DndColumn, DndColumnType, DndTable } from '@gridsuite/commons-ui';

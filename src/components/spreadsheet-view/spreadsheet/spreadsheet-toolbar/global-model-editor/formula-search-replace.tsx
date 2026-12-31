@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Button, TextField } from '@mui/material';
 import FindReplaceIcon from '@mui/icons-material/FindReplace';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
